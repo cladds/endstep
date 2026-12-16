@@ -4,7 +4,6 @@ import ReactMarkdown from "react-markdown";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
-import AdSlot from "@/components/AdSlot";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +71,6 @@ export default async function EventPage({ params }: { params: Params }) {
       </div>
       <div>
         <LinksPanel kind="event" id={event.id} />
-        <AdSlot id="event-side" size="rectangle" />
       </div>
     </div>
   );

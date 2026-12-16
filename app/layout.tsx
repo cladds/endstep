@@ -39,12 +39,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <main>{children}</main>
         <footer>
-          <p style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "0 0 8px" }}>
-            {SOCIAL.map((s) => (
-              <a key={s.name} href={s.url} rel="me noopener" target="_blank">{s.name} {s.handle}</a>
-            ))}
-            <Link href="/disclosure">How Endstep makes money</Link>
-          </p>
+          {SOCIAL.length > 0 && (
+            <p style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "0 0 8px" }}>
+              {SOCIAL.map((s) => (
+                <a key={s.name} href={s.url} rel="me noopener" target="_blank">{s.name} {s.handle}</a>
+              ))}
+            </p>
+          )}
           Endstep is an unofficial fan site, not affiliated with or endorsed by any game publisher.
           Content is community edited.
         </footer>

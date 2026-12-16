@@ -18,9 +18,8 @@ Flesh and Blood first, schema is multi-game from day one. Ad and affiliate funde
 - `archetypes` = "playing what" (FaB hero, MTG archetype etc). `games.archetype_label` names it per game.
 - Tiers and formats are per-game lookup tables keyed (game_id, id).
 
-## Brand, money, data
+## Brand and data
 - Brand rules and tokens: brand/BRAND.md. CSS variables in app/globals.css. Flat colour only, no gradients.
-- Monetisation plan: docs/MONETISATION.md. Affiliate links only via /go and BuyLinks; ads only via AdSlot. Never in results tables.
 - Data population plan: docs/DATA.md. Imports go through revisions as the endstep-bot profile with source_url.
 
 ## Conventions
