@@ -1,4 +1,5 @@
 import Analytics from "@/components/Analytics";
+import GameNav from "@/components/GameNav";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   const staff = user ? await isStaff() : false;
+  const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
 
   return (
     <html lang="en">
@@ -38,16 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-header">
           <div className="inner">
             <Link href="/" aria-label="Endstep home"><Logo size={40} /></Link>
-            <nav>
-              <Link href="/fab/events">Events</Link>
-              <Link href="/fab/archetypes">Heroes</Link>
-              <Link href="/fab/decks">Decks</Link>
-              <Link href="/fab/meta">Meta</Link>
-              <Link href="/fab/champions">Champions</Link>
-              <Link href="/players">Players</Link>
-              <Link href="/teams">Teams</Link>
-              {staff && <Link href="/moderation">Review</Link>}
-            </nav>
+            <GameNav games={games ?? []} staff={staff} />
             {user ? <span className="meta" style={{ color: "var(--nav-off)" }}>Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}
           </div>
         </header>

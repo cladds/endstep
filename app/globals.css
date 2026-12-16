@@ -186,3 +186,17 @@ td.down { color: var(--red); font-weight: 600; }
 .deck-card img { width: 72px; height: 100px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
 .deck-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .deck-card-body .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* game switcher */
+.game-switch { position: relative; }
+.game-switch summary { list-style: none; cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--white); border: 1px solid var(--slate); border-radius: 999px; padding: 6px 14px; white-space: nowrap; }
+.game-switch summary::-webkit-details-marker { display: none; }
+.game-switch summary::after { content: " ▾"; color: var(--nav-off); }
+.game-switch[open] summary { border-color: var(--white); }
+.game-switch ul { position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; list-style: none; margin: 0; padding: 6px; min-width: 240px; background: var(--white); border: 1px solid var(--rule); border-radius: 8px; }
+.game-switch li a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 6px; color: var(--black); font-weight: 600; }
+.game-switch li a:hover { background: var(--table); text-decoration: none; }
+.game-switch li a.on { background: var(--black); color: var(--white); }
+.game-switch .soon { font-size: 12px; font-weight: 600; color: var(--slate); text-transform: uppercase; letter-spacing: 0.06em; }
+.game-switch li a.on .soon { color: var(--nav-off); }
+.deck-art-empty { width: 72px; height: 100px; border-radius: 4px; background: var(--rule); flex-shrink: 0; }

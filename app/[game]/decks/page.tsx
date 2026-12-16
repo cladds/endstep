@@ -68,7 +68,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
           const img = cardImage(r.archetypes?.cards?.printings);
           return (
             <Link key={r.id} href={`/${game}/decks/${r.id}`} className="deck-card">
-              {img && <img src={img} alt="" loading="lazy" />}
+              {img ? <img src={img} alt="" loading="lazy" /> : <span className="deck-art-empty" aria-hidden />}
               <span className="deck-card-body">
                 <span className={`place${r.placement === 1 ? " champion" : ""}`}>{placementLabel(r.placement, r.placement_label)}</span>
                 <strong>{r.archetypes?.name ?? "Unknown hero"}</strong>
