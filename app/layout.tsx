@@ -53,8 +53,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               ))}
             </p>
           )}
-          Endstep is an unofficial fan site, not affiliated with or endorsed by any game publisher.
-          Results are added and checked by players.{" "}<a href="/disclosure">Affiliate links</a>.
+          <p className="footer-shop">
+            <a href={`/go?m=tcgplayer&u=${encodeURIComponent("https://www.tcgplayer.com/search/flesh-and-blood-tcg/product")}&from=footer`} rel="sponsored nofollow" data-umami-event="shop-footer">Shop cards on TCGplayer</a>
+          </p>
+          <p>
+            Endstep is an unofficial fan site and is not affiliated with or endorsed by any game publisher.
+            Flesh and Blood&trade; is a trademark of Legend Story Studios&reg;. Pok&eacute;mon is a trademark of Nintendo, Creatures and GAME FREAK.
+            Card names and images are &copy; their respective owners. Results are added and checked by players.
+          </p>
+          <p className="footer-links">
+            <a href="/disclosure">Affiliate links</a>
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+            <a href="https://github.com/cladds/endstep">Source code</a>
+          </p>
         </footer>
         <script
           type="application/ld+json"

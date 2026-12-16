@@ -37,6 +37,7 @@ export default function GameNav({ games, staff }: { games: NavGame[]; staff: boo
         <Link href={`/${g}/decks`}>Decks</Link>
         <Link href={`/${g}/meta`}>Meta</Link>
         <Link href={`/${g}/champions`}>Champions</Link>
+        <Link href={`/${g}/watch`}>Watch</Link>
         <Link href="/players">Players</Link>
         <Link href="/teams">Teams</Link>
         {staff && <Link href="/moderation">Review</Link>}

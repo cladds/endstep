@@ -59,6 +59,8 @@ export default async function EventPage({ params }: { params: Params }) {
   }
   const topHeroes = [...heroCount.values()].sort((a, b) => b.n - a.n);
 
+  const { data: vods } = await supabase.from("videos").select("id, title, thumbnail_url").eq("event_id", event.id).is("deleted_at", null).order("published_at");
+
   const showPrize = (results ?? []).some((r: any) => prizeFor(r.prize_usd, r.placement, event.prize_payouts) > 0);
 
   const winner = (results ?? []).find((r: any) => r.placement === 1) as any;
@@ -127,6 +129,17 @@ export default async function EventPage({ params }: { params: Params }) {
           <aside className="panel">
             {sideEvents.length > 0 && (<><h3>Side events</h3><ul>{sideEvents.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></li>)}</ul></>)}
             {editions.length > 0 && (<><h3>Other years</h3><ul>{editions.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{e.start_date}</span></li>)}</ul></>)}
+          </aside>
+        )}
+        {vods && vods.length > 0 && (
+          <aside className="panel">
+            <h3>Watch</h3>
+            {vods.map((v: any) => (
+              <Link key={v.id} href={`/${game}/watch?v=${v.id}`} className="video-card compact">
+                <img src={v.thumbnail_url ?? `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} alt="" loading="lazy" />
+                <span className="video-title">{v.title}</span>
+              </Link>
+            ))}
           </aside>
         )}
         <LinksPanel kind="event" id={event.id} />
