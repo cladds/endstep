@@ -183,3 +183,31 @@ less served), then Riftbound (new game, little existing coverage), then One Piec
   against those.
 - Next: importer that turns a cached Limitless tournament into events, players, results (with
   deck) and matches revisions, using the shared writer.
+
+---
+
+## Edge features (from the December 2026 survey of results and meta sites)
+
+Ranked by impact against effort. Items already in the phases above are not repeated.
+
+1. **Programmatic pages**: player x game, hero x format x season, card x hero, player vs player,
+   "winners of <event series>" lists. Many indexable pages per entity from data we already hold.
+2. **One person, all games**: a single person page linking per-game results, with a Discord claim
+   flow and alias merging. No incumbent links a player across games.
+3. **Source and history on every fact**: show `revisions.source_url` and the edit history next to
+   results and payouts. Official sources disagree with each other; provenance builds trust.
+4. **Historical archive backfill**: mirror old coverage (2019 to 2023) in structured form while it
+   is still reachable through archives.
+5. **Follow alerts**: follow a player, hero or event; Discord DM or email after each import.
+6. **Embeddable widgets**: player card, event top 8 and hero snippet as iframes and share images,
+   for streamers and organisers. Earns backlinks.
+7. **Open data**: documented read API (PostgREST with rate limits) and nightly CSV dumps under
+   CC BY-SA, with attribution back to the page.
+8. **Deck prices**: price per decklist, price history, budget swaps, alongside the TCGplayer
+   mass-entry buy button.
+9. **Team leaderboard** by season (winnings, top 8s, results).
+10. **Pick'em and bracket predictor** for majors, using matchup data.
+
+Next game after Pokémon: Riftbound (large and growing, results scattered across several sites,
+no full standings, careers or earnings anywhere; legend-based archetypes are easy to classify).
+One Piece is bigger but already well served.
