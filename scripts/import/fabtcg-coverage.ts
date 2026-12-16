@@ -51,6 +51,7 @@ function band(place: string): [number, number] | null {
   if (nums.length >= 2) return [nums[0], nums[1]];
   return null;
 }
+const TIER_RANK = ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown", "proquest", "skirmish", "other"];
 const usd = (s: string) => { const m = s.replace(/,/g, "").match(/\$\s*([\d.]+)\s*(k)?/i); return m ? Number(m[1]) * (m[2] ? 1000 : 1) : null; };
 
 function sqlFile(rows: Rev[]) {
@@ -94,13 +95,14 @@ async function main() {
     // ---------- prizes: cash tables only, matched to our event by heading ----------
     const cash = ev.prizes.filter((t) => t.rows.some((r) => r.some((c) => usd(c) != null)));
     const prizeFor = new Map<string, { from: number; to: number; usd: number }[]>();
-    for (const t of cash) {
+    // headings on these pages are unreliable, so pair tables and events by size:
+    // biggest first prize goes to the highest tier event on the page, main events before side events
+    const tables = cash.map((t) => {
       const col = Math.max(0, t.head.findIndex((h) => /prize money|cash|usd|\$/i.test(h)));
-      const payouts = t.rows.map((r) => { const b = band(r[0] ?? ""); const v = usd(r[col] ?? "") ?? usd(r.join(" ")); return b && v ? { from: b[0], to: b[1], usd: v } : null; }).filter(Boolean) as { from: number; to: number; usd: number }[];
-      if (!payouts.length) continue;
-      const target = ours.length === 1 ? ours[0] : [...ours].sort((a, b) => similarity(t.heading, b.name) - similarity(t.heading, a.name) || String(a.name).length - String(b.name).length)[0];
-      if (!prizeFor.has(target.id)) prizeFor.set(target.id, payouts);
-    }
+      return t.rows.map((r) => { const b = band(r[0] ?? ""); const v = usd(r[col] ?? "") ?? usd(r.join(" ")); return b && v ? { from: b[0], to: b[1], usd: v } : null; }).filter(Boolean) as { from: number; to: number; usd: number }[];
+    }).filter((p) => p.length).sort((a, b) => (b.find((x) => x.from === 1)?.usd ?? 0) - (a.find((x) => x.from === 1)?.usd ?? 0));
+    const ranked = [...ours].sort((a, b) => TIER_RANK.indexOf(a.tier) - TIER_RANK.indexOf(b.tier) || Number(String(a.name).includes("(")) - Number(String(b.name).includes("(")));
+    tables.forEach((payouts, i) => { if (ranked[i]) prizeFor.set(ranked[i].id, payouts); });
     for (const [id, payouts] of prizeFor) {
       const e = ours.find((x) => x.id === id)!;
       const { created_at: _c, updated_at: _u, ...row } = e;
