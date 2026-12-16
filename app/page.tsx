@@ -18,9 +18,10 @@ export default async function Home() {
       .eq("game_id", GAME).is("deleted_at", null)
       .order("start_date", { ascending: false, nullsFirst: false }).limit(8),
     supabase.from("results")
-      .select("placement, players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tiers(label))")
-      .eq("placement", 1).eq("events.game_id", GAME).is("deleted_at", null)
-      .order("start_date", { referencedTable: "events", ascending: false }).limit(4),
+      .select("placement, players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tier, deleted_at, tiers(label))")
+      .eq("placement", 1).eq("events.game_id", GAME).is("deleted_at", null).is("events.deleted_at", null)
+      .in("events.tier", ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown"])
+      .order("events(start_date)", { ascending: false }).limit(4),
     supabase.from("results")
       .select("placement, archetypes(slug, name), events!inner(start_date, game_id)")
       .eq("events.game_id", GAME).gte("events.start_date", since).lte("placement", 8)
