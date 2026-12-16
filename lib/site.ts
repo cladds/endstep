@@ -1,0 +1,3 @@
+// Official Endstep accounts. Add new ones here; the footer and structured data read this list.
+// e.g. { name: "Instagram", handle: "@endstepwiki", url: "https://www.instagram.com/endstepwiki/" }
+export const SOCIAL: { name: string; handle: string; url: string }[] = [];

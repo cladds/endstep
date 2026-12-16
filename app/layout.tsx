@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import Logo from "@/components/Logo";
+import { SOCIAL } from "@/lib/site";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
@@ -38,9 +39,28 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <main>{children}</main>
         <footer>
+          <p style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "0 0 8px" }}>
+            {SOCIAL.map((s) => (
+              <a key={s.name} href={s.url} rel="me noopener" target="_blank">{s.name} {s.handle}</a>
+            ))}
+            <Link href="/disclosure">How Endstep makes money</Link>
+          </p>
           Endstep is an unofficial fan site, not affiliated with or endorsed by any game publisher.
           Content is community edited.
         </footer>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              name: "Endstep",
+              url: "https://endstep.wiki",
+              logo: "https://endstep.wiki/og.png",
+              sameAs: SOCIAL.map((s) => s.url),
+            }),
+          }}
+        />
       </body>
     </html>
   );
