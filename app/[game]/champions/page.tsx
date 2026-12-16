@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { supabaseServer } from "@/lib/supabase/server";
+import { flag } from "@/lib/country";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Roll of Honour", description: "Every Flesh and Blood World, Pro Tour, National and Calling champion." };
+
+const SECTIONS: { tier: string; label: string }[] = [
+  { tier: "world_championship", label: "World Champions" },
+  { tier: "pro_tour", label: "Pro Tour champions" },
+  { tier: "nationals", label: "National champions" },
+  { tier: "calling", label: "Calling champions" },
+];
+
+export default async function Champions({ params }: { params: Promise<{ game: string }> }) {
+  const { game } = await params;
+  const supabase = await supabaseServer();
+  const out: any[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data } = await supabase.from("results")
+      .select("id, placement, has_deck:deck->0, players(slug, name, country), archetypes(slug, name), events!inner(id, slug, name, start_date, tier, game_id, deleted_at, formats(label))")
+      .in("placement", [1, 2]).is("deleted_at", null)
+      .eq("events.game_id", game).is("events.deleted_at", null)
+      .in("events.tier", SECTIONS.map((s) => s.tier))
+      .range(off, off + 999);
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const byEvent = new Map<string, { event: any; winner?: any; runnerUp?: any }>();
+  for (const r of out) {
+    const e = byEvent.get(r.events.id) ?? { event: r.events };
+    if (r.placement === 1 && !e.winner) e.winner = r;
+    if (r.placement === 2 && !e.runnerUp) e.runnerUp = r;
+    byEvent.set(r.events.id, e);
+  }
+  const rows = [...byEvent.values()].filter((e) => e.winner && !/\(/.test(e.event.name))
+    .sort((a, b) => (b.event.start_date ?? "").localeCompare(a.event.start_date ?? ""));
+
+  const person = (r: any) => r ? <>{flag(r.players?.country)} <Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link></> : <span className="meta">-</span>;
+
+  return (
+    <>
+      <h1>Roll of Honour</h1>
+      <p className="meta">Winners of the biggest Flesh and Blood events. Missing a champion? <Link href="/edit/result/new">Add the result</Link>.</p>
+      <nav className="chips">{SECTIONS.map((s) => <a key={s.tier} href={`#${s.tier}`} className="chip">{s.label}</a>)}</nav>
+      {SECTIONS.map((s) => {
+        const list = rows.filter((e) => e.event.tier === s.tier);
+        return (
+          <section key={s.tier} id={s.tier}>
+            <h2>{s.label} <span className="meta">({list.length})</span></h2>
+            {list.length ? (
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Date</th><th>Event</th><th>Champion</th><th>Hero</th><th>Runner-up</th><th>Deck</th></tr></thead>
+                  <tbody>
+                    {list.map(({ event, winner, runnerUp }) => (
+                      <tr key={event.id} className={s.tier === "world_championship" ? "row-win" : undefined}>
+                        <td className="meta">{event.start_date}</td>
+                        <td><Link href={`/${game}/events/${event.slug}`}>{event.name}</Link></td>
+                        <td><strong>{person(winner)}</strong></td>
+                        <td>{winner.archetypes && <Link href={`/${game}/archetypes/${winner.archetypes.slug}`}>{winner.archetypes.name}</Link>}</td>
+                        <td>{person(runnerUp)}</td>
+                        <td>{winner.has_deck && <Link href={`/${game}/decks/${winner.id}`}>Decklist</Link>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="meta">None recorded yet.</p>}
+          </section>
+        );
+      })}
+    </>
+  );
+}

@@ -160,3 +160,12 @@ tr.row-win td { background: #FFF6D6; }
 .deck-buy { display: flex; gap: 10px; font-size: 13px; }
 .deck-hero { width: 100%; border-radius: 12px; margin-bottom: 16px; }
 .buy-box .btn { display: block; text-align: center; }
+
+/* filter chips, meta */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.chip { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 14px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--rule); color: var(--black); }
+.chip:hover { text-decoration: none; border-color: var(--black); }
+.chip.on { background: var(--black); color: var(--white); border-color: var(--black); }
+.meta-table .bar { display: inline-block; width: 70%; vertical-align: middle; margin-right: 8px; }
+td.up { color: #1F8A4C; font-weight: 600; }
+td.down { color: var(--red); font-weight: 600; }

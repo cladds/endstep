@@ -38,6 +38,23 @@ export default async function EventPage({ params }: { params: Params }) {
     .is("deleted_at", null)
     .order("placement", { ascending: true, nullsFirst: false });
 
+  // other years of the same event, and side events run alongside it (same importer key stem)
+  const stem = typeof event.source_key === "string" ? event.source_key.split(":").slice(0, 3).join(":") : null;
+  const { data: related } = stem ? await supabase.from("events")
+    .select("id, slug, name, start_date, source_key").like("source_key", `${stem}:%`).is("deleted_at", null).neq("id", event.id)
+    .order("start_date", { ascending: false }) : { data: [] as any[] };
+  const sameRun = (k: string) => k.split(":").slice(0, 4).join(":") === String(event.source_key).split(":").slice(0, 4).join(":");
+  const sideEvents = (related ?? []).filter((e: any) => sameRun(e.source_key));
+  const editions = (related ?? []).filter((e: any) => !sameRun(e.source_key) && e.source_key.split(":").length === 4);
+
+  const top = (results ?? []).filter((r: any) => r.placement != null && r.placement <= 8 && r.archetypes);
+  const heroCount = new Map<string, { name: string; slug: string; n: number }>();
+  for (const r of top as any[]) {
+    const h = heroCount.get(r.archetypes.slug) ?? { name: r.archetypes.name, slug: r.archetypes.slug, n: 0 };
+    h.n++; heroCount.set(r.archetypes.slug, h);
+  }
+  const topHeroes = [...heroCount.values()].sort((a, b) => b.n - a.n);
+
   const showPrize = (results ?? []).some((r: any) => prizeFor(r.prize_usd, r.placement, event.prize_payouts) > 0);
 
   return (
@@ -75,6 +92,30 @@ export default async function EventPage({ params }: { params: Params }) {
         {event.body_md && <section className="panel"><ReactMarkdown>{event.body_md}</ReactMarkdown></section>}
       </div>
       <div>
+        {(event.prize_pool || topHeroes.length > 0) && (
+          <aside className="infobox">
+            <h3>{event.name}</h3>
+            <dl>
+              {event.start_date && <div><dt>Date</dt><dd>{event.start_date}{event.end_date && event.end_date !== event.start_date ? ` to ${event.end_date}` : ""}</dd></div>}
+              {event.player_count && <div><dt>Players</dt><dd>{event.player_count}</dd></div>}
+              {event.prize_pool && <div><dt>Prize pool</dt><dd>{money(Number(event.prize_pool))}</dd></div>}
+            </dl>
+            {topHeroes.length > 0 && (
+              <>
+                <h4>Top 8 heroes</h4>
+                <ul className="infobox-history">
+                  {topHeroes.map((h) => <li key={h.slug}><Link href={`/${game}/archetypes/${h.slug}`}>{h.name}</Link><span className="meta">{h.n}</span></li>)}
+                </ul>
+              </>
+            )}
+          </aside>
+        )}
+        {(sideEvents.length > 0 || editions.length > 0) && (
+          <aside className="panel">
+            {sideEvents.length > 0 && (<><h3>Side events</h3><ul>{sideEvents.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></li>)}</ul></>)}
+            {editions.length > 0 && (<><h3>Other years</h3><ul>{editions.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{e.start_date}</span></li>)}</ul></>)}
+          </aside>
+        )}
         <LinksPanel kind="event" id={event.id} />
       </div>
     </div>

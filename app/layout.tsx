@@ -37,6 +37,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav>
               <Link href="/fab/events">Events</Link>
               <Link href="/fab/archetypes">Heroes</Link>
+              <Link href="/fab/meta">Meta</Link>
+              <Link href="/fab/champions">Champions</Link>
               <Link href="/players">Players</Link>
               <Link href="/teams">Teams</Link>
               {staff && <Link href="/moderation">Review</Link>}
