@@ -3,6 +3,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Heroes", description: "Every Flesh and Blood hero with competitive results, top 8s and decklists." };
 
 export default async function Archetypes({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;

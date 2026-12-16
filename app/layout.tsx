@@ -1,3 +1,4 @@
+import Analytics from "@/components/Analytics";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -16,7 +17,10 @@ export const metadata: Metadata = {
   title: { default: "Endstep", template: "%s | Endstep" },
   description: "TCG results and history. Who made the cut, what they played.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki"),
-  openGraph: { images: ["/og.png"] },
+  openGraph: { images: ["/og.png"], siteName: "Endstep", type: "website" },
+  twitter: { card: "summary_large_image" },
+  // Google Search Console: set GOOGLE_SITE_VERIFICATION to the content value Google gives you
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -72,6 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             }),
           }}
         />
+        <Analytics />
       </body>
     </html>
   );

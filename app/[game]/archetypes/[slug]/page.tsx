@@ -11,6 +11,16 @@ export const dynamic = "force-dynamic";
 
 type Params = Promise<{ game: string; slug: string }>;
 
+export async function generateMetadata({ params }: { params: Params }) {
+  const { game, slug } = await params;
+  const supabase = await supabaseServer();
+  const { data: a } = await supabase.from("archetypes").select("name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
+  if (!a) return { title: "Hero" };
+  const description = `${a.name} in competitive Flesh and Blood: recent wins, top 8 decklists, best players and results over time.`;
+  const img = cardImage((a as any).cards?.printings);
+  return { title: `${a.name} decks and results`, description, alternates: { canonical: `/${game}/archetypes/${slug}` }, openGraph: { title: a.name, description, ...(img ? { images: [img] } : {}) } };
+}
+
 export default async function ArchetypePage({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = await supabaseServer();

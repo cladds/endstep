@@ -6,6 +6,7 @@ import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { prizeFor } from "@/lib/prize";
+import { JsonLd, SITE } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
 
@@ -16,8 +17,11 @@ type Params = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = await supabaseServer();
-  const { data } = await supabase.from("players").select("name").eq("slug", slug).maybeSingle();
-  return { title: data?.name ?? "Player" };
+  const { data: s } = await supabase.from("player_stats").select("name, country, results, wins, top8s, winnings").eq("slug", slug).maybeSingle();
+  if (!s) return { title: "Player" };
+  const bits = [s.wins ? `${s.wins} ${s.wins === 1 ? "win" : "wins"}` : null, s.top8s ? `${s.top8s} top 8${s.top8s === 1 ? "" : "s"}` : null, Number(s.winnings) > 0 ? `${money(Number(s.winnings))} in winnings` : null].filter(Boolean);
+  const description = `${s.name}${s.country ? ` (${countryName(s.country)})` : ""}: Flesh and Blood tournament results${bits.length ? `, ${bits.join(", ")}` : ""}. Heroes played, decklists and event history.`;
+  return { title: s.name, description, alternates: { canonical: `/players/${slug}` }, openGraph: { title: s.name, description, type: "profile" } };
 }
 
 export default async function PlayerPage({ params }: { params: Params }) {
@@ -64,8 +68,16 @@ export default async function PlayerPage({ params }: { params: Params }) {
   const years = results.map((r) => Number(r.events.start_date?.slice(0, 4))).filter(Boolean);
   const heroes = [...heroMap.values()].sort((a, b) => b.n - a.n || b.wins - a.wins);
 
+  const ld = (
+    <JsonLd data={{
+      "@context": "https://schema.org", "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}`,
+      ...(p.country ? { nationality: { "@type": "Country", name: countryName(p.country) } } : {}),
+      ...(p.photo_url ? { image: p.photo_url } : {}),
+    }} />
+  );
   return (
     <div className="grid">
+      {ld}
       <div>
         <p className="kicker">{flag(p.country)} {countryName(p.country) || "Player"}</p>
         <h1>{p.name}</h1>

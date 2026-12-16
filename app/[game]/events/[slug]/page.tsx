@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { prizeFor } from "@/lib/prize";
 import { money } from "@/lib/country";
+import { JsonLd, SITE } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +15,11 @@ type Params = Promise<{ game: string; slug: string }>;
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = await supabaseServer();
-  const { data } = await supabase.from("events").select("name").eq("game_id", game).eq("slug", slug).maybeSingle();
-  return { title: data?.name ?? "Event" };
+  const { data: e } = await supabase.from("events").select("name, start_date, city, country, player_count, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).maybeSingle();
+  if (!e) return { title: "Event" };
+  const where = [e.city, e.country].filter(Boolean).join(", ");
+  const description = `Results, top 8, decklists and prize payouts for ${e.name}${e.start_date ? `, ${e.start_date}` : ""}${where ? ` in ${where}` : ""}.${e.player_count ? ` ${e.player_count} players.` : ""}`;
+  return { title: e.name, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title: e.name, description } };
 }
 
 export default async function EventPage({ params }: { params: Params }) {
@@ -57,8 +61,17 @@ export default async function EventPage({ params }: { params: Params }) {
 
   const showPrize = (results ?? []).some((r: any) => prizeFor(r.prize_usd, r.placement, event.prize_payouts) > 0);
 
+  const winner = (results ?? []).find((r: any) => r.placement === 1) as any;
   return (
     <div className="grid">
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "Event", name: event.name,
+        startDate: event.start_date, endDate: event.end_date ?? event.start_date,
+        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
+        location: { "@type": "Place", name: [event.city, event.country].filter(Boolean).join(", ") || "TBC", address: [event.city, event.country].filter(Boolean).join(", ") || undefined },
+        url: `${SITE}/${game}/events/${event.slug}`,
+        ...(winner?.players ? { winner: { "@type": "Person", name: winner.players.name } } : {}),
+      }} />
       <div>
         <h1>{event.name}</h1>
         <p className="meta">

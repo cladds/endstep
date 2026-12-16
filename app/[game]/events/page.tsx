@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Events", description: "Flesh and Blood tournament results: World Championships, Pro Tours, Nationals, Callings, Battle Hardened and more." };
 
 export default async function Events({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;

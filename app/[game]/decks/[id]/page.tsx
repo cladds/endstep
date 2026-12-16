@@ -32,7 +32,9 @@ export async function generateMetadata({ params }: { params: Params }) {
   if (!r) return { title: "Decklist" };
   return {
     title: `${r.players?.name} - ${r.archetypes?.name ?? "Deck"} - ${r.events?.name}`,
-    description: `${placementLabel(r.placement, r.placement_label)} at ${r.events?.name} with ${r.archetypes?.name}. Full decklist.`,
+    description: `${placementLabel(r.placement, r.placement_label)} at ${r.events?.name} with ${r.archetypes?.name}. Full decklist with card prices on TCGplayer.`,
+    alternates: { canonical: `/${r.events?.game_id ?? "fab"}/decks/${id}` },
+    openGraph: cardImage(r.archetypes?.cards?.printings) ? { images: [cardImage(r.archetypes?.cards?.printings)!] } : undefined,
   };
 }
 
@@ -88,8 +90,8 @@ export default async function DeckPage({ params }: { params: Params }) {
                         <span className="deck-qty">{c.qty}</span>
                         <span className="deck-name">{c.name}</span>
                         <span className="deck-buy">
-                          <a href={tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">TCGplayer</a>
-                          <a href={`/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">Cardmarket</a>
+                          <a data-umami-event="buy-card" data-umami-event-market="tcgplayer" href={tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">TCGplayer</a>
+                          <a data-umami-event="buy-card" data-umami-event-market="cardmarket" href={`/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">Cardmarket</a>
                         </span>
                       </li>
                     );
@@ -111,7 +113,7 @@ export default async function DeckPage({ params }: { params: Params }) {
         {deck.length > 0 && (
           <aside className="panel buy-box">
             <h3>Build this deck</h3>
-            <p><a className="btn" href={`/go?m=tcgplayer&u=${encodeURIComponent(mass)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">Buy the deck on TCGplayer</a></p>
+            <p><a className="btn" data-umami-event="buy-deck" data-umami-event-market="tcgplayer" href={`/go?m=tcgplayer&u=${encodeURIComponent(mass)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">Buy the deck on TCGplayer</a></p>
             <p><CopyList text={text} /></p>
             <p className="meta" style={{ fontSize: 13 }}>
               Paste the copied list into a Cardmarket wants list. Endstep may earn a commission from marketplace links. <Link href="/disclosure">Affiliate links</Link>
