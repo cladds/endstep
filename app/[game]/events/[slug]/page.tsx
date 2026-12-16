@@ -46,7 +46,7 @@ export default async function EventPage({ params }: { params: Params }) {
           {event.player_count ? ` · ${event.player_count} players` : ""}
           {event.is_verified ? " · verified" : ""}
         </p>
-        <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link></p>
+        <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link></p>
 
         <h2>Standings</h2>
         <div className="table-wrap">
