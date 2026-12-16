@@ -26,6 +26,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en">
+      <head>
+        {/* TCGplayer affiliate (Impact) site verification */}
+        <meta name="impact-site-verification" {...({ value: "d5b39373-7b2a-4a80-a73c-7d8b697ce7da" } as object)} content="d5b39373-7b2a-4a80-a73c-7d8b697ce7da" />
+      </head>
       <body>
         <header className="site-header">
           <div className="inner">
