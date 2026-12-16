@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 // Type to search a table by name, pick a row, submit its id under `name`.
-export type PickerSource = "players" | "events" | "archetypes";
+export type PickerSource = "players" | "events" | "archetypes" | "teams";
 
 type Option = { id: string; name: string; hint?: string };
 
@@ -11,6 +11,7 @@ const SELECT: Record<PickerSource, string> = {
   players: "id, name, country",
   events: "id, name, start_date",
   archetypes: "id, name",
+  teams: "id, name, country",
 };
 
 export default function SearchPicker({
@@ -29,7 +30,7 @@ export default function SearchPicker({
       let query = supabaseBrowser()
         .from(source).select(SELECT[source]).is("deleted_at", null)
         .ilike("name", `%${q.trim().replace(/[%_]/g, "")}%`).order("name").limit(12);
-      if (gameId && source !== "players") query = query.eq("game_id", gameId);
+      if (gameId && source !== "players" && source !== "teams") query = query.eq("game_id", gameId);
       const { data } = await query;
       if (id !== seq.current) return; // a newer search started
       setOptions((data ?? []).map((r: any) => ({

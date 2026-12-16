@@ -9,6 +9,10 @@ const LABELS: Record<string, string> = {
   twitch: "Twitch",
   x: "X",
   fabtcgmeta: "fabtcgmeta",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  discord: "Discord",
+  website: "Website",
 };
 
 export default async function LinksPanel({ kind, id }: { kind: string; id: string }) {
@@ -36,6 +40,7 @@ export default async function LinksPanel({ kind, id }: { kind: string; id: strin
       ) : (
         <p className="meta">No links yet.</p>
       )}
+      <p className="meta"><a href={`/edit/link/new?entity_kind=${kind}&entity_id=${id}`}>+ Add a link</a></p>
     </aside>
   );
 }

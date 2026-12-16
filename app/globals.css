@@ -137,3 +137,13 @@ tr.row-win td { background: #FFF6D6; }
 .infobox dd { margin: 0; }
 .infobox-heroes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
 .infobox-heroes img { width: 100%; aspect-ratio: 450 / 628; object-fit: cover; border-radius: 6px; }
+.infobox-photo { display: block; width: 100%; max-height: 320px; object-fit: cover; }
+.infobox-history { list-style: none; margin: 0; padding: 10px 14px; display: grid; gap: 6px; }
+.infobox-history li { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.infobox-note { padding: 8px 14px; margin: 0; }
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin: 16px 0; }
+.team-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--rule); border-radius: 10px; color: var(--black); }
+.team-card:hover { text-decoration: none; border-color: var(--red); }
+.team-card img { width: 64px; height: 64px; object-fit: contain; }
+.team-tag { width: 64px; height: 64px; display: grid; place-items: center; background: var(--black); color: var(--white); font-family: var(--display); font-weight: 800; border-radius: 8px; text-transform: uppercase; }
+.team-name { font-family: var(--display); font-weight: 700; font-size: 20px; text-transform: uppercase; }

@@ -38,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/fab/events">Events</Link>
               <Link href="/fab/archetypes">Heroes</Link>
               <Link href="/players">Players</Link>
+              <Link href="/teams">Teams</Link>
               {staff && <Link href="/moderation">Review</Link>}
             </nav>
             {user ? <span className="meta" style={{ color: "var(--nav-off)" }}>Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}

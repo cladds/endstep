@@ -5,7 +5,16 @@ import { submitRevision } from "./actions";
 import SearchPicker, { type PickerSource } from "@/components/SearchPicker";
 
 // id fields that get a search picker instead of a raw uuid box
-const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes" };
+const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes", team_id: "teams" };
+
+const DATES = new Set(["start_date", "end_date", "born_on", "founded_on", "disbanded_on", "joined_on", "left_on"]);
+
+// fixed choices, value then label
+const CHOICES: Record<string, [string, string][]> = {
+  status: [["active", "Active"], ["inactive", "Inactive"], ["retired", "Retired"], ["deceased", "Deceased"]],
+  role: [["player", "Player"], ["captain", "Captain"], ["coach", "Coach"], ["manager", "Manager"], ["content", "Content creator"], ["other", "Other"]],
+  kind: [["x", "X / Twitter"], ["twitch", "Twitch"], ["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["discord", "Discord"], ["website", "Website"], ["fabrary", "Fabrary"], ["talishar", "Talishar"], ["official", "Official coverage"], ["vod", "VOD"], ["fabtcgmeta", "fabtcgmeta"], ["other", "Other"]],
+};
 
 const LABELS: Record<string, string> = {
   game_id: "Game", slug: "Page address (lowercase-with-dashes)", name: "Name", real_name: "Real name",
@@ -16,16 +25,20 @@ const LABELS: Record<string, string> = {
   placement_label: "Place label, if not a number (e.g. Top 8)", wins: "Wins", losses: "Losses", draws: "Draws",
   decklist_url: "Decklist link", title: "Title", category: "Category", entity_kind: "Attached to (type)",
   entity_id: "Attached to (id)", kind: "Link type", url: "Link", label: "Link text",
+  alternate_ids: "Other names or handles (comma separated)", born_on: "Born (YYYY-MM-DD)", status: "Status",
+  photo_url: "Photo link (image URL)", short_name: "Short name or tag", logo_url: "Logo link (image URL)",
+  founded_on: "Founded", disbanded_on: "Disbanded", team_id: "Team", role: "Role", joined_on: "Joined", left_on: "Left",
 };
 
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ kind: string; id: string }>;
-type Search = Promise<{ saved?: string; event?: string }>;
+type Search = Promise<Record<string, string | undefined>>;
 
 export default async function Edit({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { kind, id } = await params;
-  const { saved, event } = await searchParams;
+  const sp = await searchParams;
+  const { saved, event } = sp;
   const fields = EDITABLE[kind as EntityKind];
   if (!fields) notFound();
 
@@ -35,6 +48,8 @@ export default async function Edit({ params, searchParams }: { params: Params; s
 
   let row: Record<string, any> = { game_id: "fab" };
   if (event) row.event_id = event;
+  // prefill new pages from the query string, e.g. /edit/team_member/new?player_id=...
+  for (const f of fields) if (sp[f] && id === "new") row[f] = sp[f];
   if (id !== "new") {
     const { data } = await supabase.from(TABLE[kind as EntityKind]).select("*").eq("id", id).maybeSingle();
     if (data) row = data;
@@ -86,6 +101,12 @@ export default async function Edit({ params, searchParams }: { params: Params; s
                 {f !== "game_id" && <option value="">-</option>}
                 {SELECTS[f].map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
               </select>
+            ) : CHOICES[f] && !(kind === "link" && f !== "kind") ? (
+              <select id={f} name={f} defaultValue={row[f] ?? CHOICES[f][0][0]}>
+                {CHOICES[f].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            ) : DATES.has(f) ? (
+              <input id={f} name={f} type="date" defaultValue={row[f] ?? ""} />
             ) : (
               <input id={f} name={f} defaultValue={row[f] ?? ""} />
             )}
