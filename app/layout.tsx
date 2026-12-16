@@ -3,6 +3,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import Logo from "@/components/Logo";
 import { SOCIAL } from "@/lib/site";
+import { isStaff } from "@/lib/staff";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
+  const staff = user ? await isStaff() : false;
 
   return (
     <html lang="en">
@@ -32,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/fab/events">Events</Link>
               <Link href="/fab/archetypes">Heroes</Link>
               <Link href="/players">Players</Link>
-              <Link href="/moderation">Review</Link>
+              {staff && <Link href="/moderation">Review</Link>}
             </nav>
             {user ? <span className="meta" style={{ color: "var(--nav-off)" }}>Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}
           </div>

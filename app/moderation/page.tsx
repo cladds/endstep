@@ -1,10 +1,14 @@
 import { revalidatePath } from "next/cache";
+import { notFound } from "next/navigation";
+import { isStaff } from "@/lib/staff";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Review queue", robots: { index: false } };
 
 async function review(id: number, status: "approved" | "rejected") {
   "use server";
+  if (!(await isStaff())) throw new Error("Only moderators can review edits.");
   const supabase = await supabaseServer();
   const { error } = await supabase.from("revisions").update({ status }).eq("id", id);
   if (error) throw new Error(error.message);
@@ -12,6 +16,7 @@ async function review(id: number, status: "approved" | "rejected") {
 }
 
 export default async function Moderation() {
+  if (!(await isStaff())) notFound();
   const supabase = await supabaseServer();
   const { data: pending } = await supabase
     .from("revisions")
