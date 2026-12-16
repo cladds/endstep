@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { cardImage } from "@/lib/cards";
+import { flag } from "@/lib/country";
 
 export const dynamic = "force-dynamic";
 
@@ -23,30 +24,64 @@ export default async function ArchetypePage({ params }: { params: Params }) {
     .maybeSingle();
   if (!a) notFound();
 
-  const { data: results } = await supabase
-    .from("results")
-    .select("id, placement, placement_label, players(slug, name), events!inner(slug, name, start_date, tier)")
-    .eq("archetype_id", a.id)
-    .is("deleted_at", null)
-    .order("placement", { ascending: true })
-    .limit(100);
-
-  // stats over all live results for this hero; "recent" = events in the last 90 days
+  // every live result for this hero, newest first
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-  const { data: all } = await supabase
-    .from("results")
-    .select("placement, events!inner(start_date, deleted_at)")
-    .eq("archetype_id", a.id)
-    .is("deleted_at", null)
-    .is("events.deleted_at", null)
-    .limit(10000);
+  const all: any[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data } = await supabase
+      .from("results")
+      .select("id, placement, placement_label, has_deck:deck->0, players(slug, name, country), events!inner(slug, name, start_date, tier, deleted_at, tiers(label))")
+      .eq("archetype_id", a.id)
+      .is("deleted_at", null)
+      .is("events.deleted_at", null)
+      .range(off, off + 999);
+    all.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  all.sort((x, y) => (y.events.start_date ?? "").localeCompare(x.events.start_date ?? ""));
+  const results = all.filter((r) => r.placement != null && r.placement <= 8).slice(0, 100);
+  const wins = all.filter((r) => r.placement === 1).slice(0, 8);
+
+  const pilots = new Map<string, { p: any; n: number; top8: number; wins: number }>();
+  for (const r of all) {
+    if (!r.players) continue;
+    const t = pilots.get(r.players.slug) ?? { p: r.players, n: 0, top8: 0, wins: 0 };
+    t.n++; if (r.placement != null && r.placement <= 8) t.top8++; if (r.placement === 1) t.wins++;
+    pilots.set(r.players.slug, t);
+  }
+  const topPilots = [...pilots.values()].sort((x, y) => y.wins - x.wins || y.top8 - x.top8 || y.n - x.n).slice(0, 10);
+
+  // top 8s per quarter, for the trend chart
+  const quarters = new Map<string, number>();
+  for (const r of all) {
+    if (!r.events.start_date || r.placement == null || r.placement > 8) continue;
+    const d = r.events.start_date;
+    const q = `${d.slice(0, 4)} Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
+    quarters.set(q, (quarters.get(q) ?? 0) + 1);
+  }
+  // continuous timeline: empty quarters between the first and last top 8 show as zero
+  const keys = [...quarters.keys()].sort();
+  const trend: [string, number][] = [];
+  if (keys.length) {
+    let [y, q] = [Number(keys[0].slice(0, 4)), Number(keys[0].slice(-1))];
+    const end = keys.at(-1)!;
+    for (;;) {
+      const k = `${y} Q${q}`;
+      trend.push([k, quarters.get(k) ?? 0]);
+      if (k === end) break;
+      q++; if (q > 4) { q = 1; y++; }
+    }
+  }
+  trend.splice(0, Math.max(0, trend.length - 12));
+  const trendMax = Math.max(1, ...trend.map(([, n]) => n));
+
   const tally = (rows: any[]) => ({
     results: rows.length,
     top8: rows.filter((r) => r.placement != null && r.placement <= 8).length,
     wins: rows.filter((r) => r.placement === 1).length,
   });
-  const allTime = tally(all ?? []);
-  const recent = tally((all ?? []).filter((r: any) => r.events.start_date && r.events.start_date >= since));
+  const allTime = tally(all);
+  const recent = tally(all.filter((r: any) => r.events.start_date && r.events.start_date >= since));
 
   const { data: legality } = await supabase
     .from("archetype_legality")
@@ -82,26 +117,72 @@ export default async function ArchetypePage({ params }: { params: Params }) {
           ))}
         </div>
         {a.body_md && <section className="panel"><ReactMarkdown>{a.body_md}</ReactMarkdown></section>}
-        <section className="panel">
-          <h2>Results</h2>
+        {trend.length > 1 && (
+          <>
+            <h2>Top 8s over time</h2>
+            <div className="trend">
+              {trend.map(([q, n]) => (
+                <div key={q} className="trend-col" title={`${q}: ${n} top 8s`}>
+                  <span className="trend-n">{n}</span>
+                  <span className="trend-bar" style={{ height: `${(100 * n) / trendMax}%` }} />
+                  <span className="trend-q">{q.replace(" ", "\u00a0")}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {wins.length > 0 && (
+          <>
+            <h2>Recent wins</h2>
+            <div className="mini-champs">
+              {wins.map((r) => (
+                <div key={r.id} className="panel">
+                  <span className="place champion">1st</span>{" "}
+                  {r.players && <strong>{flag(r.players.country)} <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></strong>}
+                  <br /><Link href={`/${game}/events/${r.events.slug}`} className="meta">{r.events.name}</Link>
+                  {r.has_deck && <><br /><Link href={`/${game}/decks/${r.id}`}>Decklist</Link></>}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        <h2>Top 8 finishes</h2>
+        <div className="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Player</th></tr></thead>
+            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Player</th><th>Deck</th></tr></thead>
             <tbody>
-              {results?.map((r: any) => (
-                <tr key={r.id}>
-                  <td>{r.events.start_date}</td>
-                  <td><Link href={`/${game}/events/${r.events.slug}`}>{r.events.name}</Link></td>
-                  <td>{placementLabel(r.placement, r.placement_label)}</td>
-                  <td>{r.players && <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link>}</td>
+              {results.map((r: any) => (
+                <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
+                  <td className="meta">{r.events.start_date}</td>
+                  <td><Link href={`/${game}/events/${r.events.slug}`}>{r.events.name}</Link><br /><span className="meta">{r.events.tiers?.label}</span></td>
+                  <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
+                  <td>{r.players && <>{flag(r.players.country)} <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></>}</td>
+                  <td>{r.has_deck && <Link href={`/${game}/decks/${r.id}`}>Decklist</Link>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </section>
+        </div>
+        {!results.length && <p className="meta">No top 8 finishes recorded yet.</p>}
       </div>
       <div>
         {cardImage(a.cards?.printings) && (
           <img className="hero-art" src={cardImage(a.cards.printings)!} alt={`${a.name} hero card`} />
+        )}
+        {topPilots.length > 0 && (
+          <aside className="infobox">
+            <h4>Top pilots</h4>
+            <ul className="infobox-history">
+              {topPilots.map(({ p, top8, wins }) => (
+                <li key={p.slug}>
+                  <span>{flag(p.country)} <Link href={`/players/${p.slug}`}>{p.name}</Link></span>
+                  <span className="meta">{wins ? `${wins} ${wins === 1 ? "win" : "wins"} · ` : ""}{top8} top 8</span>
+                </li>
+              ))}
+            </ul>
+          </aside>
         )}
         <LinksPanel kind="archetype" id={a.id} />
       </div>
