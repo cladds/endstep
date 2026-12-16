@@ -205,7 +205,7 @@ async function main() {
       data: {
         id: ev.id, game_id: "fab", slug: ev.slug, name: ev.name, tier, format,
         season: dates[0]?.slice(0, 4) ?? null, start_date: dates[0] ?? null, end_date: dates.at(-1) ?? null,
-        source_key: ev.key, coverage_url: ev.url?.includes("/organised-play/") || ev.url?.includes("/coverage/") ? ev.url : null,
+        source_key: ev.key, deleted_at: null, coverage_url: ev.url?.includes("/organised-play/") || ev.url?.includes("/coverage/") ? ev.url : null,
       },
     };
   });
@@ -242,7 +242,7 @@ async function main() {
       playerRevs.push({
         kind: "player", id: playerId, source: r.deck_url,
         summary: m.kind === "possible_duplicate" ? `Import: new player, possible duplicate of ${m.candidates.map((c) => c.slug).join(", ")}` : "Import: new player",
-        data: { id: playerId, slug, name, country, source_key: `fabtcg:player:${slug}` },
+        data: { id: playerId, slug, name, country, source_key: `fabtcg:player:${slug}`, deleted_at: null },
       });
     }
 
@@ -258,7 +258,7 @@ async function main() {
       data: {
         id: resultId, event_id: ev.id, player_id: playerId, archetype_id: hero.id,
         placement, placement_label: label, decklist_url: r.deck_url,
-        source_key: deckKey,
+        source_key: deckKey, deleted_at: null,
       },
     };
     const prev = seen.get(pk);
@@ -268,7 +268,9 @@ async function main() {
       if (placement != null && (old == null || placement < old)) {
         // keep the best finish, on whichever row already exists
         const keepId = existingIds.has(resultRevs[prev].id) ? resultRevs[prev].id : rev.id;
-        resultRevs[prev] = { ...rev, id: keepId, data: { ...rev.data, id: keepId } };
+        // the surviving row keeps its own decklist key; the other row is soft-deleted as stale
+        const sk = keepId === rev.id ? rev.data.source_key : resultRevs[prev].data.source_key;
+        resultRevs[prev] = { ...rev, id: keepId, data: { ...rev.data, id: keepId, source_key: sk } };
       } else if (existingIds.has(rev.id) && !existingIds.has(resultRevs[prev].id)) {
         const p = resultRevs[prev];
         resultRevs[prev] = { ...p, id: rev.id, data: { ...p.data, id: rev.id } };
