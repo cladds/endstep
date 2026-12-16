@@ -178,3 +178,11 @@ td.down { color: var(--red); font-weight: 600; }
 .trend-q { font-size: 11px; color: var(--slate); margin-top: 4px; white-space: nowrap; transform: translateY(18px); position: absolute; }
 .trend-col { position: relative; }
 .trend { margin-bottom: 36px; }
+
+/* deck browser */
+.deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 16px 0; }
+.deck-card { display: flex; gap: 12px; padding: 10px; border-radius: 8px; background: var(--table); color: var(--black); }
+.deck-card:hover { text-decoration: none; outline: 2px solid var(--black); }
+.deck-card img { width: 72px; height: 100px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+.deck-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.deck-card-body .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

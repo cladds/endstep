@@ -10,7 +10,7 @@ import { normalise } from "../../lib/import/core.ts";
 const SUPABASE = "https://obvrbaratzkcctwjnoop.supabase.co";
 const ANON = "sb_publishable_ARDQX-ekKG9WHZ-_L9CdFw_BYDN74Tp"; // public key, read only
 const BOT = "b0000000-0000-4000-8000-000000000001";
-const PITCH: Record<string, number> = { red: 1, yellow: 2, blue: 3 };
+const PITCH: Record<string, number> = { red: 1, yellow: 2, yel: 2, blue: 3, blu: 3 };
 
 async function api<T>(path: string): Promise<T[]> {
   const out: T[] = [];
@@ -45,12 +45,16 @@ async function main() {
     if (!r) { noResult++; continue; }
     const sections = d.s.filter(([, cs]) => cs.length).map(([section, cs]) => ({
       section,
-      cards: cs.map(([qty, raw, printing]) => {
-        const m = raw.match(/^(.*?)\s*\((red|yellow|blue)\)$/i);
+      cards: cs.map(([qty, rawIn, printing]) => {
+        // the collector lost backslashes in unicode escapes ("Tru014dpal") and split cards use "||"
+        const raw = rawIn.replace(/u([0-9a-f]{4})/gi, (all, h) => (parseInt(h, 16) >= 0x80 ? String.fromCharCode(parseInt(h, 16)) : all)).replace(/\|\|/g, " // ");
+        const m = raw.match(/^(.*?)\s*\((red|yellow|yel|blue|blu)\)$/i);
         const name = m ? m[1] : raw;
+        // show the full pitch word on the site
+        const label = m ? `${m[1]} (${({ yel: "yellow", blu: "blue" } as Record<string, string>)[m[2].toLowerCase()] ?? m[2].toLowerCase()})` : raw;
         const id = byKey.get(cardKey(name, m ? PITCH[m[2].toLowerCase()] : null)) ?? byName.get(normalise(name)) ?? null;
         if (!id) unmatchedCards.set(raw, (unmatchedCards.get(raw) ?? 0) + 1);
-        return { qty, name: raw, card_id: id, printing };
+        return { qty, name: label, card_id: id, printing };
       }),
     }));
     if (!sections.length) { empty++; continue; }

@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { supabaseServer } from "@/lib/supabase/server";
+import { placementLabel } from "@/lib/types";
+import { cardImage } from "@/lib/cards";
+import { flag } from "@/lib/country";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Decklists", description: "Winning and top 8 decklists from Flesh and Blood events, with buy links." };
+
+const PER_PAGE = 48;
+type Search = { hero?: string; format?: string; top?: string; q?: string; page?: string };
+
+export default async function Decks({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }) {
+  const { game } = await params;
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
+  const q = sp.q?.trim() ?? "";
+  const supabase = await supabaseServer();
+
+  const [{ data: heroes }, { data: formats }] = await Promise.all([
+    supabase.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("name"),
+    supabase.from("formats").select("id, label").eq("game_id", game).order("label"),
+  ]);
+  const hero = heroes?.find((h) => h.slug === sp.hero);
+  const format = formats?.find((f) => f.id === sp.format)?.id;
+  const winsOnly = sp.top === "1";
+
+  let query = supabase.from("results")
+    .select("id, placement, placement_label, players!inner(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, format, deleted_at, formats(label))", { count: "exact" })
+    .not("deck", "is", null).is("deleted_at", null)
+    .eq("events.game_id", game).is("events.deleted_at", null);
+  if (hero) query = query.eq("archetype_id", hero.id);
+  if (format) query = query.eq("events.format", format);
+  if (winsOnly) query = query.eq("placement", 1);
+  if (q) query = query.ilike("players.name", `%${q}%`);
+  const { data, count } = await query
+    .order("events(start_date)", { ascending: false })
+    .order("placement", { ascending: true, nullsFirst: false })
+    .range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
+
+  const pages = Math.max(1, Math.ceil((count ?? 0) / PER_PAGE));
+  const href = (over: Partial<Search>) => {
+    const u = new URLSearchParams(Object.entries({ hero: sp.hero, format, top: sp.top, q, ...over }).filter(([, v]) => v) as [string, string][]);
+    return `/${game}/decks${u.size ? `?${u}` : ""}`;
+  };
+
+  return (
+    <>
+      <h1>Decklists</h1>
+      <p className="meta">{(count ?? 0).toLocaleString()} decklists from sanctioned events. Every list links to the cards on TCGplayer.</p>
+
+      <form className="filters" action={`/${game}/decks`}>
+        <input name="q" defaultValue={q} placeholder="Search player" />
+        <select name="hero" defaultValue={hero?.slug ?? ""}>
+          <option value="">All heroes</option>
+          {heroes?.map((h) => <option key={h.id} value={h.slug}>{h.name}</option>)}
+        </select>
+        <select name="format" defaultValue={format ?? ""}>
+          <option value="">All formats</option>
+          {formats?.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+        <label className="meta"><input type="checkbox" name="top" value="1" defaultChecked={winsOnly} /> Winners only</label>
+        <button type="submit">Filter</button>
+      </form>
+
+      <div className="deck-grid">
+        {(data ?? []).map((r: any) => {
+          const img = cardImage(r.archetypes?.cards?.printings);
+          return (
+            <Link key={r.id} href={`/${game}/decks/${r.id}`} className="deck-card">
+              {img && <img src={img} alt="" loading="lazy" />}
+              <span className="deck-card-body">
+                <span className={`place${r.placement === 1 ? " champion" : ""}`}>{placementLabel(r.placement, r.placement_label)}</span>
+                <strong>{r.archetypes?.name ?? "Unknown hero"}</strong>
+                <span>{flag(r.players?.country)} {r.players?.name}</span>
+                <span className="meta">{r.events?.name}</span>
+                <span className="meta">{r.events?.start_date}{r.events?.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+      {!data?.length && <p className="meta">No decklists match these filters.</p>}
+
+      {pages > 1 && (
+        <nav className="pager">
+          {page > 1 && <Link href={href({ page: String(page - 1) })}>Previous</Link>}
+          <span className="meta">Page {page} of {pages}</span>
+          {page < pages && <Link href={href({ page: String(page + 1) })}>Next</Link>}
+        </nav>
+      )}
+    </>
+  );
+}
