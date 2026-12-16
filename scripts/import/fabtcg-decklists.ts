@@ -25,8 +25,15 @@ const FORMAT: Record<string, string> = {
   "commoner": "commoner", "ultimate pit fight": "upf", "booster draft": "draft", "draft": "draft", "sealed": "sealed",
 };
 
+const FORMAT_LABEL: Record<string, string> = {
+  cc: "Classic Constructed", blitz: "Blitz", silver_age: "Silver Age", ll: "Living Legend",
+  commoner: "Commoner", upf: "Ultimate Pit Fight", draft: "Draft", sealed: "Sealed",
+};
+
 // first match wins, so the most specific names come first
 const TIERS: [RegExp, string][] = [
+  [/qualified players/i, "other"], // lists of qualifiers, not a tournament
+  [/world championship qualifier|pro ?quest|プロクエスト/i, "proquest"],
   [/world championship/i, "world_championship"],
   [/pro tour/i, "pro_tour"],
   [/national championship|nationals|national champs|regional championship/i, "nationals"],
@@ -34,7 +41,6 @@ const TIERS: [RegExp, string][] = [
   [/calling/i, "calling"],
   [/showdown/i, "showdown"],
   [/road to nationals/i, "road_to_nationals"],
-  [/pro ?quest|プロクエスト/i, "proquest"],
   [/skirmish|스커미시|battle ?grounds/i, "skirmish"],
 ];
 
@@ -86,12 +92,12 @@ async function main() {
   const raw: Row[] = readFileSync(input, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const heroes = await api<{ id: string; name: string; slug: string }>("archetypes?select=id,name,slug&game_id=eq.fab&deleted_at=is.null");
   const players = await api<PlayerRow & { source_key: string | null }>("players?select=id,name,slug,country,source_key&deleted_at=is.null");
-  const events = await api<{ id: string; slug: string; source_key: string | null }>("events?select=id,slug,source_key&game_id=eq.fab");
-  const results = await api<{ id: string; event_id: string; player_id: string }>("results?select=id,event_id,player_id");
+  const events = await api<{ id: string; slug: string; source_key: string | null; start_date: string | null }>("events?select=id,slug,source_key,start_date&game_id=eq.fab");
+  const results = await api<{ id: string; event_id: string; player_id: string; source_key: string | null }>("results?select=id,event_id,player_id,source_key");
 
   const report = { rows: raw.length, skipped_no_rank: 0, unmatched_heroes: {} as Record<string, number>,
     unknown_countries: {} as Record<string, number>, bad_dates: [] as string[], possible_duplicates: [] as string[],
-    duplicate_entries: 0 };
+    duplicate_entries: 0, skipped_no_event: 0, removed_events: 0, removed_results: 0 };
 
   // ---------- events ----------
   type Ev = { key: string; id: string; name: string; url: string | null; dates: string[]; formats: Map<string, number>; isNew: boolean; slug: string };
@@ -101,23 +107,74 @@ async function main() {
 
   const usable = raw.filter((r) => {
     if (!r.rank) { report.skipped_no_rank++; return false; } // featured decks, not placings
+    // older decks only name the event in the title: "Player – Hero – Battle Hardened Warsaw 12.05.24"
+    if (!r.event.trim() && r.title.includes(" – "))
+      r.event = r.title.split(" – ").at(-1)!.replace(/(^|\s+)\d{1,2}[./]\d{1,2}[./]\d{2,4}$/, "").trim();
+    if (!r.event.trim()) { report.skipped_no_event++; return false; }
     return true;
   });
 
+  // fabtcg.com reuses names like "Battle Hardened: Portland" every year, so an event is a name
+  // plus a run of dates. A gap of more than 7 days between decks starts a new event.
+  const rowKey = new Map<Row, string>();
+  const byName = new Map<string, Row[]>();
   for (const r of usable) {
-    const key = `fabtcg:event:${slugify(r.event)}`;
-    let ev = evByKey.get(key);
-    if (!ev) {
-      const found = existingEv.get(key);
-      ev = { key, id: found?.id ?? randomUUID(), name: r.event, url: r.event_url, dates: [], formats: new Map(),
-        isNew: !found, slug: found?.slug ?? uniqueSlug(slugify(r.event), evSlugs) };
-      evByKey.set(key, ev);
-    }
     const d = isoDate(r.date);
-    if (d) ev.dates.push(d); else report.bad_dates.push(r.date);
-    const f = FORMAT[r.format.toLowerCase()];
-    if (f) ev.formats.set(f, (ev.formats.get(f) ?? 0) + 1);
-    if (!ev.url && r.event_url) ev.url = r.event_url;
+    if (!d) { report.bad_dates.push(r.date); continue; }
+    const k = slugify(r.event);
+    byName.set(k, [...(byName.get(k) ?? []), r]);
+  }
+  // events from the first run were keyed by name only; their slugs get recomputed
+  const legacy = new Map(events.filter((e) => e.source_key && !e.source_key.slice("fabtcg:event:".length).includes(":")).map((e) => [e.source_key!, e]));
+  for (const e of legacy.values()) evSlugs.delete(e.slug);
+  const day = (d: string) => Date.parse(d) / 86400000;
+
+  for (const [nameSlug, rows] of byName) {
+    rows.sort((a, b) => isoDate(a.date)!.localeCompare(isoDate(b.date)!));
+    let cluster: Row[] = [];
+    const makeEvent = (rows: Row[], key: string, name: string, start: string, legacyKey: string | null) => {
+      const old = existingEv.get(key) ?? (() => {
+        const l = legacyKey ? legacy.get(legacyKey) : undefined;
+        return l && l.start_date === start ? l : undefined;
+      })();
+      const ev: Ev = { key, id: old?.id ?? randomUUID(), name, url: null, dates: [], formats: new Map(), isNew: !old,
+        slug: existingEv.get(key)?.slug ?? uniqueSlug(slugify(name), evSlugs) };
+      for (const r of rows) {
+        ev.dates.push(isoDate(r.date)!);
+        const f = FORMAT[r.format.toLowerCase()];
+        if (f) ev.formats.set(f, (ev.formats.get(f) ?? 0) + 1);
+        if (!ev.url && r.event_url) ev.url = r.event_url;
+        rowKey.set(r, key);
+      }
+      evByKey.set(key, ev);
+    };
+    // decks in a different format from most of the event come from side events, which get their own page
+    const flush = () => {
+      if (!cluster.length) return;
+      const start = isoDate(cluster[0].date)!;
+      const base = /\b(19|20)\d\d\b/.test(cluster[0].event) ? cluster[0].event : `${cluster[0].event} ${start.slice(0, 4)}`;
+      const byFormat = new Map<string, Row[]>();
+      for (const r of cluster) {
+        const f = FORMAT[r.format.toLowerCase()] ?? "";
+        byFormat.set(f, [...(byFormat.get(f) ?? []), r]);
+      }
+      // Classic Constructed is the main event wherever it's played; otherwise the format with the most decks
+      const main = byFormat.has("cc") ? "cc" : [...byFormat.entries()].filter(([f]) => f).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? "";
+      const mainRows = [...(byFormat.get(main) ?? []), ...(main ? byFormat.get("") ?? [] : [])];
+      makeEvent(mainRows, `fabtcg:event:${nameSlug}:${start}`, base, start, `fabtcg:event:${nameSlug}`);
+      for (const [f, rows] of byFormat) {
+        if (f === main || !f) continue;
+        const s = isoDate(rows[0].date)!;
+        makeEvent(rows, `fabtcg:event:${nameSlug}:${start}:${f}`, `${base} (${FORMAT_LABEL[f]})`, s, null);
+      }
+      cluster = [];
+    };
+    for (const r of rows) {
+      const last = cluster.at(-1);
+      if (last && day(isoDate(r.date)!) - day(isoDate(last.date)!) > 7) flush();
+      cluster.push(r);
+    }
+    flush();
   }
 
   const eventRevs: Rev[] = [...evByKey.values()].map((ev) => {
@@ -139,7 +196,8 @@ async function main() {
   const pSlugs = new Set(players.map((p) => p.slug));
   const playerRevs: Rev[] = [];
   const resultRevs: Rev[] = [];
-  const existingRes = new Map(results.map((r) => [`${r.event_id}:${r.player_id}`, r.id]));
+  const resByKey = new Map(results.filter((r) => r.source_key).map((r) => [r.source_key!, r.id]));
+  const existingIds = new Set(results.map((r) => r.id));
   const seen = new Map<string, number>(); // event:player -> index in resultRevs
 
   for (const r of usable) {
@@ -169,32 +227,65 @@ async function main() {
       });
     }
 
-    const ev = evByKey.get(`fabtcg:event:${slugify(r.event)}`)!;
+    const key = rowKey.get(r);
+    if (!key) continue;
+    const ev = evByKey.get(key)!;
     const pk = `${ev.id}:${playerId}`;
     const { placement, label } = parsePlacement(r.rank);
-    const resultId = existingRes.get(pk) ?? randomUUID();
+    const deckKey = r.deck_url ? `fabtcg:deck:${new URL(r.deck_url).pathname.replace(/^\/decklists\/|\/$/g, "")}` : null;
+    const resultId = (deckKey && resByKey.get(deckKey)) || randomUUID();
     const rev: Rev = {
       kind: "result", id: resultId, source: r.deck_url, summary: `Import: ${name} on ${hero.name}`,
       data: {
         id: resultId, event_id: ev.id, player_id: playerId, archetype_id: hero.id,
         placement, placement_label: label, decklist_url: r.deck_url,
-        source_key: r.deck_url ? `fabtcg:deck:${new URL(r.deck_url).pathname.replace(/^\/decklists\/|\/$/g, "")}` : null,
+        source_key: deckKey,
       },
     };
     const prev = seen.get(pk);
     if (prev != null) {
       report.duplicate_entries++;
       const old = resultRevs[prev].data.placement as number | null;
-      if (placement != null && (old == null || placement < old)) resultRevs[prev] = rev; // keep the best finish
+      if (placement != null && (old == null || placement < old)) {
+        // keep the best finish, on whichever row already exists
+        const keepId = existingIds.has(resultRevs[prev].id) ? resultRevs[prev].id : rev.id;
+        resultRevs[prev] = { ...rev, id: keepId, data: { ...rev.data, id: keepId } };
+      } else if (existingIds.has(rev.id) && !existingIds.has(resultRevs[prev].id)) {
+        const p = resultRevs[prev];
+        resultRevs[prev] = { ...p, id: rev.id, data: { ...p.data, id: rev.id } };
+      }
       continue;
     }
     seen.set(pk, resultRevs.length);
     resultRevs.push(rev);
   }
 
+  // anything from an earlier run that this run no longer produces gets soft-deleted
+  const now = new Date().toISOString();
+  const keptResults = new Set(resultRevs.map((r) => r.id));
+  const keptEvents = new Set(eventRevs.map((e) => e.id));
+  const staleResults = (await api<Record<string, unknown>>("results?select=*&source_key=like.fabtcg:deck:*&deleted_at=is.null"))
+    .filter((r) => !keptResults.has(r.id as string));
+  const staleEvents = (await api<Record<string, unknown>>("events?select=*&source_key=like.fabtcg:event:*&deleted_at=is.null"))
+    .filter((e) => !keptEvents.has(e.id as string));
+  const removals: Rev[] = [
+    ...staleResults.map((r) => ({ kind: "result", id: r.id as string, summary: "Import: no longer matches an event in the archive", source: null, data: { ...r, deleted_at: now } })),
+    ...staleEvents.map((e) => ({ kind: "event", id: e.id as string, summary: "Import: replaced by events split by year", source: null, data: { ...e, deleted_at: now } })),
+  ];
+  report.removed_results = staleResults.length;
+  report.removed_events = staleEvents.length;
+  writeFileSync(`${outDir}/04-removals.sql`, sqlFile(removals));
+
   // only send players we created; existing ones are untouched
-  writeFileSync(`${outDir}/01-events.sql`, sqlFile(eventRevs));
+  // existing events that change address get a temporary one first, so new events can take theirs
+  const oldSlug = new Map(events.map((e) => [e.id, e.slug]));
+  const moving = eventRevs.filter((e) => oldSlug.has(e.id) && oldSlug.get(e.id) !== e.data.slug);
+  const parking = moving.map((e) => ({ ...e, summary: "Import: temporary address while events are split by year",
+    data: { ...e.data, slug: `${oldSlug.get(e.id)}-moving-${e.id.slice(0, 8)}` } }));
+  writeFileSync(`${outDir}/01-events.sql`, sqlFile([...parking, ...eventRevs]));
   writeFileSync(`${outDir}/02-players.sql`, sqlFile(playerRevs));
+  // rows that already exist go first: some move to a split-off event, freeing (event, player) for new rows
+  resultRevs.sort((a, b) => Number(existingIds.has(b.id)) - Number(existingIds.has(a.id)));
   writeFileSync(`${outDir}/03-results.sql`, sqlFile(resultRevs));
   writeFileSync(`${outDir}/report.json`, JSON.stringify({
     ...report, events: eventRevs.length, new_events: [...evByKey.values()].filter((e) => e.isNew).length,
