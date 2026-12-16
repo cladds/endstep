@@ -147,3 +147,16 @@ tr.row-win td { background: #FFF6D6; }
 .team-card img { width: 64px; height: 64px; object-fit: contain; }
 .team-tag { width: 64px; height: 64px; display: grid; place-items: center; background: var(--black); color: var(--white); font-family: var(--display); font-weight: 800; border-radius: 8px; text-transform: uppercase; }
 .team-name { font-family: var(--display); font-weight: 700; font-size: 20px; text-transform: uppercase; }
+
+/* decklists */
+.deck-list { list-style: none; padding: 0; margin: 8px 0 24px; display: grid; gap: 4px; }
+.deck-list li { display: grid; grid-template-columns: 36px 32px 1fr auto; align-items: center; gap: 10px; padding: 4px 10px 4px 4px; border-radius: 6px; background: var(--table); border-left: 6px solid var(--rule); }
+.deck-list li.pitch-red { border-left-color: #E5262E; }
+.deck-list li.pitch-yellow { border-left-color: #F2C230; }
+.deck-list li.pitch-blue { border-left-color: #2F6FD6; }
+.deck-list img { width: 36px; height: 50px; object-fit: cover; object-position: top; border-radius: 3px; }
+.deck-qty { font-family: var(--display); font-weight: 800; font-size: 20px; text-align: center; }
+.deck-name { font-weight: 600; }
+.deck-buy { display: flex; gap: 10px; font-size: 13px; }
+.deck-hero { width: 100%; border-radius: 12px; margin-bottom: 16px; }
+.buy-box .btn { display: block; text-align: center; }

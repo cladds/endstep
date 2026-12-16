@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </p>
           )}
           Endstep is an unofficial fan site, not affiliated with or endorsed by any game publisher.
-          Results are added and checked by players.
+          Results are added and checked by players.{" "}<a href="/disclosure">Affiliate links</a>.
         </footer>
         <script
           type="application/ld+json"

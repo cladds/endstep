@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
+import { prizeFor } from "@/lib/prize";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
 
@@ -28,7 +29,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
   const { data: rows } = await supabase
     .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, archetypes(id, slug, name, game_id, cards(printings)), events!inner(slug, name, start_date, tier, game_id, deleted_at, tiers(label), formats(label))")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, archetypes(id, slug, name, game_id, cards(printings)), events!inner(slug, name, start_date, tier, game_id, deleted_at, prize_payouts, tiers(label), formats(label))")
     .eq("player_id", p.id)
     .is("deleted_at", null)
     .is("events.deleted_at", null);
@@ -36,7 +37,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
   const wins = results.filter((r) => r.placement === 1).length;
   const tops = results.filter((r) => r.placement != null && r.placement <= 8).length;
-  const winnings = results.reduce((s, r) => s + (Number(r.prize_usd) || 0), 0);
+  const winnings = results.reduce((s, r) => s + prizeFor(r.prize_usd, r.placement, r.events.prize_payouts), 0);
   const best = results.filter((r) => r.placement != null).sort((a, b) => a.placement - b.placement)[0];
   const first = results.at(-1);
 
@@ -117,7 +118,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
                   <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                   <td>{r.archetypes && <Link href={`/${r.archetypes.game_id}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link>}</td>
                   <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : ""}</td>
-                  <td>{r.decklist_url && <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Decklist</a>}</td>
+                  <td>{r.has_deck ? <Link href={`/${r.events.game_id}/decks/${r.id}`}>Decklist</Link> : r.decklist_url && <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Official list</a>}</td>
                 </tr>
               ))}
             </tbody>

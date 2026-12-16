@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { parsePayouts } from "@/lib/prize";
 import { EDITABLE, NUMERIC, TABLE, type EntityKind } from "@/lib/types";
 
 export async function submitRevision(kind: EntityKind, id: string, form: FormData) {
@@ -29,7 +30,7 @@ export async function submitRevision(kind: EntityKind, id: string, form: FormDat
     const raw = form.get(f);
     if (raw === null) continue;
     const v = String(raw).trim();
-    data[f] = v === "" ? null : NUMERIC.has(f) ? Number(v) : v;
+    data[f] = v === "" ? null : f === "prize_payouts" ? parsePayouts(v) : NUMERIC.has(f) ? Number(v) : v;
   }
   if (form.get("delete") === "on") data.deleted_at = new Date().toISOString();
 

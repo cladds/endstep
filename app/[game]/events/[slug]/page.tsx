@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
+import { prizeFor } from "@/lib/prize";
+import { money } from "@/lib/country";
 import LinksPanel from "@/components/LinksPanel";
 
 export const dynamic = "force-dynamic";
@@ -31,10 +33,12 @@ export default async function EventPage({ params }: { params: Params }) {
 
   const { data: results } = await supabase
     .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, decklist_url, players(slug, name, country), archetypes(slug, name)")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, players(slug, name, country), archetypes(slug, name)")
     .eq("event_id", event.id)
     .is("deleted_at", null)
     .order("placement", { ascending: true, nullsFirst: false });
+
+  const showPrize = (results ?? []).some((r: any) => prizeFor(r.prize_usd, r.placement, event.prize_payouts) > 0);
 
   return (
     <div className="grid">
@@ -51,7 +55,7 @@ export default async function EventPage({ params }: { params: Params }) {
         <h2>Standings</h2>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Place</th><th>Player</th><th>Playing</th><th>Record</th><th>List</th></tr></thead>
+            <thead><tr><th>Place</th><th>Player</th><th>Playing</th><th>Record</th>{showPrize && <th className="num">Prize</th>}<th>Deck</th></tr></thead>
             <tbody>
               {results?.map((r: any) => (
                 <tr key={r.id}>
@@ -59,7 +63,8 @@ export default async function EventPage({ params }: { params: Params }) {
                   <td>{r.players ? <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link> : "-"}</td>
                   <td>{r.archetypes ? <Link href={`/${game}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link> : "-"}</td>
                   <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : "-"}</td>
-                  <td>{r.decklist_url ? <a href={r.decklist_url} target="_blank" rel="noopener nofollow" style={{ color: "var(--red)" }}>Deck</a> : ""}</td>
+                  {showPrize && <td className="num">{money(prizeFor(r.prize_usd, r.placement, event.prize_payouts))}</td>}
+                  <td>{r.has_deck ? <Link href={`/${game}/decks/${r.id}`}>Decklist</Link> : r.decklist_url ? <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Official list</a> : ""}</td>
                 </tr>
               ))}
             </tbody>

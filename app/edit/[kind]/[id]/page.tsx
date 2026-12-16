@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { EDITABLE, TABLE, type EntityKind } from "@/lib/types";
 import { submitRevision } from "./actions";
+import { formatPayouts } from "@/lib/prize";
 import SearchPicker, { type PickerSource } from "@/components/SearchPicker";
 
 // id fields that get a search picker instead of a raw uuid box
@@ -27,6 +28,7 @@ const LABELS: Record<string, string> = {
   entity_id: "Attached to (id)", kind: "Link type", url: "Link", label: "Link text",
   alternate_ids: "Other names or handles (comma separated)", born_on: "Born (YYYY-MM-DD)", status: "Status",
   photo_url: "Photo link (image URL)", short_name: "Short name or tag", logo_url: "Logo link (image URL)",
+  prize_pool: "Prize pool (USD)", prize_payouts: "Payouts by place (e.g. 1:10000, 2:4000, 3-4:2500, 5-8:1250)",
   founded_on: "Founded", disbanded_on: "Disbanded", team_id: "Team", role: "Role", joined_on: "Joined", left_on: "Left",
 };
 
@@ -108,7 +110,7 @@ export default async function Edit({ params, searchParams }: { params: Params; s
             ) : DATES.has(f) ? (
               <input id={f} name={f} type="date" defaultValue={row[f] ?? ""} />
             ) : (
-              <input id={f} name={f} defaultValue={row[f] ?? ""} />
+              <input id={f} name={f} defaultValue={f === "prize_payouts" ? formatPayouts(row[f]) : row[f] ?? ""} />
             )}
           </div>
         ))}

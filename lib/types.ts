@@ -22,7 +22,7 @@ export const EDITABLE: Partial<Record<EntityKind, string[]>> = {
   archetype: ["game_id", "slug", "name", "body_md"],
   event: [
     "game_id", "slug", "name", "tier", "format", "season", "start_date", "end_date",
-    "city", "country", "venue", "organiser", "player_count", "body_md",
+    "city", "country", "venue", "organiser", "player_count", "prize_pool", "prize_payouts", "body_md",
   ],
   article: ["slug", "title", "category", "body_md"],
   result: [
@@ -32,7 +32,7 @@ export const EDITABLE: Partial<Record<EntityKind, string[]>> = {
   link: ["entity_kind", "entity_id", "kind", "url", "label"],
 };
 
-export const NUMERIC = new Set(["player_count", "placement", "wins", "losses", "draws"]);
+export const NUMERIC = new Set(["prize_pool", "player_count", "placement", "wins", "losses", "draws"]);
 
 export function placementLabel(p: number | null, label: string | null) {
   if (label) return label;
