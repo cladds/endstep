@@ -6,7 +6,7 @@ Flesh and Blood first, schema is multi-game from day one. Ad and affiliate funde
 ## Stack
 - Next.js 15 app router, TypeScript, plain CSS (app/globals.css)
 - Supabase: Postgres, Auth (Discord only), RLS. Project ref `obvrbaratzkcctwjnoop`, region eu-west-2
-- Netlify hosting, team `spencerjfagan`. Scheduled function `netlify/functions/sync-cards.mts`
+- Netlify hosting, team `s-f-afy8qgc`, project `endstep-557` (endstep.netlify.app was taken). Repo github.com/cladds/endstep (public). Scheduled function `netlify/functions/sync-cards.mts`
 - Domain endstep.wiki registered at Porkbun
 
 ## Data model rules
