@@ -4,6 +4,8 @@ import ReactMarkdown from "react-markdown";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
+import AdSlot from "@/components/AdSlot";
+import BuyLinks from "@/components/BuyLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +56,11 @@ export default async function ArchetypePage({ params }: { params: Params }) {
           </table>
         </section>
       </div>
-      <LinksPanel kind="archetype" id={a.id} />
+      <div>
+        <BuyLinks query={a.name} from={`/${game}/archetypes/${slug}`} />
+        <LinksPanel kind="archetype" id={a.id} />
+        <AdSlot id="hero-side" size="rectangle" />
+      </div>
     </div>
   );
 }

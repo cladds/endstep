@@ -25,7 +25,7 @@ export default async function Home() {
               <tr key={e.slug}>
                 <td>{e.start_date ?? "-"}</td>
                 <td><Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link></td>
-                <td><span className="tag">{e.tier}</span></td>
+                <td><span className="tag tier">{e.tier}</span></td>
                 <td>{[e.city, e.country].filter(Boolean).join(", ")}</td>
               </tr>
             ))}

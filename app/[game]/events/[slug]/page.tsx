@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
+import AdSlot from "@/components/AdSlot";
 
 export const dynamic = "force-dynamic";
 
@@ -41,35 +42,38 @@ export default async function EventPage({ params }: { params: Params }) {
       <div>
         <h1>{event.name}</h1>
         <p className="meta">
-          <span className="tag">{event.tier}</span> {event.format && <span className="tag">{event.format}</span>}{" "}
+          <span className="tag tier">{event.tier}</span> {event.format && <span className="tag format">{event.format}</span>}{" "}
           {event.start_date} {[event.city, event.country].filter(Boolean).join(", ")}
           {event.player_count ? ` · ${event.player_count} players` : ""}
           {event.is_verified ? " · verified" : ""}
         </p>
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link></p>
 
-        <section className="panel">
-          <h2>Standings</h2>
+        <h2>Standings</h2>
+        <div className="table-wrap">
           <table>
             <thead><tr><th>Place</th><th>Player</th><th>Playing</th><th>Record</th><th>List</th></tr></thead>
             <tbody>
               {results?.map((r: any) => (
                 <tr key={r.id}>
-                  <td>{placementLabel(r.placement, r.placement_label)}</td>
+                  <td><span className={r.placement === 1 ? "place champion" : "place"}>{placementLabel(r.placement, r.placement_label)}</span></td>
                   <td>{r.players ? <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link> : "-"}</td>
                   <td>{r.archetypes ? <Link href={`/${game}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link> : "-"}</td>
                   <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : "-"}</td>
-                  <td>{r.decklist_url ? <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Deck</a> : ""}</td>
+                  <td>{r.decklist_url ? <a href={r.decklist_url} target="_blank" rel="noopener nofollow" style={{ color: "var(--red)" }}>Deck</a> : ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {!results?.length && <p className="meta">No results entered yet.</p>}
-        </section>
+        </div>
+        {!results?.length && <p className="meta">No results entered yet.</p>}
 
         {event.body_md && <section className="panel"><ReactMarkdown>{event.body_md}</ReactMarkdown></section>}
       </div>
-      <LinksPanel kind="event" id={event.id} />
+      <div>
+        <LinksPanel kind="event" id={event.id} />
+        <AdSlot id="event-side" size="rectangle" />
+      </div>
     </div>
   );
 }
