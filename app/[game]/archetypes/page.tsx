@@ -8,7 +8,7 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("archetypes")
-    .select("slug, name, status")
+    .select("slug, name")
     .eq("game_id", game)
     .is("deleted_at", null)
     .order("name");
@@ -20,7 +20,7 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
       <ul>
         {data?.map((a) => (
           <li key={a.slug}>
-            <Link href={`/${game}/archetypes/${a.slug}`}>{a.name}</Link> {a.status && <span className="tag">{a.status}</span>}
+            <Link href={`/${game}/archetypes/${a.slug}`}>{a.name}</Link>
           </li>
         ))}
       </ul>

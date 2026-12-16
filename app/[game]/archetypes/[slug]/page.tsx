@@ -32,11 +32,27 @@ export default async function ArchetypePage({ params }: { params: Params }) {
     .order("placement", { ascending: true })
     .limit(100);
 
+  const { data: legality } = await supabase
+    .from("archetype_legality")
+    .select("status, formats(id, label), legality_statuses(label, sort)")
+    .eq("archetype_id", a.id);
+  const formats = (legality ?? [])
+    .filter((l: any) => l.status !== "not_legal")
+    .sort((x: any, y: any) => x.legality_statuses.sort - y.legality_statuses.sort);
+
   return (
     <div className="grid">
       <div>
         <h1>{a.name}</h1>
-        <p className="meta">{a.status && <span className="tag">{a.status}</span>}</p>
+        {formats.length > 0 && (
+          <p className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {formats.map((l: any) => (
+              <span key={l.formats.id} className={`tag${l.status === "legal" ? " format" : ""}`}>
+                {l.formats.label}{l.status === "legal" ? "" : `: ${l.legality_statuses.label}`}
+              </span>
+            ))}
+          </p>
+        )}
         <p><Link href={`/edit/archetype/${a.id}`}>Edit</Link></p>
         {a.body_md && <section className="panel"><ReactMarkdown>{a.body_md}</ReactMarkdown></section>}
         <section className="panel">

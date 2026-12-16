@@ -17,7 +17,7 @@ export const TABLE: Record<EntityKind, string> = {
 // fields the simple edit form exposes per kind
 export const EDITABLE: Partial<Record<EntityKind, string[]>> = {
   player: ["slug", "name", "real_name", "country", "body_md"],
-  archetype: ["game_id", "slug", "name", "status", "body_md"],
+  archetype: ["game_id", "slug", "name", "body_md"],
   event: [
     "game_id", "slug", "name", "tier", "format", "season", "start_date", "end_date",
     "city", "country", "venue", "organiser", "player_count", "body_md",

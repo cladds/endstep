@@ -62,7 +62,11 @@ export default async () => {
     if (error) throw error;
   }
 
-  return new Response(`synced ${rows.length} cards`);
+  // carry ban / Living Legend changes onto hero archetypes
+  const { data: changed, error: legErr } = await supabase.rpc("refresh_archetype_legality", { p_game: "fab" });
+  if (legErr) throw legErr;
+
+  return new Response(`synced ${rows.length} cards, ${changed} legality rows changed`);
 };
 
 export const config: Config = { schedule: "@daily" };
