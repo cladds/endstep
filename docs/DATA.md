@@ -62,3 +62,19 @@ Schema additions (one migration):
 - A `/review/imports` page lists unmatched heroes, possible duplicate players and events missing a top 8.
 - Never import personal data beyond what the official pages publish (name, country, hero, results).
 - Takedown: any player can ask for their name to be removed or anonymised; honour it fast.
+
+## Scraping with the browser worker
+
+Sources that need a real browser session are read by a worker running in a Chrome tab on that
+site, fed by a local job queue. Nothing runs in parallel; the worker waits 4 seconds between pages
+(`localStorage.scrapeDelay` to change) and backs off for 5 minutes on 403 or 429.
+
+1. `node scripts/scrape/server.mjs` (queue on http://localhost:8787, data in `.scrape/`, git-ignored)
+2. Seed jobs: `node scripts/scrape/server.mjs seed <type> urls.json` (types are the keys of
+   `scripts/scrape/parsers/<site>.js`; parsers queue follow-on pages themselves)
+3. In a tab on the site, run:
+   `fetch('http://localhost:8787/worker.js?site=fabtcg').then(r => r.text()).then(c => (0, eval)(c))`
+4. `node scripts/scrape/server.mjs status` for progress. Results are `.scrape/<type>.jsonl`.
+   Stop the worker with `window.__scrape.stop = true`.
+
+Importers read the jsonl files and emit revision SQL as usual.
