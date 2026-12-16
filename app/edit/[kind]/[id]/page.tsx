@@ -2,6 +2,10 @@ import { notFound, redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { EDITABLE, TABLE, type EntityKind } from "@/lib/types";
 import { submitRevision } from "./actions";
+import SearchPicker, { type PickerSource } from "@/components/SearchPicker";
+
+// id fields that get a search picker instead of a raw uuid box
+const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes" };
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +36,26 @@ export default async function Edit({ params, searchParams }: { params: Params; s
     .order("created_at", { ascending: false })
     .limit(20);
 
+  // labels for picker fields that already hold an id
+  const initial: Record<string, { id: string; name: string } | null> = {};
+  await Promise.all(Object.entries(PICKERS).filter(([f]) => fields.includes(f) && row[f]).map(async ([f, table]) => {
+    const { data } = await supabase.from(table).select("id, name").eq("id", row[f]).maybeSingle();
+    initial[f] = data;
+  }));
+
+  // lookups for dropdowns
+  const gameId = (row.game_id as string) ?? "fab";
+  const [{ data: games }, { data: tiers }, { data: formats }] = await Promise.all([
+    supabase.from("games").select("id, name").eq("is_active", true).order("name"),
+    supabase.from("tiers").select("id, label").eq("game_id", gameId).order("sort"),
+    supabase.from("formats").select("id, label").eq("game_id", gameId).order("label"),
+  ]);
+  const SELECTS: Record<string, { id: string; label: string }[]> = {
+    game_id: (games ?? []).map((g) => ({ id: g.id, label: g.name })),
+    tier: tiers ?? [],
+    format: formats ?? [],
+  };
+
   const action = submitRevision.bind(null, kind as EntityKind, id);
 
   return (
@@ -41,9 +65,16 @@ export default async function Edit({ params, searchParams }: { params: Params; s
         {saved && <p className="tag">Saved. Trusted editors go live straight away, others wait for review.</p>}
         {fields.map((f) => (
           <div key={f}>
-            <label htmlFor={f}>{f.replace(/_/g, " ")}</label>
+            <label htmlFor={f}>{f.replace(/_id$/, "").replace(/^archetype$/, "hero").replace(/_/g, " ")}</label>
             {f === "body_md" ? (
               <textarea id={f} name={f} rows={12} defaultValue={row[f] ?? ""} />
+            ) : PICKERS[f] ? (
+              <SearchPicker name={f} source={PICKERS[f]} gameId={gameId} initial={initial[f]} />
+            ) : SELECTS[f] && (kind === "event" || f === "game_id") ? (
+              <select id={f} name={f} defaultValue={row[f] ?? ""}>
+                {f !== "game_id" && <option value="">-</option>}
+                {SELECTS[f].map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
             ) : (
               <input id={f} name={f} defaultValue={row[f] ?? ""} />
             )}
