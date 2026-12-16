@@ -111,3 +111,17 @@ footer { color: var(--slate); font-size: 13px; border-top: 1px solid var(--rule)
   .champion-art { width: 120px; right: -16px; }
   .hero-gallery { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
+
+/* players */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.filters input { flex: 2 1 220px; width: auto; }
+.filters select { flex: 1 1 160px; width: auto; }
+.players-table td, .players-table th { vertical-align: middle; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.flag { font-size: 18px; }
+.win-count { display: inline-block; min-width: 28px; text-align: center; background: var(--champion); color: var(--black); border-radius: 4px; font-weight: 700; padding: 0 6px; }
+.hero-chip { display: inline-flex; align-items: center; gap: 8px; color: var(--black); }
+.hero-chip img { width: 28px; height: 39px; object-fit: cover; border-radius: 3px; background: var(--table); }
+.pager { display: flex; gap: 16px; align-items: center; justify-content: center; margin: 20px 0; }
+.stat-gold { background: var(--champion); }
+tr.row-win td { background: #FFF6D6; }

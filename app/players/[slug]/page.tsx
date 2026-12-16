@@ -3,11 +3,20 @@ import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
+import { flag, countryName, money } from "@/lib/country";
+import { cardImage } from "@/lib/cards";
 import LinksPanel from "@/components/LinksPanel";
 
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }) {
+  const { slug } = await params;
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("players").select("name").eq("slug", slug).maybeSingle();
+  return { title: data?.name ?? "Player" };
+}
 
 export default async function PlayerPage({ params }: { params: Params }) {
   const { slug } = await params;
@@ -16,42 +25,92 @@ export default async function PlayerPage({ params }: { params: Params }) {
   const { data: p } = await supabase.from("players").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle();
   if (!p) notFound();
 
-  const { data: results } = await supabase
+  const { data: rows } = await supabase
     .from("results")
-    .select("id, placement, placement_label, prize_usd, archetypes(slug, name, game_id), events!inner(slug, name, start_date, tier, game_id)")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, archetypes(id, slug, name, game_id, cards(printings)), events!inner(slug, name, start_date, tier, game_id, deleted_at, tiers(label), formats(label))")
     .eq("player_id", p.id)
     .is("deleted_at", null)
-    .order("events(start_date)", { ascending: false });
+    .is("events.deleted_at", null);
+  const results: any[] = (rows ?? []).sort((a: any, b: any) => (b.events.start_date ?? "").localeCompare(a.events.start_date ?? ""));
 
-  const tops = results?.filter((r: any) => r.placement != null && r.placement <= 8).length ?? 0;
-  const wins = results?.filter((r: any) => r.placement === 1).length ?? 0;
+  const wins = results.filter((r) => r.placement === 1).length;
+  const tops = results.filter((r) => r.placement != null && r.placement <= 8).length;
+  const winnings = results.reduce((s, r) => s + (Number(r.prize_usd) || 0), 0);
+  const best = results.filter((r) => r.placement != null).sort((a, b) => a.placement - b.placement)[0];
+  const first = results.at(-1);
+
+  const heroMap = new Map<string, { hero: any; n: number; wins: number; tops: number }>();
+  for (const r of results) {
+    if (!r.archetypes) continue;
+    const h = heroMap.get(r.archetypes.id) ?? { hero: r.archetypes, n: 0, wins: 0, tops: 0 };
+    h.n++;
+    if (r.placement === 1) h.wins++;
+    if (r.placement != null && r.placement <= 8) h.tops++;
+    heroMap.set(r.archetypes.id, h);
+  }
+  const heroes = [...heroMap.values()].sort((a, b) => b.n - a.n || b.wins - a.wins);
 
   return (
     <div className="grid">
       <div>
+        <p className="kicker">{flag(p.country)} {countryName(p.country) || "Player"}</p>
         <h1>{p.name}</h1>
         <p className="meta">
-          {p.real_name && `${p.real_name} · `}{p.country}
-          {` · ${wins} ${wins === 1 ? "win" : "wins"} · ${tops} top 8${tops === 1 ? "" : "s"}`}
+          {p.real_name && `${p.real_name} · `}
+          {first ? `First recorded result ${first.events.start_date}` : "No results recorded yet"}
+          {" · "}<Link href={`/edit/player/${p.id}`}>Edit</Link>
         </p>
-        <p><Link href={`/edit/player/${p.id}`}>Edit</Link></p>
+
+        <div className="stats">
+          <div className={wins ? "stat stat-gold" : "stat"}><span className="stat-num">{wins}</span><span className="label">Wins</span></div>
+          <div className="stat"><span className="stat-num">{tops}</span><span className="label">Top 8s</span></div>
+          <div className="stat"><span className="stat-num">{results.length}</span><span className="label">Results</span></div>
+          {winnings > 0 && <div className="stat"><span className="stat-num">{money(winnings)}</span><span className="label">Winnings</span></div>}
+          {best && <div className="stat"><span className="stat-num">{placementLabel(best.placement, best.placement_label)}</span><span className="label">Best finish</span></div>}
+        </div>
+
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
-        <section className="panel">
-          <h2>Results</h2>
+
+        {heroes.length > 0 && (
+          <>
+            <h2>Heroes played</h2>
+            <div className="hero-gallery">
+              {heroes.slice(0, 6).map(({ hero, n, wins, tops }) => {
+                const img = cardImage(hero.cards?.printings);
+                return (
+                  <Link key={hero.id} href={`/${hero.game_id}/archetypes/${hero.slug}`} className="hero-card">
+                    {img && <img src={img} alt="" loading="lazy" />}
+                    <span>{hero.name}</span>
+                    <span className="meta">{n} {n === 1 ? "result" : "results"}{tops ? ` · ${tops} top 8` : ""}{wins ? ` · ${wins} ${wins === 1 ? "win" : "wins"}` : ""}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        <h2>Results</h2>
+        <div className="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Playing</th></tr></thead>
+            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Hero</th><th>Record</th><th>Deck</th></tr></thead>
             <tbody>
-              {results?.map((r: any) => (
-                <tr key={r.id}>
-                  <td>{r.events.start_date}</td>
-                  <td><Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link></td>
-                  <td>{placementLabel(r.placement, r.placement_label)}</td>
+              {results.map((r) => (
+                <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
+                  <td className="meta">{r.events.start_date}</td>
+                  <td>
+                    <Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link>
+                    <br /><span className="meta">{r.events.tiers?.label ?? r.events.tier}{r.events.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>
+                  </td>
+                  <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                   <td>{r.archetypes && <Link href={`/${r.archetypes.game_id}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link>}</td>
+                  <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : ""}</td>
+                  <td>{r.decklist_url && <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Decklist</a>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </section>
+        </div>
+        {!results.length && <p className="meta">No results yet.</p>}
       </div>
       <LinksPanel kind="player" id={p.id} />
     </div>

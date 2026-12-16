@@ -30,6 +30,23 @@ const FORMAT_LABEL: Record<string, string> = {
   commoner: "Commoner", upf: "Ultimate Pit Fight", draft: "Draft", sealed: "Sealed",
 };
 
+// class and talent words older titles use in place of a hero: "Henry Moore Light Warrior Deck"
+const CLASS_WORDS = new Set(("warrior brute guardian ninja wizard mechanologist ranger runeblade illusionist assassin bard " +
+  "merchant shapeshifter necromancer thief pirate light shadow elemental ice lightning earth draconic royal mystic " +
+  "revered reviled young adult generic").split(" "));
+const DATE_TAIL = /(^|\s+)\d{1,2}[./-]\d{1,2}([./-]\d{2,4})?\.?$/;
+
+// "Aaron Shantz Viserai Deck – Calling X 01.02.22" -> player "Aaron Shantz", event "Calling X"
+export function splitTitle(title: string, heroWords: Set<string>): { player: string; event: string } {
+  const [head, ...rest] = title.split(" – ");
+  const m = head.match(/^(.*?)\s+deck(list)?\b(.*)$/i);
+  if (!m) return { player: head.trim(), event: rest.join(" – ").replace(DATE_TAIL, "").trim() };
+  const words = m[1].trim().split(/\s+/);
+  while (words.length > 2 && (heroWords.has(normalise(words.at(-1)!)) || CLASS_WORDS.has(normalise(words.at(-1)!)))) words.pop();
+  const event = (rest.length ? rest[0] : m[3]).replace(DATE_TAIL, "").replace(DATE_TAIL, "").trim();
+  return { player: words.join(" "), event };
+}
+
 // first match wins, so the most specific names come first
 const TIERS: [RegExp, string][] = [
   [/qualified players/i, "other"], // lists of qualifiers, not a tournament
@@ -105,11 +122,13 @@ async function main() {
   const evSlugs = new Set(events.map((e) => e.slug));
   const existingEv = new Map(events.filter((e) => e.source_key).map((e) => [e.source_key!, e]));
 
+  const heroWords = new Set(heroes.flatMap((h) => normalise(h.name).split(/[^a-z0-9]+/)).filter((w) => w.length > 2));
   const usable = raw.filter((r) => {
     if (!r.rank) { report.skipped_no_rank++; return false; } // featured decks, not placings
     // older decks only name the event in the title: "Player – Hero – Battle Hardened Warsaw 12.05.24"
-    if (!r.event.trim() && r.title.includes(" – "))
-      r.event = r.title.split(" – ").at(-1)!.replace(/(^|\s+)\d{1,2}[./]\d{1,2}[./]\d{2,4}$/, "").trim();
+    const t = splitTitle(r.title, heroWords);
+    (r as Row & { player: string }).player = t.player;
+    if (!r.event.trim()) r.event = t.event;
     if (!r.event.trim()) { report.skipped_no_event++; return false; }
     return true;
   });
@@ -207,7 +226,7 @@ async function main() {
     const country = r.country ? COUNTRY[normalise(r.country)] ?? null : null;
     if (r.country && !country) report.unknown_countries[r.country] = (report.unknown_countries[r.country] ?? 0) + 1;
 
-    const name = r.title.split(" – ")[0].trim();
+    const name = (r as Row & { player: string }).player;
     if (!name) continue;
     const m = matchPlayer(name, country, pool);
     let playerId: string;
@@ -272,6 +291,11 @@ async function main() {
     ...staleResults.map((r) => ({ kind: "result", id: r.id as string, summary: "Import: no longer matches an event in the archive", source: null, data: { ...r, deleted_at: now } })),
     ...staleEvents.map((e) => ({ kind: "event", id: e.id as string, summary: "Import: replaced by events split by year", source: null, data: { ...e, deleted_at: now } })),
   ];
+  const keptPlayers = new Set(resultRevs.map((r) => r.data.player_id as string));
+  const stalePlayers = (await api<Record<string, unknown>>("players?select=*&source_key=like.fabtcg:player:*&deleted_at=is.null"))
+    .filter((p) => !keptPlayers.has(p.id as string));
+  removals.push(...stalePlayers.map((p) => ({ kind: "player", id: p.id as string, summary: "Import: merged into the player's clean name", source: null, data: { ...p, deleted_at: now } })));
+  (report as any).removed_players = stalePlayers.length;
   report.removed_results = staleResults.length;
   report.removed_events = staleEvents.length;
   writeFileSync(`${outDir}/04-removals.sql`, sqlFile(removals));
