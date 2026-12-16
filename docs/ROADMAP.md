@@ -163,3 +163,23 @@ less served), then Riftbound (new game, little existing coverage), then One Piec
 6. `cards.attributes` migration, adapter interface, fold FaB importers into it.
 7. First new game.
 8. Live coverage, VODs, tier list maker.
+
+---
+
+## Pokémon TCG: status
+
+- Migration `20261216180000_pokemon.sql`: game `ptcg` (inactive until it has data), tiers, formats,
+  and `events.is_online` for every game.
+- Cards: `scripts/sync/pokemon-cards.ts` from the open pokemon-tcg-data repo (MIT). Row per printing;
+  `attributes.set_code` + `number` match Limitless decklists.
+- Results, source 1: Limitless platform API (`scripts/import/sources/limitless.ts`). No key, 50 requests
+  per 5 minutes, cached in `.scrape/limitless/`. Gives standings, record, deck archetype, full decklist
+  and all pairings. Mostly community and online events: import with `is_online` set and keep online
+  results out of the main meta by default (separate "online meta" view).
+- Results, source 2 (needed for Regionals, Internationals, Worlds): official standings and lists.
+  Check RK9's terms first, then write a browser-worker parser like `parsers/fabtcg.js`.
+- Archetypes: take Limitless deck ids/names directly (`deck.id`, `deck.name`) as `archetypes`
+  rows for ptcg; icons give the deck art. Sanctioned event lists from other sources get classified
+  against those.
+- Next: importer that turns a cached Limitless tournament into events, players, results (with
+  deck) and matches revisions, using the shared writer.
