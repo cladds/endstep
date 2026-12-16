@@ -29,13 +29,13 @@ const FORMAT: Record<string, string> = {
 const TIERS: [RegExp, string][] = [
   [/world championship/i, "world_championship"],
   [/pro tour/i, "pro_tour"],
-  [/national championship|nationals/i, "nationals"],
+  [/national championship|nationals|national champs|regional championship/i, "nationals"],
   [/battle hardened/i, "battle_hardened"],
   [/calling/i, "calling"],
   [/showdown/i, "showdown"],
   [/road to nationals/i, "road_to_nationals"],
-  [/pro ?quest/i, "proquest"],
-  [/skirmish/i, "skirmish"],
+  [/pro ?quest|プロクエスト/i, "proquest"],
+  [/skirmish|스커미시|battle ?grounds/i, "skirmish"],
 ];
 
 const MONTHS: Record<string, string> = {
