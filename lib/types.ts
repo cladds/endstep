@@ -1,0 +1,41 @@
+export type EntityKind =
+  | "player" | "archetype" | "event" | "result" | "match"
+  | "team" | "team_member" | "article" | "link";
+
+export const TABLE: Record<EntityKind, string> = {
+  player: "players",
+  archetype: "archetypes",
+  event: "events",
+  result: "results",
+  match: "matches",
+  team: "teams",
+  team_member: "team_members",
+  article: "articles",
+  link: "links",
+};
+
+// fields the simple edit form exposes per kind
+export const EDITABLE: Partial<Record<EntityKind, string[]>> = {
+  player: ["slug", "name", "real_name", "country", "body_md"],
+  archetype: ["game_id", "slug", "name", "status", "body_md"],
+  event: [
+    "game_id", "slug", "name", "tier", "format", "season", "start_date", "end_date",
+    "city", "country", "venue", "organiser", "player_count", "body_md",
+  ],
+  article: ["slug", "title", "category", "body_md"],
+  result: [
+    "event_id", "player_id", "archetype_id", "placement", "placement_label",
+    "wins", "losses", "draws", "decklist_url",
+  ],
+  link: ["entity_kind", "entity_id", "kind", "url", "label"],
+};
+
+export const NUMERIC = new Set(["player_count", "placement", "wins", "losses", "draws"]);
+
+export function placementLabel(p: number | null, label: string | null) {
+  if (label) return label;
+  if (p == null) return "-";
+  const s = ["th", "st", "nd", "rd"];
+  const v = p % 100;
+  return p + (s[(v - 20) % 10] || s[v] || s[0]);
+}

@@ -1,0 +1,8 @@
+node_modules
+.next
+.env*.local
+.netlify
+next-env.d.ts
+*.tsbuildinfo
+endstep.zip
+Endstep setup prompts.md

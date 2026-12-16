@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import ReactMarkdown from "react-markdown";
+import { supabaseServer } from "@/lib/supabase/server";
+import { placementLabel } from "@/lib/types";
+import LinksPanel from "@/components/LinksPanel";
+
+export const dynamic = "force-dynamic";
+
+type Params = Promise<{ game: string; slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }) {
+  const { game, slug } = await params;
+  const supabase = await supabaseServer();
+  const { data } = await supabase.from("events").select("name").eq("game_id", game).eq("slug", slug).maybeSingle();
+  return { title: data?.name ?? "Event" };
+}
+
+export default async function EventPage({ params }: { params: Params }) {
+  const { game, slug } = await params;
+  const supabase = await supabaseServer();
+
+  const { data: event } = await supabase
+    .from("events")
+    .select("*")
+    .eq("game_id", game)
+    .eq("slug", slug)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!event) notFound();
+
+  const { data: results } = await supabase
+    .from("results")
+    .select("id, placement, placement_label, wins, losses, draws, decklist_url, players(slug, name, country), archetypes(slug, name)")
+    .eq("event_id", event.id)
+    .is("deleted_at", null)
+    .order("placement", { ascending: true, nullsFirst: false });
+
+  return (
+    <div className="grid">
+      <div>
+        <h1>{event.name}</h1>
+        <p className="meta">
+          <span className="tag">{event.tier}</span> {event.format && <span className="tag">{event.format}</span>}{" "}
+          {event.start_date} {[event.city, event.country].filter(Boolean).join(", ")}
+          {event.player_count ? ` · ${event.player_count} players` : ""}
+          {event.is_verified ? " · verified" : ""}
+        </p>
+        <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link></p>
+
+        <section className="panel">
+          <h2>Standings</h2>
+          <table>
+            <thead><tr><th>Place</th><th>Player</th><th>Playing</th><th>Record</th><th>List</th></tr></thead>
+            <tbody>
+              {results?.map((r: any) => (
+                <tr key={r.id}>
+                  <td>{placementLabel(r.placement, r.placement_label)}</td>
+                  <td>{r.players ? <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link> : "-"}</td>
+                  <td>{r.archetypes ? <Link href={`/${game}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link> : "-"}</td>
+                  <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : "-"}</td>
+                  <td>{r.decklist_url ? <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Deck</a> : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!results?.length && <p className="meta">No results entered yet.</p>}
+        </section>
+
+        {event.body_md && <section className="panel"><ReactMarkdown>{event.body_md}</ReactMarkdown></section>}
+      </div>
+      <LinksPanel kind="event" id={event.id} />
+    </div>
+  );
+}
