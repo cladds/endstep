@@ -36,8 +36,10 @@ export default async function ArchetypePage({ params }: { params: Params }) {
     .from("archetype_legality")
     .select("status, formats(id, label), legality_statuses(label, sort)")
     .eq("archetype_id", a.id);
+  // a missing lookup row must never break the page: fall back to the raw status id
   const formats = (legality ?? [])
-    .filter((l: any) => l.status !== "not_legal")
+    .filter((l: any) => l.formats && l.status !== "not_legal")
+    .map((l: any) => ({ ...l, legality_statuses: l.legality_statuses ?? { label: l.status, sort: 99 } }))
     .sort((x: any, y: any) => x.legality_statuses.sort - y.legality_statuses.sort);
 
   return (
