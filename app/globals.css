@@ -125,3 +125,15 @@ footer { color: var(--slate); font-size: 13px; border-top: 1px solid var(--rule)
 .pager { display: flex; gap: 16px; align-items: center; justify-content: center; margin: 20px 0; }
 .stat-gold { background: var(--champion); }
 tr.row-win td { background: #FFF6D6; }
+
+/* infobox (Liquipedia style) */
+.infobox { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; margin: 0 0 16px; background: var(--white); }
+.infobox h3, .infobox h4 { margin: 0; background: var(--black); color: var(--white); text-align: center; padding: 10px; }
+.infobox h4 { background: var(--red); font-family: var(--display); text-transform: uppercase; font-size: 15px; }
+.infobox dl { margin: 0; }
+.infobox dl > div { display: grid; grid-template-columns: 44% 1fr; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--rule); }
+.infobox dl > div:nth-child(odd) { background: var(--table); }
+.infobox dt { font-weight: 600; text-align: right; }
+.infobox dd { margin: 0; }
+.infobox-heroes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; }
+.infobox-heroes img { width: 100%; aspect-ratio: 450 / 628; object-fit: cover; border-radius: 6px; }

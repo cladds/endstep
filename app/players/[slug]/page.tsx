@@ -6,6 +6,7 @@ import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import LinksPanel from "@/components/LinksPanel";
+import PlayerInfobox from "@/components/PlayerInfobox";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,9 @@ export default async function PlayerPage({ params }: { params: Params }) {
     if (r.placement != null && r.placement <= 8) h.tops++;
     heroMap.set(r.archetypes.id, h);
   }
+  const { data: aliasRows } = await supabase.from("player_aliases").select("alias").eq("player_id", p.id);
+  const aliases = (aliasRows ?? []).map((a) => a.alias).filter((a) => a !== p.name);
+  const years = results.map((r) => Number(r.events.start_date?.slice(0, 4))).filter(Boolean);
   const heroes = [...heroMap.values()].sort((a, b) => b.n - a.n || b.wins - a.wins);
 
   return (
@@ -112,7 +116,11 @@ export default async function PlayerPage({ params }: { params: Params }) {
         </div>
         {!results.length && <p className="meta">No results yet.</p>}
       </div>
-      <LinksPanel kind="player" id={p.id} />
+      <div>
+        <PlayerInfobox name={p.name} realName={p.real_name} country={p.country} aliases={aliases}
+          years={years} winnings={winnings} signature={heroes.slice(0, 3).map((h) => h.hero)} />
+        <LinksPanel kind="player" id={p.id} />
+      </div>
     </div>
   );
 }

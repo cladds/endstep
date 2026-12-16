@@ -14,3 +14,28 @@ export function countryName(code: string | null | undefined): string {
 export function money(n: number | null | undefined): string {
   return n ? `$${Math.round(n).toLocaleString("en-US")}` : "";
 }
+
+// LSS organised play regions
+const AMERICAS = "US CA MX BR AR CL CO PE UY PY BO EC VE CR PA GT SV HN NI DO PR JM TT CU".split(" ");
+const APAC = "AU NZ JP KR CN TW HK MO SG MY TH PH ID VN IN KH BN MN LK BD PK FJ NC PF GU".split(" ");
+export function region(code: string | null | undefined): string {
+  if (!code) return "";
+  const c = code.toUpperCase();
+  if (AMERICAS.includes(c)) return "Americas";
+  if (APAC.includes(c)) return "Asia-Pacific";
+  return "Europe";
+}
+
+/** [2021, 2022, 2024, 2025, 2026] -> "2021 - 2022, 2024 - Present" */
+export function yearsActive(years: number[], current = new Date().getFullYear()): string {
+  const ys = [...new Set(years)].sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const y of ys) {
+    const last = runs.at(-1);
+    if (last && y === last[1] + 1) last[1] = y; else runs.push([y, y]);
+  }
+  return runs.map(([a, b]) => {
+    const end = b >= current - 1 ? "Present" : String(b);
+    return a === b && end !== "Present" ? String(a) : `${a} - ${end}`;
+  }).join(", ");
+}
