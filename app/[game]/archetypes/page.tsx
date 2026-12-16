@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
+import { cardImage } from "@/lib/cards";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("archetypes")
-    .select("slug, name")
+    .select("slug, name, attributes, cards(printings)")
     .eq("game_id", game)
     .is("deleted_at", null)
     .order("name");
@@ -17,13 +18,15 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
     <>
       <h1>Heroes</h1>
       <p><Link href="/edit/archetype/new">Add hero</Link></p>
-      <ul>
-        {data?.map((a) => (
-          <li key={a.slug}>
-            <Link href={`/${game}/archetypes/${a.slug}`}>{a.name}</Link>
-          </li>
+      <div className="hero-gallery">
+        {data?.map((a: any) => (
+          <Link key={a.slug} href={`/${game}/archetypes/${a.slug}`} className="hero-card">
+            {cardImage(a.cards?.printings) && <img src={cardImage(a.cards.printings)!} alt="" loading="lazy" />}
+            <span>{a.name}</span>
+            <span className="meta">{[...(a.attributes?.talent ?? []), ...(a.attributes?.class ?? [])].join(" ")}{a.attributes?.is_young ? " · Young" : ""}</span>
+          </Link>
         ))}
-      </ul>
+      </div>
     </>
   );
 }
