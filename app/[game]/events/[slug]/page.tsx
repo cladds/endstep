@@ -22,7 +22,7 @@ export default async function EventPage({ params }: { params: Params }) {
 
   const { data: event } = await supabase
     .from("events")
-    .select("*")
+    .select("*, tiers(label), formats(label)")
     .eq("game_id", game)
     .eq("slug", slug)
     .is("deleted_at", null)
@@ -41,10 +41,10 @@ export default async function EventPage({ params }: { params: Params }) {
       <div>
         <h1>{event.name}</h1>
         <p className="meta">
-          <span className="tag tier">{event.tier}</span> {event.format && <span className="tag format">{event.format}</span>}{" "}
+          <span className="tag tier">{event.tiers?.label ?? event.tier}</span> {event.format && <span className="tag format">{event.formats?.label ?? event.format}</span>}{" "}
           {event.start_date} {[event.city, event.country].filter(Boolean).join(", ")}
           {event.player_count ? ` · ${event.player_count} players` : ""}
-          {event.is_verified ? " · verified" : ""}
+          {event.is_verified ? " · checked against the official record" : ""}
         </p>
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link></p>
 
@@ -65,7 +65,7 @@ export default async function EventPage({ params }: { params: Params }) {
             </tbody>
           </table>
         </div>
-        {!results?.length && <p className="meta">No results entered yet.</p>}
+        {!results?.length && <p className="meta">No results yet.</p>}
 
         {event.body_md && <section className="panel"><ReactMarkdown>{event.body_md}</ReactMarkdown></section>}
       </div>

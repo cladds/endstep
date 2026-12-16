@@ -22,7 +22,7 @@ async function context(eventId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (!me || !TRUSTED.has(me.role)) throw new Error("Bulk import is open to trusted editors (10 accepted edits).");
+  if (!me || !TRUSTED.has(me.role)) throw new Error("You can paste a whole top cut once you have 10 accepted edits.");
 
   const { data: event } = await supabase.from("events").select("id, game_id, slug").eq("id", eventId).single();
   if (!event) throw new Error("Event not found");
@@ -48,7 +48,7 @@ function preview(text: string, heroes: { id: string; name: string; slug: string 
   const { rows, errors } = parseResults(text);
   const out: PreviewRow[] = rows.map((r) => {
     const hero = matchHero(r.hero, heroes);
-    if (!hero) errors.push(`Line ${r.line}: unknown hero "${r.hero}". Use the full card name, e.g. "Fai, Rising Rebellion".`);
+    if (!hero) errors.push(`Line ${r.line}: no hero called "${r.hero}". Use the name exactly as it's printed on the card, e.g. "Fai, Rising Rebellion".`);
     const m = matchPlayer(r.player, r.country, players);
     return {
       ...r,
@@ -58,7 +58,7 @@ function preview(text: string, heroes: { id: string; name: string; slug: string 
       playerLabel:
         m.kind === "existing" ? m.player.name
         : m.kind === "possible_duplicate" ? `new, same name as ${m.candidates.map((c) => `${c.name} (${c.country ?? "?"})`).join(", ")}`
-        : "new player",
+        : "will be added as a new player",
     };
   });
   if (!out.length && !errors.length) errors.push("Nothing to import.");
@@ -75,7 +75,7 @@ export async function previewImport(eventId: string, _prev: PreviewState, form: 
 export async function commitImport(eventId: string, form: FormData) {
   const text = String(form.get("csv") ?? "");
   const sourceUrl = String(form.get("source_url") ?? "").trim();
-  if (!/^https?:\/\//i.test(sourceUrl)) throw new Error("A source URL is required.");
+  if (!/^https?:\/\//i.test(sourceUrl)) throw new Error("Add a link to where these results were published.");
 
   const { supabase, user, event, heroes, players, existing } = await context(eventId);
   const { rows, errors } = preview(text, heroes, players);

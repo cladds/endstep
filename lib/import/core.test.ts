@@ -47,10 +47,10 @@ test("parseResults skips header, flags problems", () => {
   assert.equal(rows.length, 2);
   assert.equal(rows[0].country, "GB");
   assert.equal(rows[0].decklist_url, "https://fabrary.net/decks/x");
-  assert.ok(errors.some((e) => e.includes("no hero for Ann")));
-  assert.ok(errors.some((e) => e.includes("must start with http")));
-  assert.ok(errors.some((e) => e.includes("2-letter")));
-  assert.ok(errors.some((e) => e.includes("appears twice")));
+  assert.ok(errors.some((e) => e.includes("missing the hero for Ann")));
+  assert.ok(errors.some((e) => e.includes("should start with https")));
+  assert.ok(errors.some((e) => e.includes("2-letter country code")));
+  assert.ok(errors.some((e) => e.includes("listed twice")));
 });
 
 test("matchHero is exact only", () => {

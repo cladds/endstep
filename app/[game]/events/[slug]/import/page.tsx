@@ -30,8 +30,8 @@ export default async function ImportPage({ params }: { params: Params }) {
         <ImportForm preview={previewImport.bind(null, event.id)} commit={commitImport.bind(null, event.id)} />
       ) : (
         <p className="meta">
-          Bulk import opens after 10 accepted edits. Until then, add results one at a time
-          with <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link>.
+          You can paste a whole top cut once you have 10 accepted edits. Until then,
+          add results one at a time with <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link>.
         </p>
       )}
     </>

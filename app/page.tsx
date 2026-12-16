@@ -64,7 +64,7 @@ export default async function Home() {
       <section className="home-hero">
         <span className="kicker">Flesh and Blood results wiki</span>
         <h1>Who made the cut.<br /><span className="red">What they played.</span></h1>
-        <p>Every top 8, every hero, every champion. Built by players, sourced to the official record.</p>
+        <p>Top cuts from Callings, Battle Hardened, Pro Tours and Nationals, with the hero each player brought. Every result links to where it was published.</p>
         <form action="/search" className="home-search">
           <input name="q" placeholder="Search a player, hero or event" aria-label="Search" />
           <button type="submit">Search</button>
@@ -95,8 +95,8 @@ export default async function Home() {
           ) : (
             <section className="champion-card empty">
               <span className="label">Latest champion</span>
-              <span className="champion-name">Could be your event</span>
-              <span className="meta">No winners recorded yet. Add a Calling, Battle Hardened or your local Armory and it lands here.</span>
+              <span className="champion-name">No winners yet</span>
+              <span className="meta">The most recent event winner shows up here once results are in.</span>
             </section>
           )}
 
@@ -131,7 +131,7 @@ export default async function Home() {
           {events.data?.length ? (
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Date</th><th>Event</th><th>Tier</th><th>Where</th></tr></thead>
+                <thead><tr><th>Date</th><th>Event</th><th>Tier</th><th>Location</th></tr></thead>
                 <tbody>
                   {(events.data as any[]).map((e) => (
                     <tr key={e.slug}>
@@ -164,18 +164,14 @@ export default async function Home() {
                 ))}
               </ol>
             ) : (
-              <p className="meta">Fills in as top 8s are added. <Link href={`/${GAME}/archetypes`}>Browse all {nHeroes.count ?? 0} heroes</Link>.</p>
+              <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>Browse all {nHeroes.count ?? 0} heroes</Link>.</p>
             )}
           </section>
 
           <section className="panel">
-            <h3>Help build it</h3>
-            <ol className="steps">
-              <li><strong>Sign in with Discord.</strong> No new account to make.</li>
-              <li><strong>Add a result</strong> with a link to where it was published.</li>
-              <li><strong>Earn trust.</strong> After 10 accepted edits yours go live instantly and you can paste whole top cuts.</li>
-            </ol>
-            <Link href="/login" className="btn">Start editing</Link>
+            <h3>Spot a missing result?</h3>
+            <p>Sign in with Discord and add it, with a link to where it was published. A moderator checks your first edits. After 10 are accepted, yours go live straight away and you can paste in a whole top cut.</p>
+            <Link href="/login" className="btn">Sign in to edit</Link>
           </section>
         </aside>
       </div>

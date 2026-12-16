@@ -22,7 +22,7 @@ export default async function LinksPanel({ kind, id }: { kind: string; id: strin
 
   return (
     <aside className="panel">
-      <h3>Resources</h3>
+      <h3>Links</h3>
       {data?.length ? (
         <ul>
           {data.map((l) => (

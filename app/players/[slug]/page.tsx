@@ -32,7 +32,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
         <h1>{p.name}</h1>
         <p className="meta">
           {p.real_name && `${p.real_name} · `}{p.country}
-          {` · ${wins} wins · ${tops} top 8s`}
+          {` · ${wins} ${wins === 1 ? "win" : "wins"} · ${tops} top 8${tops === 1 ? "" : "s"}`}
         </p>
         <p><Link href={`/edit/player/${p.id}`}>Edit</Link></p>
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}

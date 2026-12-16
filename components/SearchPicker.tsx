@@ -74,7 +74,7 @@ export default function SearchPicker({
           ))}
         </ul>
       )}
-      {q !== "" && !picked && <span className="meta">Pick one from the list.</span>}
+      {q !== "" && !picked && <span className="meta">Choose a match from the list.</span>}
     </div>
   );
 }

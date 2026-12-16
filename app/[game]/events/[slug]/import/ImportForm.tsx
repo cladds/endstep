@@ -19,13 +19,13 @@ export default function ImportForm({ preview, commit }: Props) {
   return (
     <>
       <form action={action} className="panel">
-        <label htmlFor="csv">Paste the top cut (CSV or straight from a spreadsheet)</label>
+        <label htmlFor="csv">Paste the top cut from a spreadsheet or as CSV</label>
         <textarea id="csv" name="csv" rows={12} defaultValue={state?.text ?? ""} placeholder={EXAMPLE} required />
         <p className="meta">
-          Columns: place, player, hero, record, decklist link, country. The last three are optional.
-          Places can be 1, 2, 3-4 or Top 8. Heroes need their full card name.
+          One player per line: place, player, hero, record, decklist link, country. Record, link and country can be left off.
+          Places can be 1, 2, 3-4 or Top 8. Write heroes as they're printed on the card.
         </p>
-        <button type="submit" disabled={pending}>{pending ? "Checking..." : "Preview"}</button>
+        <button type="submit" disabled={pending}>{pending ? "Checking" : "Check before importing"}</button>
       </form>
 
       {state && (
@@ -47,7 +47,7 @@ export default function ImportForm({ preview, commit }: Props) {
                       <td>{r.player} {r.country && <span className="meta">{r.country}</span>}</td>
                       <td>
                         <span className={r.playerStatus === "existing" ? "tag format" : "tag"}>
-                          {r.playerStatus === "existing" ? "existing" : r.playerStatus === "new" ? "new" : "check"}
+                          {r.playerStatus === "existing" ? "found" : r.playerStatus === "new" ? "new" : "check"}
                         </span>{" "}
                         {r.playerStatus !== "existing" && <span className="meta">{r.playerLabel}</span>}
                       </td>
@@ -63,7 +63,7 @@ export default function ImportForm({ preview, commit }: Props) {
           {state.ok && (
             <form action={commit}>
               <input type="hidden" name="csv" value={state.text} />
-              <label htmlFor="source_url">Source URL (required)</label>
+              <label htmlFor="source_url">Where were these results published?</label>
               <input id="source_url" name="source_url" type="url" required placeholder="https://fabtcg.com/articles/..." />
               <p><button type="submit">Import {state.rows.length} results</button></p>
             </form>

@@ -94,13 +94,13 @@ export function parseResults(text: string): { rows: ResultInput[]; errors: strin
     const line = i + 1;
     if (i === 0 && HEADER.test(cells[0] ?? "")) return;
     const [place = "", player = "", hero = "", record = "", url = "", country = ""] = cells;
-    if (!player) { errors.push(`Line ${line}: no player name`); return; }
-    if (!hero) { errors.push(`Line ${line}: no hero for ${player}`); return; }
+    if (!player) { errors.push(`Line ${line}: missing the player name`); return; }
+    if (!hero) { errors.push(`Line ${line}: missing the hero for ${player}`); return; }
     const p = parsePlacement(place);
     const cleanUrl = url && /^https?:\/\//i.test(url) ? url : null;
-    if (url && !cleanUrl) errors.push(`Line ${line}: decklist link must start with http(s)://`);
+    if (url && !cleanUrl) errors.push(`Line ${line}: the decklist link should start with https://`);
     const cc = country.trim().toUpperCase();
-    if (cc && !/^[A-Z]{2}$/.test(cc)) errors.push(`Line ${line}: country must be a 2-letter code like GB`);
+    if (cc && !/^[A-Z]{2}$/.test(cc)) errors.push(`Line ${line}: use a 2-letter country code, like GB or US`);
     rows.push({
       line, ...p, placement_label: p.label, player, hero, ...parseRecord(record),
       decklist_url: cleanUrl, country: /^[A-Z]{2}$/.test(cc) ? cc : null,
@@ -109,7 +109,7 @@ export function parseResults(text: string): { rows: ResultInput[]; errors: strin
   const seen = new Set<string>();
   for (const r of rows) {
     const k = normalise(r.player);
-    if (seen.has(k)) errors.push(`Line ${r.line}: ${r.player} appears twice`);
+    if (seen.has(k)) errors.push(`Line ${r.line}: ${r.player} is listed twice`);
     seen.add(k);
   }
   return { rows, errors };

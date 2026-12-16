@@ -23,7 +23,7 @@ export default async function Moderation() {
   return (
     <>
       <h1>Review queue</h1>
-      <p className="meta">Edits from new accounts wait here. Moderators approve or reject them.</p>
+      <p className="meta">Edits from editors with fewer than 10 accepted edits wait here until a moderator approves or rejects them.</p>
       {pending?.map((r: any) => (
         <section className="panel" key={r.id}>
           <p>

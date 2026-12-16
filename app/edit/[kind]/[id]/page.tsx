@@ -7,6 +7,17 @@ import SearchPicker, { type PickerSource } from "@/components/SearchPicker";
 // id fields that get a search picker instead of a raw uuid box
 const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes" };
 
+const LABELS: Record<string, string> = {
+  game_id: "Game", slug: "Page address (lowercase-with-dashes)", name: "Name", real_name: "Real name",
+  country: "Country (2-letter code, e.g. GB)", body_md: "Page text (Markdown)", tier: "Tier", format: "Format",
+  season: "Season (year)", start_date: "Start date (YYYY-MM-DD)", end_date: "End date (YYYY-MM-DD)",
+  city: "City", venue: "Venue", organiser: "Organiser", player_count: "Number of players",
+  event_id: "Event", player_id: "Player", archetype_id: "Hero", placement: "Final place (number)",
+  placement_label: "Place label, if not a number (e.g. Top 8)", wins: "Wins", losses: "Losses", draws: "Draws",
+  decklist_url: "Decklist link", title: "Title", category: "Category", entity_kind: "Attached to (type)",
+  entity_id: "Attached to (id)", kind: "Link type", url: "Link", label: "Link text",
+};
+
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ kind: string; id: string }>;
@@ -62,10 +73,10 @@ export default async function Edit({ params, searchParams }: { params: Params; s
     <div className="grid">
       <form action={action} className="panel">
         <h1>{id === "new" ? `New ${kind}` : `Edit ${kind}`}</h1>
-        {saved && <p className="tag">Saved. Trusted editors go live straight away, others wait for review.</p>}
+        {saved && <p className="tag">Saved. With 10 accepted edits it's live now. Otherwise a moderator will check it first.</p>}
         {fields.map((f) => (
           <div key={f}>
-            <label htmlFor={f}>{f.replace(/_id$/, "").replace(/^archetype$/, "hero").replace(/_/g, " ")}</label>
+            <label htmlFor={f}>{LABELS[f] ?? f.replace(/_/g, " ")}</label>
             {f === "body_md" ? (
               <textarea id={f} name={f} rows={12} defaultValue={row[f] ?? ""} />
             ) : PICKERS[f] ? (
@@ -80,9 +91,9 @@ export default async function Edit({ params, searchParams }: { params: Params; s
             )}
           </div>
         ))}
-        <label htmlFor="source_url">Source URL (required for results)</label>
+        <label htmlFor="source_url">Source link (required for results)</label>
         <input id="source_url" name="source_url" type="url" />
-        <label htmlFor="summary">Edit summary</label>
+        <label htmlFor="summary">What did you change?</label>
         <input id="summary" name="summary" />
         {id !== "new" && (
           <label><input type="checkbox" name="delete" style={{ width: "auto" }} /> Delete this page</label>
