@@ -54,6 +54,26 @@ const PARSERS = (() => {
       };
     },
 
+    // /decklists/<slug>/  -> same shape the deck importer reads: { u, s: [[section, [[qty, name, printing]]]] }
+    decklist(doc, job) {
+      // the page shows the list twice; the visual view has printing links. Each card belongs to the
+      // nearest ancestor box that has its own <h3> section heading.
+      const order = [], bySection = new Map();
+      for (const c of doc.querySelectorAll(".card-name")) {
+        const link = c.parentElement?.querySelector("a.fab-js-card");
+        if (!link) continue;
+        let box = c.parentElement, h = null;
+        while (box && !(h = [...box.children].find((x) => x.tagName === "H3"))) box = box.parentElement;
+        const section = h ? txt(h).replace(/\s*\(\d+\)$/, "") : "Cards";
+        const key = section.toLowerCase();
+        if (!bySection.has(key)) { bySection.set(key, [section, []]); order.push(key); }
+        const qty = Number(txt(c.querySelector("span")).replace(/x$/i, "")) || 1;
+        bySection.get(key)[1].push([qty, txt(c).replace(/^\d+x\s*/i, ""), (link.getAttribute("href") ?? "").split("/").filter(Boolean).at(-1) ?? null]);
+      }
+      const sections = order.map((k) => bySection.get(k));
+      return { data: { u: job.meta?.slug ?? new URL(job.url).pathname.split("/").filter(Boolean).at(-1), s: sections } };
+    },
+
     // /coverage/<slug>/results/<n>/
     results(doc) {
       return {
