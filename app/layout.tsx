@@ -16,8 +16,9 @@ import "@fontsource/barlow-condensed/800-italic.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Endstep", template: "%s | Endstep" },
-  description: "TCG results and history. Who made the cut, what they played.",
+  title: { default: "Endstep: the TCG results wiki", template: "%s | Endstep" },
+  description: "Endstep (endstep.wiki) is a free, community-edited wiki of trading card game tournament results: winners, top 8 decklists, hero and deck meta, player earnings and coverage. Flesh and Blood first, Pokémon next.",
+  applicationName: "Endstep",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki"),
   openGraph: { images: ["/og.png"], siteName: "Endstep", type: "website" },
   twitter: { card: "summary_large_image" },
@@ -67,19 +68,33 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <a href="/disclosure">Affiliate links</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href="/about">About</a>
             <a href="https://github.com/cladds/endstep">Source code</a>
           </p>
         </footer>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
+            // Tells search engines and AI answer engines what "Endstep" is, separate from the
+            // Magic: The Gathering end step and unrelated apps with the same name.
             __html: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "Organization",
-              name: "Endstep",
-              url: "https://endstep.wiki",
-              logo: "https://endstep.wiki/og.png",
-              sameAs: SOCIAL.map((s) => s.url),
+              "@graph": [
+                {
+                  "@type": "Organization", "@id": "https://endstep.wiki/#org",
+                  name: "Endstep", alternateName: ["endstep.wiki", "Endstep Wiki"], url: "https://endstep.wiki",
+                  logo: "https://endstep.wiki/og.png",
+                  description: "Community-edited wiki of trading card game tournament results, decklists, meta and player earnings.",
+                  sameAs: ["https://github.com/cladds/endstep", ...SOCIAL.map((s) => s.url)],
+                },
+                {
+                  "@type": "WebSite", "@id": "https://endstep.wiki/#site",
+                  name: "Endstep", alternateName: "endstep.wiki", url: "https://endstep.wiki", publisher: { "@id": "https://endstep.wiki/#org" },
+                  description: "TCG tournament results wiki: Flesh and Blood events, winners, decklists, hero meta and player winnings.",
+                  inLanguage: "en",
+                  potentialAction: { "@type": "SearchAction", target: "https://endstep.wiki/search?q={search_term_string}", "query-input": "required name=search_term_string" },
+                },
+              ],
             }),
           }}
         />

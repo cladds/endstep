@@ -7,6 +7,12 @@ export const dynamic = "force-dynamic";
 
 const GAME = "fab";
 
+export const metadata = {
+  title: { absolute: "Endstep: Flesh and Blood tournament results, decklists, meta and player earnings" },
+  description: "Every Flesh and Blood Calling, Battle Hardened, Pro Tour, Nationals and World Championship: winners, top 8 decklists, hero meta, player earnings and coverage. A free community wiki at endstep.wiki.",
+  alternates: { canonical: "/" },
+};
+
 export default async function Home() {
   const supabase = await supabaseServer();
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);

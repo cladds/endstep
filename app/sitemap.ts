@@ -26,7 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     all<{ slug: string; updated_at: string }>("teams", "slug, updated_at"),
     all<{ id: string; updated_at: string; events: { game_id: string } | null }>("results", "id, updated_at, events(game_id)", true),
   ]);
-  const fixed = ["", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/champions", "/players", "/teams"]
+  const fixed = ["", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/champions", "/fab/watch", "/players", "/teams", "/about"]
     .map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.8 }));
   return [
     ...fixed,
