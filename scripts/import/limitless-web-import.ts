@@ -20,12 +20,14 @@ const SITES: Record<string, Site> = {
     game: "ptcg",
     tier: (n) =>
       /world championship/i.test(n) ? "world_championship" :
-      /international/i.test(n) ? "international" :
-      /regional|^NAIC|^EUIC|^LAIC|^OCIC/i.test(n) ? "regional" :
-      /special event|special championship/i.test(n) ? "special_event" :
-      /league cup/i.test(n) ? "league_cup" :
-      /online|players cup|ptcgo|ptcgl/i.test(n) ? "online" : "other",
-    format: (f) => (f && ["standard", "expanded", "glc"].includes(f) ? f : f?.startsWith("standard") ? "standard" : "other"),
+      /players cup|online|limitless/i.test(n) ? "online" :
+      /international|^(NA|EU|LA|OC|MS)IC\b/i.test(n) ? "international" :
+      /championships? \d{4}|nationals/i.test(n) ? "national" :
+      /regional|^champions league|^cl .*(open league)?$/i.test(n) && !/ extra$/i.test(n) ? "regional" :
+      /special|^cl .*extra$|open|cup|spe$/i.test(n) ? "special_event" :
+      /league cup/i.test(n) ? "league_cup" : "other",
+    // Limitless marks Japanese events "standard-jp" / "expanded-jp"
+    format: (f) => (f?.startsWith("standard") ? "standard" : f?.startsWith("expanded") ? "expanded" : f === "glc" ? "glc" : "other"),
   },
 };
 
@@ -90,6 +92,7 @@ async function main() {
         is_online: tier === "online", coverage_url: url, source_key: key, deleted_at: null } });
     eventSlugs.add(revs.event.at(-1)!.data.slug as string);
 
+    const seen = new Set<string>();   // a player listed twice in one event keeps their best (first) finish
     for (const s of t.standings) {
       // deck: keyed by Limitless deck id, falling back to name
       let archetypeId: string | null = null;
@@ -113,6 +116,8 @@ async function main() {
           data: { id: playerId, slug, name: s.name, country: s.country, source_key: pk, deleted_at: null } });
         playerByKey.set(pk, playerId);
       }
+      if (seen.has(playerId)) continue;
+      seen.add(playerId);
       const rk = `${key}:${s.rank}:${s.playerId ?? s.name}`;
       if (resultKeys.has(rk)) continue;
       const id = randomUUID();
