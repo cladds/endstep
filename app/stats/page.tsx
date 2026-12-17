@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isStaff } from "@/lib/staff";
@@ -11,10 +12,18 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
   const days = Math.min(365, Math.max(1, Number((await searchParams).days) || 30));
   const since = new Date(Date.now() - days * 864e5).toISOString();
   const supabase = await supabaseServer();
-  const [{ data: searches }, { data: clicks }] = await Promise.all([
+  const [{ data: searches }, { data: clicks }, { data: runs }, { data: health }] = await Promise.all([
     supabase.from("search_log").select("term, results").gte("created_at", since).limit(20000),
     supabase.from("outbound_clicks").select("market, kind, from_path").gte("created_at", since).limit(20000),
+    supabase.from("sync_runs").select("job, started_at, finished_at, ok, summary").order("started_at", { ascending: false }).limit(300),
+    supabase.rpc("data_health"),
   ]);
+  // latest run per job, plus failures in the last week
+  const latest = new Map<string, any>();
+  for (const r of runs ?? []) if (!latest.has(r.job)) latest.set(r.job, r);
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const failures = (runs ?? []).filter((r) => r.ok === false && r.started_at >= weekAgo);
+  const ago = (t: string) => { const h = Math.round((Date.now() - Date.parse(t)) / 36e5); return h < 1 ? "under an hour ago" : h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
   const top = (rows: any[], key: (r: any) => string) => {
     const m = new Map<string, number>();
     for (const r of rows) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
@@ -31,6 +40,36 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <h1>Site stats</h1>
+
+      <h2>Data jobs</h2>
+      <div className="table-wrap"><table>
+        <thead><tr><th>Job</th><th>Last run</th><th>Status</th><th>Result</th></tr></thead>
+        <tbody>{[...latest.values()].map((r) => (
+          <tr key={r.job}>
+            <td>{r.job}</td><td className="meta">{ago(r.started_at)}</td>
+            <td className={r.ok ? "legal-legal" : r.ok === false ? "legal-banned" : "meta"}>{r.ok ? "OK" : r.ok === false ? "Failed" : "Running"}</td>
+            <td className="meta">{r.summary}</td>
+          </tr>))}</tbody>
+      </table></div>
+      {latest.size === 0 && <p className="meta">No job runs logged yet.</p>}
+      {failures.length > 0 && <p className="meta">{failures.length} failed run{failures.length === 1 ? "" : "s"} in the last 7 days.</p>}
+
+      <h2>Data health</h2>
+      <div className="search-groups">
+        {(health ?? []).map((h: any) => (
+          <section key={h.check_name} className="panel">
+            <h3>{h.check_name}</h3>
+            <p><strong style={{ fontSize: 28 }}>{h.n.toLocaleString()}</strong></p>
+            {Array.isArray(h.examples) && h.examples.length > 0 && (
+              <ul>{h.examples.map((x: any, i: number) => (
+                <li key={i}>{typeof x === "string" ? x : <Link href={`/${x.game}/events/${x.slug}`}>{x.name}</Link>}{typeof x !== "string" && <span className="meta"> {x.date}</span>}</li>))}</ul>
+            )}
+            {h.check_name === "Edits waiting for review" && h.n > 0 && <p><Link href="/moderation">Open the review queue &rarr;</Link></p>}
+          </section>
+        ))}
+      </div>
+
+      <h2>Searches and clicks</h2>
       <p className="meta">Last {days} days. {s.length} searches, {c.length} buy-link clicks. <a href="?days=7">7 days</a> · <a href="?days=30">30 days</a> · <a href="?days=365">1 year</a></p>
       <div className="search-groups">
         {table("Top searches", top(s, (r) => r.term))}

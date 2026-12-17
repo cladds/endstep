@@ -8,28 +8,13 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { slugify, uniqueSlug } from "../../lib/import/core.ts";
-import type { WebTournament } from "./sources/limitless-web.ts";
+import { LIMITLESS_SITES, type WebTournament } from "../../lib/import/limitless.ts";
 
 const SUPABASE = "https://obvrbaratzkcctwjnoop.supabase.co";
 const ANON = "sb_publishable_ARDQX-ekKG9WHZ-_L9CdFw_BYDN74Tp"; // public key, read only
 const BOT = "b0000000-0000-4000-8000-000000000001";
 
-type Site = { game: string; tier: (name: string) => string; format: (f: string | null) => string };
-const SITES: Record<string, Site> = {
-  "limitlesstcg.com": {
-    game: "ptcg",
-    tier: (n) =>
-      /world championship/i.test(n) ? "world_championship" :
-      /players cup|online|limitless/i.test(n) ? "online" :
-      /international|^(NA|EU|LA|OC|MS)IC\b/i.test(n) ? "international" :
-      /championships? \d{4}|nationals/i.test(n) ? "national" :
-      /regional|^champions league|^cl .*(open league)?$/i.test(n) && !/ extra$/i.test(n) ? "regional" :
-      /special|^cl .*extra$|open|cup|spe$/i.test(n) ? "special_event" :
-      /league cup/i.test(n) ? "league_cup" : "other",
-    // Limitless marks Japanese events "standard-jp" / "expanded-jp"
-    format: (f) => (f?.startsWith("standard") ? "standard" : f?.startsWith("expanded") ? "expanded" : f === "glc" ? "glc" : "other"),
-  },
-};
+const SITES = LIMITLESS_SITES;
 
 type Rev = { kind: string; id: string; data: Record<string, unknown>; summary: string; source: string };
 async function api<T>(path: string): Promise<T[]> {

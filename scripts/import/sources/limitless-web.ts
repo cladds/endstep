@@ -5,12 +5,9 @@
 //   node --experimental-strip-types scripts/import/sources/limitless-web.ts crawl [host] [--limit N]
 //   -> .scrape/limitless-web/<host>/tournaments.json  [{ id, date, country, name, format, players, standings: [...] }]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parseList, parseStandings, parseUpcoming, LIMITLESS_UA as UA, type WebTournament } from "../../../lib/import/limitless.ts";
 
-const UA = "endstep-wiki/1.0 (+https://endstep.wiki)";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const decode = (s: string) => s.replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
-const attr = (tag: string, k: string) => { const m = tag.match(new RegExp(`data-${k}="([^"]*)"`)); return m ? decode(m[1]) : null; };
-
 let last = 0;
 async function page(host: string, path: string, dir: string) {
   const file = `${dir}/${path.replace(/[^a-z0-9]+/gi, "_")}.html`;
@@ -26,38 +23,7 @@ async function page(host: string, path: string, dir: string) {
   return html;
 }
 
-export type WebStanding = { rank: number; name: string; playerId: string | null; country: string | null; deck: string | null; deckId: string | null; listId: string | null; icons: string[] };
-export type WebTournament = { id: string; date: string; country: string | null; name: string; format: string | null; players: number | null; standings: WebStanding[] };
-
-export function parseList(html: string) {
-  return [...html.matchAll(/<tr data-date="[^>]*>[\s\S]*?href="\/tournaments\/(\d+)"/g)].map((m) => ({
-    id: m[1], date: attr(m[0], "date")!, country: attr(m[0], "country"), name: attr(m[0], "name")!,
-    format: attr(m[0], "format"), players: Number(attr(m[0], "players")) || null,
-  }));
-}
-
-/** /tournaments/upcoming: same row attributes, plus an official info link in the last cell */
-export function parseUpcoming(html: string) {
-  return [...html.matchAll(/<tr data-date="[\s\S]*?<\/tr>/g)].map((m) => ({
-    id: m[0].match(/href="\/tournaments\/(\d+)"/)?.[1] ?? null, date: attr(m[0], "date")!, country: attr(m[0], "country"),
-    name: attr(m[0], "name")!, format: attr(m[0], "format"),
-    info: m[0].match(/<a href="(https?:\/\/[^"]+)"/)?.[1] ?? null,
-  })).filter((t) => t.id);
-}
-
-export function parseStandings(html: string): WebStanding[] {
-  const table = html.slice(html.indexOf('<table class="data-table'), html.indexOf("</table>", html.indexOf('<table class="data-table')));
-  return [...table.matchAll(/<tr data-rank="[\s\S]*?<\/tr>/g)].map((m) => {
-    const row = m[0];
-    return {
-      rank: Number(attr(row, "rank")), name: attr(row, "name")!, country: attr(row, "country") || null, deck: attr(row, "deck") || null,
-      playerId: row.match(/href="\/players\/(\d+)"/)?.[1] ?? null,
-      deckId: row.match(/href="\/decks\/(\d+)/)?.[1] ?? null,
-      listId: row.match(/href="\/decks\/list\/(\d+)"/)?.[1] ?? null,
-      icons: [...row.matchAll(/<img class="pokemon"[^>]*alt="([^"]+)"/g)].map((x) => x[1]),
-    };
-  });
-}
+export type { WebStanding, WebTournament } from "../../../lib/import/limitless.ts";
 
 async function main() {
   const [cmd, hostArg, ...rest] = process.argv.slice(2);

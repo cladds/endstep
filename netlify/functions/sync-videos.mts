@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { createClient } from "@supabase/supabase-js";
+import { logged } from "../lib/sync-log.mts";
 
 // Hourly: read each channel's public YouTube feed (latest 15 uploads, no API key), upsert videos,
 // and link event coverage to our event by name and date.
@@ -15,6 +16,7 @@ export function kindOf(title: string) {
 
 export default async () => {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  return logged(supabase, "sync-videos", async () => {
   const { data: channels, error } = await supabase.from("video_channels").select("*").eq("is_active", true).eq("platform", "youtube");
   if (error) throw error;
   let n = 0, linked = 0;
@@ -61,7 +63,8 @@ export default async () => {
       n++;
     }
   }
-  return new Response(`synced ${n} videos, ${linked} linked to events`);
+  return { summary: `synced ${n} videos, ${linked} linked to events`, stats: { videos: n, linked } };
+  });
 };
 
 export const config: Config = { schedule: "@hourly" };

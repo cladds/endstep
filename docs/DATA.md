@@ -78,3 +78,20 @@ site, fed by a local job queue. Nothing runs in parallel; the worker waits 4 sec
    Stop the worker with `window.__scrape.stop = true`.
 
 Importers read the jsonl files and emit revision SQL as usual.
+
+## Scheduled jobs (Netlify functions)
+
+All jobs log to `sync_runs`; staff see the latest run per job and the data health checks on `/stats`.
+Routine syncs publish straight through endstep-bot revisions (with source_url). One-off backfills and
+new sources still get a dry run and a review first.
+
+| Job | Schedule | What it does |
+|---|---|---|
+| `sync-cards` | daily | FaB cards and sets from the-fab-cube, hero legality, search index refresh |
+| `sync-pokemon-cards` | daily | New Pokémon sets, and cards of sets released in the last 45 days |
+| `sync-limitless` | hourly | Pokémon upcoming events, then standings for one finished event per run (last 60 days) |
+| `sync-videos` | hourly | Official channel uploads, linked to events |
+| `weekly-digest` | Mondays 08:00 UTC | Staff summary to Discord (needs `DISCORD_DIGEST_WEBHOOK`) |
+
+FaB results, decklists and upcoming events come from fabtcg.com, which we only read through a
+browser tab (see the scraper section above), so they need a periodic manual catch-up session.

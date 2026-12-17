@@ -1,5 +1,6 @@
 import type { Config } from "@netlify/functions";
 import { createClient } from "@supabase/supabase-js";
+import { logged } from "../lib/sync-log.mts";
 
 // Nightly: pull the open FaB card dataset and upsert into public.cards.
 const SOURCE =
@@ -32,6 +33,7 @@ export default async () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
     { auth: { persistSession: false } },
   );
+  return logged(supabase, "sync-cards", async () => {
 
   const res = await fetch(SOURCE);
   if (!res.ok) throw new Error(`card fetch failed: ${res.status}`);
@@ -92,7 +94,8 @@ export default async () => {
   const { error: sErr } = await supabase.rpc("refresh_search");
   if (sErr) console.log("refresh_search", sErr.message);
 
-  return new Response(`synced ${rows.length} cards, ${changed} legality rows changed`);
+  return { summary: `synced ${rows.length} cards, ${changed} legality rows changed`, stats: { cards: rows.length, legality_changed: changed } };
+  });
 };
 
 export const config: Config = { schedule: "@daily" };
