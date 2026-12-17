@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
 
@@ -23,7 +24,7 @@ export default async function Home() {
       .in("events.tier", ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown"])
       .order("events(start_date)", { ascending: false }).limit(4),
     supabase.from("results")
-      .select("placement, archetypes(slug, name), events!inner(start_date, game_id)")
+      .select("placement, archetypes(slug, name), events!inner(start_date, game_id, format, formats(label))")
       .eq("events.game_id", GAME).gte("events.start_date", since).lte("placement", 8)
       .is("deleted_at", null).limit(5000),
     count("events"), count("results"), count("players"), count("archetypes"),
@@ -40,16 +41,22 @@ export default async function Home() {
   const gallery = Array.from({ length: Math.min(6, pool.length) }, (_, i) => pool[(day * 7 + i * 5) % pool.length])
     .filter((h, i, arr) => arr.indexOf(h) === i);
 
-  // hero share of top 8s, last 90 days
-  const share = new Map<string, { slug: string; name: string; top8: number; wins: number }>();
+  // hero share of top 8s, last 90 days, per format (formats don't share a meta)
+  const SHORT: Record<string, string> = { cc: "CC", silver_age: "Silver Age", blitz: "Blitz", ll: "LL", commoner: "Commoner", upf: "UPF", draft: "Draft", sealed: "Sealed" };
+  const byFormat = new Map<string, { label: string; heroes: Map<string, { slug: string; name: string; top8: number; wins: number }>; n: number }>();
   for (const r of (recent.data ?? []) as any[]) {
-    if (!r.archetypes) continue;
-    const h = share.get(r.archetypes.slug) ?? { ...r.archetypes, top8: 0, wins: 0 };
-    h.top8++; if (r.placement === 1) h.wins++;
-    share.set(h.slug, h);
+    const f = r.events?.format;
+    if (!r.archetypes || !f) continue;
+    const g = byFormat.get(f) ?? { label: r.events.formats?.label ?? f, heroes: new Map(), n: 0 };
+    const h = g.heroes.get(r.archetypes.slug) ?? { ...r.archetypes, top8: 0, wins: 0 };
+    h.top8++; g.n++; if (r.placement === 1) h.wins++;
+    g.heroes.set(h.slug, h); byFormat.set(f, g);
   }
-  const meta = [...share.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins).slice(0, 8);
-  const metaMax = meta[0]?.top8 ?? 1;
+  const metaGroups: MetaGroup[] = [...byFormat.entries()]
+    .filter(([, g]) => g.n >= 8)
+    .sort((a, b) => b[1].n - a[1].n)
+    .map(([id, g]) => ({ id, label: g.label, short: SHORT[id] ?? g.label,
+      heroes: [...g.heroes.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins).slice(0, 8) }));
   const champions = (champs.data ?? []) as any[];
   const [latest, ...earlier] = champions;
 
@@ -154,16 +161,8 @@ export default async function Home() {
         <aside>
           <section className="panel">
             <h3>Hero meta · 90 days</h3>
-            {meta.length ? (
-              <ol className="meta-bars">
-                {meta.map((h) => (
-                  <li key={h.slug}>
-                    <Link href={`/${GAME}/archetypes/${h.slug}`}>{h.name}</Link>
-                    <span className="bar"><span style={{ width: `${(h.top8 / metaMax) * 100}%` }} /></span>
-                    <span className="meta">{h.top8} top 8{h.top8 === 1 ? "" : "s"}{h.wins ? ` · ${h.wins} win${h.wins === 1 ? "" : "s"}` : ""}</span>
-                  </li>
-                ))}
-              </ol>
+            {metaGroups.length ? (
+              <MetaTabs game={GAME} groups={metaGroups} />
             ) : (
               <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>Browse all {nHeroes.count ?? 0} heroes</Link>.</p>
             )}
