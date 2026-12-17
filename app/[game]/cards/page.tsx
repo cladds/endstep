@@ -44,7 +44,7 @@ export default async function Cards({ params, searchParams }: { params: Promise<
   if (filtering) {
     let qy = supabase.from("cards").select("id, name, pitch, printings", { count: "exact" }).eq("game_id", game);
     if (q.length >= 2) qy = qy.ilike("name", `%${q}%`);
-    if (set) qy = qy.contains("printings", [{ set_id: set }]);
+    if (set) qy = qy.filter("printings", "cs", JSON.stringify([{ set_id: set }]));
     const { data, count } = await qy.order("name").range((page - 1) * PER, page * PER - 1);
     list = data ?? []; total = count ?? 0;
   } else {

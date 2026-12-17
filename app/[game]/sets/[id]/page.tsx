@@ -25,7 +25,7 @@ export default async function SetPage({ params }: { params: Params }) {
   if (!set) notFound();
   const out: any[] = [];
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).contains("printings", [{ set_id: set.id }]).range(off, off + 999);
+    const { data } = await supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).filter("printings", "cs", JSON.stringify([{ set_id: set.id }])).range(off, off + 999);
     out.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
