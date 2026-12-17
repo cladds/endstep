@@ -1,204 +1,144 @@
 import Link from "next/link";
-import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
+import { flag } from "@/lib/country";
+import { PREMIER } from "@/components/GameHub";
 
 export const dynamic = "force-dynamic";
 
-const GAME = "fab";
-
 export const metadata = {
-  title: { absolute: "Endstep: Flesh and Blood tournament results, decklists, meta and player earnings" },
-  description: "Every Flesh and Blood Calling, Battle Hardened, Pro Tour, Nationals and World Championship: winners, top 8 decklists, hero meta, player earnings and coverage. A free community wiki at endstep.wiki.",
+  title: { absolute: "Endstep: TCG tournament results, decklists and player records" },
+  description: "Tournament results for Flesh and Blood and Pokémon TCG: standings, top 8 decklists, meta, prize money and player records, each linked to its source.",
   alternates: { canonical: "/" },
 };
 
+const n = (x: number | null | undefined) => (x ?? 0).toLocaleString("en-GB");
+
+// Cross-game front page. Each game has its own hub at /<game>.
 export default async function Home() {
   const supabase = await supabaseServer();
-  const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-  const count = (table: string) =>
-    supabase.from(table).select("*", { count: "exact", head: true }).is("deleted_at", null);
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
+  const list = games ?? [];
+  const withData = new Set<string>();
 
-  const [events, champs, recent, nEvents, nResults, nPlayers, nHeroes] = await Promise.all([
-    supabase.from("events")
-      .select("slug, name, tier, format, start_date, city, country, tiers(label), formats(label)")
-      .eq("game_id", GAME).is("deleted_at", null)
-      .order("start_date", { ascending: false, nullsFirst: false }).limit(8),
+  const perGame = await Promise.all(list.map(async (g) => {
+    const [ev, res, champ] = await Promise.all([
+      supabase.from("events").select("*", { count: "exact", head: true }).eq("game_id", g.id).is("deleted_at", null),
+      supabase.from("results").select("id, events!inner(game_id)", { count: "exact", head: true }).eq("events.game_id", g.id).is("deleted_at", null),
+      supabase.from("results")
+        .select("players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tier, deleted_at)")
+        .eq("placement", 1).eq("events.game_id", g.id).is("deleted_at", null).is("events.deleted_at", null)
+        .in("events.tier", PREMIER[g.id] ?? ["world_championship"]).lte("events.start_date", today)
+        .order("events(start_date)", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    // hidden games (still being checked) show as coming soon here, though their pages work by URL
+    if (!g.is_active) return { ...g, events: 0, results: 0, champ: null };
+    if ((ev.count ?? 0) > 0) withData.add(g.id);
+    return { ...g, events: ev.count ?? 0, results: res.count ?? 0, champ: champ.data as any };
+  }));
+
+  const live = list.filter((g) => withData.has(g.id)).map((g) => g.id);
+  const [{ data: winners }, { data: upcoming }, { data: videos }] = await Promise.all([
     supabase.from("results")
-      .select("placement, players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tier, deleted_at, tiers(label))")
-      .eq("placement", 1).eq("events.game_id", GAME).is("deleted_at", null).is("events.deleted_at", null)
-      .in("events.tier", ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown"])
-      .order("events(start_date)", { ascending: false }).limit(4),
-    supabase.from("results")
-      .select("placement, archetypes(slug, name), events!inner(start_date, game_id, format, formats(label))")
-      .eq("events.game_id", GAME).gte("events.start_date", since).lte("placement", 8)
-      .is("deleted_at", null).limit(5000),
-    count("events"), count("results"), count("players"), count("archetypes"),
+      .select("players(slug, name, country), archetypes(slug, name), events!inner(slug, name, start_date, game_id, tier, player_count, deleted_at)")
+      .eq("placement", 1).in("events.game_id", live).is("deleted_at", null).is("events.deleted_at", null)
+      .in("events.tier", [...new Set(Object.values(PREMIER).flat())]).lte("events.start_date", today)
+      .order("events(start_date)", { ascending: false }).limit(10),
+    supabase.from("events").select("slug, name, start_date, game_id, country, info_url")
+      .in("game_id", live).is("deleted_at", null).gt("start_date", today).order("start_date").limit(8),
+    supabase.from("videos").select("id, title, thumbnail_url, game_id, published_at").eq("kind", "coverage").is("deleted_at", null)
+      .order("published_at", { ascending: false }).limit(4),
   ]);
-
-  const { data: nextUp } = await supabase.from("events").select("slug, name, start_date, venue, info_url")
-    .eq("game_id", GAME).is("deleted_at", null).gt("start_date", new Date().toISOString().slice(0, 10)).order("start_date").limit(4);
-
-  // gallery: Classic Constructed legal heroes, rotating daily
-  const { data: ccHeroes } = await supabase
-    .from("archetype_legality")
-    .select("archetypes!inner(slug, name, deleted_at, cards(printings))")
-    .eq("game_id", GAME).eq("format_id", "cc").eq("status", "legal")
-    .is("archetypes.deleted_at", null);
-  const pool = ((ccHeroes ?? []) as any[]).map((r) => r.archetypes).sort((a, b) => a.slug.localeCompare(b.slug));
-  const day = Math.floor(Date.now() / 864e5);
-  const gallery = Array.from({ length: Math.min(6, pool.length) }, (_, i) => pool[(day * 7 + i * 5) % pool.length])
-    .filter((h, i, arr) => arr.indexOf(h) === i);
-
-  // hero share of top 8s, last 90 days, per format (formats don't share a meta)
-  const SHORT: Record<string, string> = { cc: "CC", silver_age: "Silver Age", blitz: "Blitz", ll: "LL", commoner: "Commoner", upf: "UPF", draft: "Draft", sealed: "Sealed" };
-  const byFormat = new Map<string, { label: string; heroes: Map<string, { slug: string; name: string; top8: number; wins: number }>; n: number }>();
-  for (const r of (recent.data ?? []) as any[]) {
-    const f = r.events?.format;
-    if (!r.archetypes || !f) continue;
-    const g = byFormat.get(f) ?? { label: r.events.formats?.label ?? f, heroes: new Map(), n: 0 };
-    const h = g.heroes.get(r.archetypes.slug) ?? { ...r.archetypes, top8: 0, wins: 0 };
-    h.top8++; g.n++; if (r.placement === 1) h.wins++;
-    g.heroes.set(h.slug, h); byFormat.set(f, g);
-  }
-  const metaGroups: MetaGroup[] = [...byFormat.entries()]
-    .filter(([, g]) => g.n >= 8)
-    .sort((a, b) => b[1].n - a[1].n)
-    .map(([id, g]) => ({ id, label: g.label, short: SHORT[id] ?? g.label,
-      heroes: [...g.heroes.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins).slice(0, 8) }));
-  const champions = (champs.data ?? []) as any[];
-  const [latest, ...earlier] = champions;
-
-  const stats = [
-    ["Events", nEvents.count],
-    ["Results", nResults.count],
-    ["Players", nPlayers.count],
-    ["Heroes", nHeroes.count],
-  ] as const;
+  const name = new Map(list.map((g) => [g.id, g.id === "ptcg" ? "Pokémon" : g.name]));
+  const totalEvents = perGame.reduce((a, g) => a + g.events, 0);
 
   return (
     <>
       <section className="home-hero">
-        <span className="kicker">Flesh and Blood results wiki</span>
-        <h1>Who made the cut.<br /><span className="red">What they played.</span></h1>
-        <p>Top cuts from Callings, Battle Hardened, Pro Tours and Nationals, with the hero each player brought. Every result links to where it was published.</p>
+        <h1>Trading card game results</h1>
+        <p>Standings, decklists, prize money and player records from {n(totalEvents)} events. Every result links to where it was published.</p>
         <form action="/search" className="home-search">
-          <input name="q" placeholder="Search a player, hero or event" aria-label="Search" />
+          <input name="q" placeholder="Search players, events, heroes and decks" aria-label="Search" />
           <button type="submit">Search</button>
         </form>
       </section>
 
-      <div className="stats home-stats">
-        {stats.map(([label, n]) => (
-          <div key={label} className="stat">
-            <span className="stat-num">{(n ?? 0).toLocaleString("en-GB")}</span>
-            <span className="label">{label}</span>
-          </div>
+      <ul className="game-tiles">
+        {perGame.map((g) => (
+          <li key={g.id}>
+            <Link href={`/${g.id}`} className={g.events ? "game-tile" : "game-tile soon"}>
+              <span className="game-name">{g.name}</span>
+              {g.events ? (
+                <>
+                  <span className="meta">{n(g.events)} events · {n(g.results)} results</span>
+                  {g.champ && (
+                    <span className="game-champ">
+                      {`Latest winner: `}<strong>{g.champ.players?.name}</strong>{`${g.champ.archetypes ? ` with ${g.champ.archetypes.name}` : ""}, ${g.champ.events.name}`}
+                    </span>
+                  )}
+                </>
+              ) : <span className="meta">Coming soon</span>}
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
 
       <div className="home-grid">
         <div>
-          {latest ? (
-            <Link href={`/${GAME}/events/${latest.events.slug}`} className="champion-card">
-              {cardImage(latest.archetypes?.cards?.printings) && (
-                <img className="champion-art" src={cardImage(latest.archetypes.cards.printings)!} alt={latest.archetypes.name} />
-              )}
-              <span className="label">Latest champion · {latest.events.tiers?.label ?? "Event"}</span>
-              <span className="champion-name">{latest.players?.name ?? "Unknown"}</span>
-              <span className="champion-hero">{latest.archetypes?.name ?? "Hero unknown"}</span>
-              <span className="meta">{latest.events.name} · {latest.events.start_date}</span>
-            </Link>
-          ) : (
-            <section className="champion-card empty">
-              <span className="label">Latest champion</span>
-              <span className="champion-name">No winners yet</span>
-              <span className="meta">The most recent event winner shows up here once results are in.</span>
-            </section>
-          )}
+          <h2>Recent winners</h2>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Event</th><th>Winner</th><th>Playing</th></tr></thead>
+              <tbody>
+                {(winners ?? []).map((w: any, i) => (
+                  <tr key={i}>
+                    <td className="meta" style={{ whiteSpace: "nowrap" }}>{w.events.start_date}</td>
+                    <td><span className="tag game">{name.get(w.events.game_id)}</span> <Link href={`/${w.events.game_id}/events/${w.events.slug}`}>{w.events.name}</Link></td>
+                    <td>{flag(w.players?.country)} {w.players ? <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link> : "Unknown"}</td>
+                    <td>{w.archetypes ? <Link href={`/${w.events.game_id}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link> : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-          {earlier.length > 0 && (
-            <div className="mini-champs">
-              {earlier.map((c, i) => (
-                <Link key={i} href={`/${GAME}/events/${c.events.slug}`} className="panel">
-                  <span className="place champion">1st</span>{" "}
-                  <strong>{c.players?.name}</strong> <span className="meta">{c.archetypes?.name}</span>
-                  <br /><span className="meta">{c.events.name}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {gallery.length > 0 && (
+          {videos && videos.length > 0 && (
             <>
-              <h2>Classic Constructed heroes</h2>
-              <div className="hero-gallery">
-                {gallery.map((h) => (
-                  <Link key={h.slug} href={`/${GAME}/archetypes/${h.slug}`} className="hero-card">
-                    {cardImage(h.cards?.printings) && <img src={cardImage(h.cards.printings)!} alt="" loading="lazy" />}
-                    <span>{h.name}</span>
+              <h2>Latest coverage</h2>
+              <div className="video-grid">
+                {videos.map((v) => (
+                  <Link key={v.id} href={`/${v.game_id}/watch?v=${v.id}`} className="video-card">
+                    {v.thumbnail_url && <img src={v.thumbnail_url} alt="" loading="lazy" />}
+                    <span>{v.title}</span>
                   </Link>
                 ))}
               </div>
-              <p><Link href={`/${GAME}/archetypes`}>All {nHeroes.count ?? 0} heroes &rarr;</Link></p>
             </>
           )}
-
-          <h2>Latest events</h2>
-          {events.data?.length ? (
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Date</th><th>Event</th><th>Tier</th><th>Location</th></tr></thead>
-                <tbody>
-                  {(events.data as any[]).map((e) => (
-                    <tr key={e.slug}>
-                      <td>{e.start_date ?? "-"}</td>
-                      <td><Link href={`/${GAME}/events/${e.slug}`}>{e.name}</Link></td>
-                      <td><span className="tag tier">{e.tiers?.label ?? e.tier}</span></td>
-                      <td>{[e.city, e.country].filter(Boolean).join(", ")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="meta">No events yet. <Link href="/edit/event/new">Add the first one.</Link></p>
-          )}
-          <p><Link href={`/${GAME}/events`}>All events &rarr;</Link></p>
         </div>
 
         <aside>
-          {nextUp && nextUp.length > 0 && (
+          {upcoming && upcoming.length > 0 && (
             <section className="panel">
-              <h3>Next up</h3>
+              <h3>Coming up</h3>
               <ul className="next-up">
-                {nextUp.map((e) => (
-                  <li key={e.slug}>
+                {upcoming.map((e) => (
+                  <li key={`${e.game_id}-${e.slug}`}>
                     <span className="date">{new Date(e.start_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-                    <span><Link href={`/${GAME}/events/${e.slug}`}>{e.name}</Link>{e.venue && <span className="meta"> · {e.venue}</span>}</span>
+                    <span><Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{name.get(e.game_id)}</span></span>
                   </li>
                 ))}
               </ul>
-              <p><Link href={`/${GAME}/events`}>Full calendar &rarr;</Link></p>
             </section>
           )}
           <section className="panel">
-            <h3>Hero meta · 90 days</h3>
-            {metaGroups.length ? (
-              <MetaTabs game={GAME} groups={metaGroups} />
-            ) : (
-              <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>Browse all {nHeroes.count ?? 0} heroes</Link>.</p>
-            )}
-          </section>
-
-          <section className="panel">
-            <h3>Spot a missing result?</h3>
-            <p>Sign in with Discord and add it, with a link to where it was published. A moderator checks your first edits. After 10 are accepted, yours go live straight away and you can paste in a whole top cut.</p>
-            <Link href="/login" className="btn">Sign in to edit</Link>
+            <h3>Missing a result?</h3>
+            <p>Sign in with Discord to add or fix one. Include a link to where it was published. Your first few edits are checked by a moderator.</p>
+            <Link href="/login" className="btn">Sign in</Link>
           </section>
         </aside>
       </div>
     </>
   );
 }
-

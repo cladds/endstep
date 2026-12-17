@@ -31,7 +31,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   return (
     <>
       <h1>Watch</h1>
-      <p className="meta">Official coverage and videos. Coverage is linked to the event it comes from, so you can follow along with standings and decklists.</p>
+      <p className="meta">Official coverage and videos. Coverage links to the event's standings and decklists.</p>
 
       {playing && (
         <section className="player">

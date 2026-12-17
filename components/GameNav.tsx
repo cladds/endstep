@@ -32,7 +32,7 @@ export default function GameNav({ games, staff }: { games: NavGame[]; staff: boo
         <ul>
           {games.map((x) => (
             <li key={x.id}>
-              <Link href={x.id === "fab" ? "/" : `/${x.id}`} className={x.id === g ? "on" : undefined}
+              <Link href={`/${x.id}`} className={x.id === g ? "on" : undefined}
                 onClick={(e) => (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open")}>
                 {x.name}{!x.is_active && <span className="soon">Coming soon</span>}
               </Link>

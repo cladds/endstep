@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import GameHub from "@/components/GameHub";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,25 +9,30 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
   const { game } = await params;
   const supabase = await supabaseServer();
   const { data } = await supabase.from("games").select("name").eq("id", game).maybeSingle();
-  return data ? { title: `${data.name} results and decklists`, description: `${data.name} tournament results, decklists, player records and meta on Endstep.` } : {};
+  if (!data) return {};
+  if (game === "fab") return {
+    title: { absolute: "Flesh and Blood tournament results, decklists, meta and player earnings | Endstep" },
+    description: "Every Flesh and Blood Calling, Battle Hardened, Pro Tour, Nationals and World Championship: winners, top 8 decklists, hero meta, player earnings and coverage.",
+    alternates: { canonical: "/fab" },
+  };
+  return { title: `${data.name} tournament results, decklists and meta`, description: `${data.name} tournament standings, decklists, deck meta and player records, each linked to its source.`, alternates: { canonical: `/${game}` } };
 }
 
-// Game landing. Flesh and Blood lives on the homepage; inactive games get a holding page.
+// Game landing: the hub for games with events, a holding page for the rest.
 export default async function GameHome({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const supabase = await supabaseServer();
-  const { data: g } = await supabase.from("games").select("id, name, is_active").eq("id", game).maybeSingle();
+  const { data: g } = await supabase.from("games").select("id, name, is_active, archetype_label").eq("id", game).maybeSingle();
   if (!g) notFound();
-  if (g.id === "fab") redirect("/");
-  if (g.is_active) redirect(`/${g.id}/events`);
+  const { count } = await supabase.from("events").select("*", { count: "exact", head: true }).eq("game_id", g.id).is("deleted_at", null);
+  if (count) return <GameHub game={g.id} name={g.name} label={g.archetype_label ?? "Deck"} />;
 
   return (
     <section style={{ maxWidth: 720 }}>
       <p className="kicker">Coming soon</p>
       <h1>{g.name}</h1>
-      <p>We are building {g.name} into Endstep: tournament results, full standings, decklists with buy links, player records across every game they play, and a meta built from real event matches.</p>
-      <p className="meta">Want to help? Results can be added by anyone signed in, and corrections are always welcome.</p>
-      <p><Link href="/" className="btn">See Flesh and Blood</Link></p>
+      <p>Not on Endstep yet.</p>
+      <p><Link href="/" className="btn">All games</Link></p>
     </section>
   );
 }
