@@ -15,5 +15,8 @@ export async function GET(req: Request) {
   if (!dest) return NextResponse.redirect(new URL("/", url.origin));
 
   console.log(JSON.stringify({ evt: "outbound", market: m, q: q || undefined, direct: !!u, from: url.searchParams.get("from") }));
-  return NextResponse.redirect(wrapAffiliate(m, dest), 302);
+  // tag the visit; also stops the host carrying our own query string over to a destination without one
+  const tagged = new URL(dest);
+  tagged.searchParams.set("utm_source", "endstep");
+  return NextResponse.redirect(wrapAffiliate(m, tagged.href), 302);
 }
