@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 
-export type ViewCard = { qty: number; name: string; img: string | null; pitch: number | null; cost: string | null; kind: string; tcg: string; cm: string };
+export type ViewCard = { qty: number; name: string; img: string | null; pitch: number | null; cost: string | null; kind: string; tcg: string; cm: string; href: string | null };
 export type ViewSection = { section: string; cards: ViewCard[] };
 
 const PITCH = ["", "pitch-red", "pitch-yellow", "pitch-blue"];
@@ -24,10 +25,10 @@ export default function DeckViewer({ sections }: { sections: ViewSection[] }) {
             <ul className="card-grid">
               {s.cards.map((c) => (
                 <li key={c.name} className={c.pitch ? PITCH[c.pitch] : undefined}>
-                  <a href={c.tcg} target="_blank" rel="sponsored nofollow noopener" data-umami-event="buy-card" data-umami-event-market="tcgplayer" title={`${c.name} on TCGplayer`}>
+                  <Link href={c.href ?? c.tcg} title={c.name}>
                     {c.img ? <img src={c.img} alt={c.name} loading="lazy" /> : <span className="card-missing">{c.name}</span>}
                     <span className="card-qty">{c.qty}</span>
-                  </a>
+                  </Link>
                   <span className="card-cap">{c.name}</span>
                 </li>
               ))}
@@ -38,7 +39,7 @@ export default function DeckViewer({ sections }: { sections: ViewSection[] }) {
                 <li key={c.name} className={c.pitch ? PITCH[c.pitch] : undefined}
                   onMouseEnter={(e) => c.img && setHover({ img: c.img, y: (e.currentTarget as HTMLElement).getBoundingClientRect().top })}>
                   <span className="deck-qty">{c.qty}</span>
-                  <span className="deck-name">{c.name}{c.cost ? <span className="meta"> · cost {c.cost}</span> : null}</span>
+                  <span className="deck-name">{c.href ? <Link href={c.href}>{c.name}</Link> : c.name}{c.cost ? <span className="meta"> · cost {c.cost}</span> : null}</span>
                   <span className="deck-buy">
                     <a data-umami-event="buy-card" data-umami-event-market="tcgplayer" href={c.tcg} rel="sponsored nofollow noopener" target="_blank">TCGplayer</a>
                     <a data-umami-event="buy-card" data-umami-event-market="cardmarket" href={c.cm} rel="sponsored nofollow noopener" target="_blank">Cardmarket</a>

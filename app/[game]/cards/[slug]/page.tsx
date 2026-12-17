@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase/server";
+import { cardImage, cardHref, cardSlug, pitchWord } from "@/lib/cards";
+import { marketCardName } from "@/lib/affiliate";
+import { placementLabel } from "@/lib/types";
+import { JsonLd, SITE } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
+type Params = Promise<{ game: string; slug: string }>;
+const STATUS: Record<string, string> = { legal: "Legal", banned: "Banned", suspended: "Suspended", living_legend: "Living Legend", not_legal: "Not legal", restricted: "Restricted" };
+const RARITY: Record<string, string> = { C: "Common", R: "Rare", S: "Super Rare", M: "Majestic", L: "Legendary", F: "Fabled", T: "Token", P: "Promo", B: "Basic", V: "Marvel", E: "Expansion Slot" };
+
+async function load(game: string, slug: string) {
+  const supabase = await supabaseServer();
+  let card: any = null, siblings: any[] = [];
+  if (game === "fab") {
+    const base = slug.replace(/-(red|yellow|blue)$/, "");
+    const { data } = await supabase.from("cards").select("*").eq("game_id", game).ilike("name", base.split("-").join("%")).limit(30);
+    siblings = (data ?? []).filter((c) => cardSlug(game, { ...c, pitch: null }) === base).sort((a, b) => (a.pitch ?? 0) - (b.pitch ?? 0));
+    card = siblings.find((c) => cardSlug(game, c) === slug) ?? null;
+  } else {
+    const id = slug.split("-").slice(0, 2).join("-");
+    const { data } = await supabase.from("cards").select("*").eq("game_id", game).ilike("id", id).maybeSingle();
+    card = data;
+  }
+  return { supabase, card, siblings };
+}
+
+export async function generateMetadata({ params }: { params: Params }) {
+  const { game, slug } = await params;
+  const { card } = await load(game, slug);
+  if (!card) return { title: "Card" };
+  const colour = pitchWord(card.pitch);
+  const title = `${card.name}${colour ? ` (${colour})` : ""}`;
+  return {
+    title, alternates: { canonical: cardHref(game, card) },
+    description: `${title}: ${card.type_text ?? "card"}. Card text, legality, printings, prices and the tournament decklists that play it.`,
+    openGraph: cardImage(card.printings) ? { images: [cardImage(card.printings)!] } : undefined,
+  };
+}
+
+export default async function CardPage({ params }: { params: Params }) {
+  const { game, slug } = await params;
+  const { supabase, card, siblings } = await load(game, slug);
+  if (!card) notFound();
+  const [{ data: formats }, { data: usage }, { data: decks }, { data: sets }] = await Promise.all([
+    supabase.from("formats").select("id, label").eq("game_id", game),
+    supabase.rpc("card_usage", { g: game, cid: card.id }),
+    supabase.rpc("card_decks", { g: game, cid: card.id, n: 15 }),
+    supabase.from("sets").select("id, name").eq("game_id", game),
+  ]);
+  const setName = new Map((sets ?? []).map((s) => [s.id, s.name]));
+  const fmtLabel = new Map((formats ?? []).map((f) => [f.id, f.label]));
+  const printings: any[] = card.printings ?? [];
+  const img = cardImage(printings);
+  const colour = pitchWord(card.pitch);
+  const from = cardHref(game, card);
+  const name = marketCardName(`${card.name}${colour ? ` (${colour})` : ""}`);
+  const totalDecks = usage?.[0]?.total ?? 0;
+  const stats = [["Cost", card.cost], ["Pitch", card.pitch], ["Power", card.power], ["Defense", card.defense], [game === "fab" ? "Life" : "HP", card.health], ["Intellect", card.intelligence]]
+    .filter(([, v]) => v != null && v !== "");
+
+  return (
+    <div className="grid">
+      <div>
+        <p className="kicker">{card.type_text}</p>
+        <h1>{card.name}{colour && <span className={`pitch-dot pitch-${colour}`} title={colour} />}</h1>
+        {siblings.length > 1 && (
+          <p className="chips">{siblings.map((s) => <Link key={s.id} href={cardHref(game, s)} className={s.id === card.id ? "chip on" : "chip"}>{pitchWord(s.pitch) ?? "Base"}</Link>)}</p>
+        )}
+        {stats.length > 0 && <div className="stats card-stats">{stats.map(([k, v]) => <div key={k as string}><strong>{v as string}</strong><span>{k}</span></div>)}</div>}
+        {card.functional_text && <p className="card-text">{card.functional_text}</p>}
+
+        <h2>Played in</h2>
+        {totalDecks ? (
+          <>
+            <p className="meta">{totalDecks} tournament decklist{totalDecks === 1 ? "" : "s"} we hold run this card.</p>
+            <ul className="meta-bars">
+              {usage!.map((u: any) => (
+                <li key={u.archetype_slug ?? "none"}>
+                  {u.archetype_slug ? <Link href={`/${game}/archetypes/${u.archetype_slug}`}>{u.archetype_name}</Link> : <span>Unknown</span>}
+                  <span className="bar"><span style={{ width: `${(100 * u.decks) / usage![0].decks}%` }} /></span>
+                  <span className="meta">{u.decks} deck{u.decks === 1 ? "" : "s"}</span>
+                </li>
+              ))}
+            </ul>
+            <h3>Recent lists</h3>
+            <div className="table-wrap"><table>
+              <thead><tr><th>Date</th><th>Event</th><th>Player</th><th>Deck</th><th className="num">Copies</th></tr></thead>
+              <tbody>{decks?.map((d: any) => (
+                <tr key={d.result_id}>
+                  <td className="meta">{d.start_date}</td>
+                  <td><Link href={`/${game}/events/${d.event_slug}`}>{d.event_name}</Link> <span className="meta">{placementLabel(d.placement, null)}</span></td>
+                  <td>{d.player_slug ? <Link href={`/players/${d.player_slug}`}>{d.player_name}</Link> : d.player_name}</td>
+                  <td><Link href={`/${game}/decks/${d.result_id}`}>{d.archetype_name ?? "Decklist"}</Link></td>
+                  <td className="num">{d.qty}</td>
+                </tr>))}</tbody>
+            </table></div>
+          </>
+        ) : <p className="meta">No tournament decklists with this card yet.</p>}
+
+        <h2>Printings</h2>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Buy</th></tr></thead>
+          <tbody>{printings.map((p, i) => (
+            <tr key={`${p.id}-${i}`}>
+              <td><Link href={`/${game}/sets/${encodeURIComponent(p.set_id)}`}>{setName.get(p.set_id) ?? p.set_name ?? p.set_id}</Link></td>
+              <td className="meta">{p.id}{p.foiling && p.foiling !== "S" ? ` · ${p.foiling === "R" ? "Rainbow foil" : p.foiling === "C" ? "Cold foil" : p.foiling === "G" ? "Gold foil" : p.foiling}` : ""}</td>
+              <td className="meta">{RARITY[p.rarity] ?? p.rarity}</td>
+              <td>{p.tcgplayer_url
+                ? <a href={`/go?m=tcgplayer&u=${encodeURIComponent(p.tcgplayer_url)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a>
+                : <span className="meta">-</span>}</td>
+            </tr>))}</tbody>
+        </table></div>
+      </div>
+
+      <div>
+        {img && <img src={img} alt={card.name} className="deck-hero" />}
+        <aside className="panel buy-box">
+          <h3>Buy this card</h3>
+          <p><a className="btn" href={`/go?m=tcgplayer&q=${encodeURIComponent(name)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a></p>
+          <p><a href={`/go?m=cardmarket&q=${encodeURIComponent(card.name)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="cardmarket">Cardmarket</a></p>
+          <p className="meta" style={{ fontSize: 13 }}>Endstep may earn a commission. <Link href="/disclosure">Affiliate links</Link></p>
+        </aside>
+        {card.legality && Object.keys(card.legality).length > 0 && (
+          <aside className="panel">
+            <h3>Legality</h3>
+            <table><tbody>{Object.entries(card.legality as Record<string, string>).map(([f, s]) => (
+              <tr key={f}><td>{fmtLabel.get(f) ?? f}</td><td className={`legal-${s}`}>{STATUS[s] ?? s}</td></tr>))}</tbody></table>
+          </aside>
+        )}
+      </div>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "Thing", name: card.name, description: card.functional_text ?? card.type_text, image: img, url: `${SITE}${from}` }} />
+    </div>
+  );
+}

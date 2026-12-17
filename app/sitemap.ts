@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
+import { cardHref } from "@/lib/cards";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki";
 export const revalidate = 86400;
@@ -10,7 +11,7 @@ const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 async function all<T>(table: string, cols: string, decksOnly = false): Promise<T[]> {
   const out: T[] = [];
   for (let off = 0; ; off += 1000) {
-    let q = db().from(table).select(cols).is("deleted_at", null);
+    let q = db().from(table).select(cols).is("deleted_at", null).order("id");
     if (decksOnly) q = q.not("deck", "is", null);
     const { data } = await q.range(off, off + 999);
     out.push(...((data ?? []) as T[]));
@@ -18,7 +19,19 @@ async function all<T>(table: string, cols: string, decksOnly = false): Promise<T
   }
 }
 
+// cards and sets have no deleted_at; only list games that are live
+async function live<T>(table: string, cols: string, games: string[]): Promise<T[]> {
+  const out: T[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data } = await db().from(table).select(cols).in("game_id", games).order("game_id").order("id").range(off, off + 999);
+    out.push(...((data ?? []) as T[]));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const { data: activeGames } = await db().from("games").select("id").eq("is_active", true);
+  const games = (activeGames ?? []).map((g) => g.id);
   const [events, players, heroes, teams, decks] = await Promise.all([
     all<{ slug: string; game_id: string; updated_at: string }>("events", "slug, game_id, updated_at"),
     all<{ slug: string; updated_at: string }>("players", "slug, updated_at"),
@@ -26,7 +39,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     all<{ slug: string; updated_at: string }>("teams", "slug, updated_at"),
     all<{ id: string; updated_at: string; events: { game_id: string } | null }>("results", "id, updated_at, events(game_id)", true),
   ]);
-  const fixed = ["", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/champions", "/fab/watch", "/players", "/teams", "/about"]
+  const [cards, sets] = await Promise.all([
+    live<{ game_id: string; id: string; name: string; pitch: number | null }>("cards", "game_id, id, name, pitch", games),
+    live<{ game_id: string; id: string }>("sets", "game_id, id", games),
+  ]);
+  const fixed = ["", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/players", "/teams", "/about"]
     .map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.8 }));
   return [
     ...fixed,
@@ -34,6 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...heroes.map((h) => ({ url: `${SITE}/${h.game_id}/archetypes/${h.slug}`, lastModified: h.updated_at, priority: 0.7 })),
     ...players.map((p) => ({ url: `${SITE}/players/${p.slug}`, lastModified: p.updated_at, priority: 0.5 })),
     ...decks.map((d) => ({ url: `${SITE}/${d.events?.game_id ?? "fab"}/decks/${d.id}`, lastModified: d.updated_at, priority: 0.6 })),
+    ...cards.map((c) => ({ url: `${SITE}${cardHref(c.game_id, c)}`, priority: 0.4 })),
+    ...sets.map((x) => ({ url: `${SITE}/${x.game_id}/sets/${encodeURIComponent(x.id)}`, priority: 0.4 })),
     ...teams.map((t) => ({ url: `${SITE}/teams/${t.slug}`, lastModified: t.updated_at, priority: 0.5 })),
   ];
 }

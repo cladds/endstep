@@ -17,7 +17,7 @@ export default function GameNav({ games, staff }: { games: NavGame[]; staff: boo
   const g = current?.id ?? "fab";
   // main row stays to six items so it fits on one line; the rest live under More
   const links: [string, string][] = [
-    [`/${g}/events`, "Events"], [`/${g}/meta`, "Meta"], [`/${g}/decks`, "Decks"],
+    [`/${g}/events`, "Events"], [`/${g}/meta`, "Meta"], [`/${g}/decks`, "Decks"], [`/${g}/cards`, "Cards"],
     [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"], [`/${g}/watch`, "Watch"],
   ];
   const more: [string, string][] = [

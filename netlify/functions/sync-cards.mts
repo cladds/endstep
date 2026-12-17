@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 const SOURCE =
   "https://raw.githubusercontent.com/the-fab-cube/flesh-and-blood-cards/develop/json/english/card.json";
 
+const SETS = "https://raw.githubusercontent.com/the-fab-cube/flesh-and-blood-cards/develop/json/english/set.json";
+
 const FORMATS = ["cc", "blitz", "commoner", "ll", "silver_age", "upf"] as const;
 
 type Raw = Record<string, any>;
@@ -60,6 +62,26 @@ export default async () => {
       .from("cards")
       .upsert(rows.slice(i, i + 500), { onConflict: "game_id,id" });
     if (error) throw error;
+  }
+
+  // sets: first printing gives the release date and official links; card count from our cards
+  const setRes = await fetch(SETS);
+  if (setRes.ok) {
+    const perSet = new Map<string, number>();
+    for (const c of cards) for (const s of new Set<string>((c.printings ?? []).map((p: Raw) => p.set_id))) perSet.set(s, (perSet.get(s) ?? 0) + 1);
+    const sets = ((await setRes.json()) as Raw[]).map((s) => {
+      const p = (s.printings ?? [])[0] ?? {};
+      return {
+        game_id: "fab", id: s.id, name: s.name, series: null,
+        released_on: p.initial_release_date ? String(p.initial_release_date).slice(0, 10) : null,
+        card_count: perSet.get(s.id) ?? null, logo_url: str(p.set_logo), symbol_url: null,
+        url: str(p.card_gallery) ?? str(p.product_page),
+        attributes: { out_of_print: !!p.out_of_print, card_database: str(p.card_database), collectors_center: str(p.collectors_center) },
+        synced_at: new Date().toISOString(),
+      };
+    });
+    const { error: setErr } = await supabase.from("sets").upsert(sets, { onConflict: "game_id,id" });
+    if (setErr) console.log("sets", setErr.message);
   }
 
   // carry ban / Living Legend changes onto hero archetypes
