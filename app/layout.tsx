@@ -1,5 +1,6 @@
 import Analytics from "@/components/Analytics";
 import GameNav from "@/components/GameNav";
+import HeaderSearch from "@/components/HeaderSearch";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="inner">
             <Link href="/" aria-label="Endstep home"><Logo size={40} /></Link>
             <GameNav games={games ?? []} staff={staff} />
+            <HeaderSearch />
             {user ? <span className="meta" style={{ color: "var(--nav-off)" }}>Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}
           </div>
         </header>

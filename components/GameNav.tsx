@@ -41,6 +41,7 @@ export default function GameNav({ games, staff }: { games: NavGame[]; staff: boo
         <Link href="/players">Players</Link>
         <Link href="/teams">Teams</Link>
         {staff && <Link href="/moderation">Review</Link>}
+        {staff && <Link href="/stats">Stats</Link>}
       </nav>
     </>
   );

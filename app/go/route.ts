@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabase/server";
 import { marketUrl, safeMarketUrl, wrapAffiliate, type Market } from "@/lib/affiliate";
 
 // Outbound marketplace links. /go?m=tcgplayer&q=Card+Name or /go?m=tcgplayer&u=https://www.tcgplayer.com/...
@@ -14,6 +15,10 @@ export async function GET(req: Request) {
   const dest = u ? safeMarketUrl(m, u) : q ? marketUrl(m, q) : null;
   if (!dest) return NextResponse.redirect(new URL("/", url.origin));
 
+  const from = url.searchParams.get("from");
+  const kind = from === "footer" ? "footer" : u && /massentry/i.test(u) ? "deck" : from?.includes("/decks/") ? "card" : "other";
+  const supabase = await supabaseServer();
+  await supabase.rpc("log_click", { market: m, kind, from_path: from, query: q || null });
   console.log(JSON.stringify({ evt: "outbound", market: m, q: q || undefined, direct: !!u, from: url.searchParams.get("from") }));
   // tag the visit; also stops the host carrying our own query string over to a destination without one
   const tagged = new URL(dest);

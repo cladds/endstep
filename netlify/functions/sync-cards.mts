@@ -66,6 +66,10 @@ export default async () => {
   const { data: changed, error: legErr } = await supabase.rpc("refresh_archetype_legality", { p_game: "fab" });
   if (legErr) throw legErr;
 
+  // keep site search current with the day's imports and edits
+  const { error: sErr } = await supabase.rpc("refresh_search");
+  if (sErr) console.log("refresh_search", sErr.message);
+
   return new Response(`synced ${rows.length} cards, ${changed} legality rows changed`);
 };
 

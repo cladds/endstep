@@ -2,43 +2,45 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Search" };
+export const metadata = { title: "Search", robots: { index: false } };
+
+type Hit = { kind: string; game_id: string | null; url: string; title: string; subtitle: string };
+const GROUPS: [string, string][] = [["player", "Players"], ["archetype", "Heroes and archetypes"], ["event", "Events"], ["team", "Teams"]];
 
 export default async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
-  const term = q.trim().replace(/[%_,()]/g, "");
+  const term = q.trim().slice(0, 100);
   const supabase = await supabaseServer();
-
-  const [players, heroes, events] = term.length < 2 ? [null, null, null] : await Promise.all([
-    supabase.from("players").select("slug, name, country").is("deleted_at", null).ilike("name", `%${term}%`).order("name").limit(20),
-    supabase.from("archetypes").select("slug, name, game_id").is("deleted_at", null).ilike("name", `%${term}%`).order("name").limit(20),
-    supabase.from("events").select("slug, name, game_id, start_date").is("deleted_at", null).ilike("name", `%${term}%`)
-      .order("start_date", { ascending: false, nullsFirst: false }).limit(20),
-  ]);
-  const total = (players?.data?.length ?? 0) + (heroes?.data?.length ?? 0) + (events?.data?.length ?? 0);
+  let hits: Hit[] = [];
+  if (term.length >= 2) {
+    const { data } = await supabase.rpc("search", { q: term, game: null, n: 50 });
+    hits = (data ?? []) as Hit[];
+    await supabase.rpc("log_search", { term, results: hits.length });
+  }
 
   return (
     <>
       <h1>Search</h1>
       <form className="home-search" style={{ maxWidth: 640 }}>
-        <input name="q" defaultValue={q} placeholder="Player, hero or event" aria-label="Search" autoFocus />
+        <input name="q" defaultValue={q} placeholder="Player, hero, event or team" aria-label="Search" autoFocus />
         <button type="submit">Search</button>
       </form>
-      {term.length >= 2 && total === 0 && <p className="meta">Nothing matches "{term}".</p>}
-      <div className="stats" style={{ alignItems: "start" }}>
-        {heroes?.data?.length ? (
-          <section className="panel"><h3>Heroes</h3><ul>{heroes.data.map((h) => (
-            <li key={h.slug}><Link href={`/${h.game_id}/archetypes/${h.slug}`}>{h.name}</Link></li>))}</ul></section>
-        ) : null}
-        {players?.data?.length ? (
-          <section className="panel"><h3>Players</h3><ul>{players.data.map((p) => (
-            <li key={p.slug}><Link href={`/players/${p.slug}`}>{p.name}</Link> <span className="meta">{p.country}</span></li>))}</ul></section>
-        ) : null}
-        {events?.data?.length ? (
-          <section className="panel"><h3>Events</h3><ul>{events.data.map((e) => (
-            <li key={e.slug}><Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{e.start_date}</span></li>))}</ul></section>
-        ) : null}
-      </div>
+      {term.length >= 2 && !hits.length && (
+        <p className="meta">Nothing matches "{term}". Missing a player or event? <Link href="/edit/player/new">Add it</Link>.</p>
+      )}
+      {hits.length > 0 && (
+        <div className="search-groups">
+          {GROUPS.map(([kind, label]) => {
+            const list = hits.filter((h) => h.kind === kind);
+            return list.length ? (
+              <section key={kind} className="panel">
+                <h3>{label}</h3>
+                <ul>{list.map((h) => <li key={h.url}><Link href={h.url}>{h.title}</Link> <span className="meta">{h.subtitle}</span></li>)}</ul>
+              </section>
+            ) : null;
+          })}
+        </div>
+      )}
     </>
   );
 }
