@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" aria-label="Endstep home"><Logo size={40} /></Link>
             <GameNav games={games ?? []} staff={staff} />
             <HeaderSearch />
-            {user ? <span className="meta" style={{ color: "var(--nav-off)" }}>Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}
+            {user ? <span className="signed-in">Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}
           </div>
         </header>
         <main>{children}</main>

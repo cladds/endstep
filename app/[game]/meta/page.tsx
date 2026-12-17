@@ -22,8 +22,17 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const { game } = await params;
   const sp = await searchParams;
   const supabase = await supabaseServer();
-  const { data: formats } = await supabase.from("formats").select("id, label").eq("game_id", game).order("label");
-  const format = sp.format && formats?.some((f) => f.id === sp.format) ? sp.format : "cc";
+  const [{ data: allFormats }, { data: used }] = await Promise.all([
+    supabase.from("formats").select("id, label").eq("game_id", game),
+    supabase.from("events").select("format").eq("game_id", game).is("deleted_at", null).limit(10000),
+  ]);
+  // only formats that have events, most played first; the first four show, the rest sit behind "More"
+  const uses = new Map<string, number>();
+  for (const e of used ?? []) if (e.format) uses.set(e.format, (uses.get(e.format) ?? 0) + 1);
+  const formats = (allFormats ?? []).filter((f) => uses.has(f.id) && f.id !== "other").sort((a, b) => uses.get(b.id)! - uses.get(a.id)!);
+  const format = sp.format && (allFormats ?? []).some((f) => f.id === sp.format) ? sp.format : formats[0]?.id ?? "cc";
+  const shown = formats.slice(0, 4), extra = formats.slice(4);
+  if (!shown.some((f) => f.id === format)) { const f = extra.find((x) => x.id === format); if (f) shown.push(f); }
   const period = sp.period && sp.period in PERIODS ? sp.period : "90";
   const tierKey = sp.tiers && sp.tiers in TIER_SETS ? sp.tiers : "major";
   const days = PERIODS[period].days;
@@ -70,17 +79,28 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   return (
     <>
       <h1>Meta</h1>
-      <p className="meta">Share of top 8 finishes by hero. {rows.length.toLocaleString()} top 8 results and {winsTotal} event wins in this view.</p>
+      <p className="meta">Share of top 8 finishes by {game === "fab" ? "hero" : "deck"}. {rows.length.toLocaleString()} top 8 results and {winsTotal} event wins in this view.</p>
 
-      <nav className="chips">
-        {formats?.map((f) => <Link key={f.id} href={href({ format: f.id })} className={f.id === format ? "chip on" : "chip"}>{f.label}</Link>)}
-      </nav>
-      <nav className="chips">
-        {Object.entries(PERIODS).map(([k, p]) => <Link key={k} href={href({ period: k })} className={k === period ? "chip on" : "chip"}>{p.label}</Link>)}
-      </nav>
-      <nav className="chips">
-        {Object.entries(TIER_SETS).map(([k, t]) => <Link key={k} href={href({ tiers: k })} className={k === tierKey ? "chip on" : "chip"}>{t.label}</Link>)}
-      </nav>
+      <div className="filters">
+        <span>Format</span>
+        <div className="chips">
+          {shown.map((f) => <Link key={f.id} href={href({ format: f.id })} className={f.id === format ? "chip on" : "chip"}>{f.label}</Link>)}
+          {extra.some((f) => !shown.includes(f)) && (
+            <details>
+              <summary className="chip">More formats</summary>
+              <span>{extra.filter((f) => !shown.includes(f)).map((f) => <Link key={f.id} href={href({ format: f.id })} className="chip">{f.label}</Link>)}</span>
+            </details>
+          )}
+        </div>
+        <span>Period</span>
+        <div className="chips">
+          {Object.entries(PERIODS).map(([k, p]) => <Link key={k} href={href({ period: k })} className={k === period ? "chip on" : "chip"}>{p.label}</Link>)}
+        </div>
+        <span>Events</span>
+        <div className="chips">
+          {Object.entries(TIER_SETS).map(([k, t]) => <Link key={k} href={href({ tiers: k })} className={k === tierKey ? "chip on" : "chip"}>{t.label}</Link>)}
+        </div>
+      </div>
 
       {list.length ? (
         <div className="table-wrap">
@@ -101,7 +121,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
                     </td>
                     <td className="num">{top8}</td>
                     <td className="num">{wins ? <span className="win-count">{wins}</span> : 0}</td>
-                    {since && <td className={`num ${change > 0.5 ? "up" : change < -0.5 ? "down" : "meta"}`}>{change > 0 ? "+" : ""}{change.toFixed(1)}</td>}
+                    {since && (was ? <td className={`num ${change > 0.5 ? "up" : change < -0.5 ? "down" : "meta"}`}>{change > 0 ? "+" : ""}{change.toFixed(1)} pts</td> : <td className="num"><span className="new-tag">New</span></td>)}
                   </tr>
                 );
               })}
