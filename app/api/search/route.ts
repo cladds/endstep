@@ -8,5 +8,5 @@ export async function GET(req: Request) {
   if (q.trim().length < 2) return NextResponse.json([]);
   const supabase = await supabaseServer();
   const { data } = await supabase.rpc("search", { q, game: url.searchParams.get("game") || null, n: 8 });
-  return NextResponse.json(data ?? [], { headers: { "cache-control": "public, max-age=60" } });
+  return NextResponse.json(data ?? [], { headers: { "cache-control": "private, max-age=30" } });
 }
