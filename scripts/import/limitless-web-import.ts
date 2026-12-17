@@ -53,6 +53,7 @@ function sqlFiles(dir: string, name: string, rows: Rev[], per = 400) {
 
 async function main() {
   const [host, outDir, ...rest] = process.argv.slice(2);
+  if (rest.includes("--upcoming")) return upcoming(host, outDir);
   const site = SITES[host];
   if (!site || !outDir) throw new Error(`usage: limitless-web-import.ts <${Object.keys(SITES).join("|")}> <out-dir>`);
   const minPlayers = rest.includes("--min-players") ? Number(rest[rest.indexOf("--min-players") + 1]) : 0;
@@ -60,12 +61,12 @@ async function main() {
   const tournaments: WebTournament[] = JSON.parse(readFileSync(`.scrape/limitless-web/${host}/tournaments.json`, "utf8"));
   const g = site.game;
 
-  const events = await api<{ id: string; slug: string; source_key: string | null }>(`events?select=id,slug,source_key&game_id=eq.${g}`);
+  const events = await api<Record<string, any>>(`events?select=*&game_id=eq.${g}`);
   const decks = await api<{ id: string; slug: string; name: string; attributes: any }>(`archetypes?select=id,slug,name,attributes&game_id=eq.${g}`);
   const players = await api<{ id: string; slug: string; source_key: string | null }>("players?select=id,slug,source_key");
   const results = await api<{ source_key: string | null }>(`results?select=source_key&source_key=like.limitless*`);
 
-  const eventKeys = new Set(events.map((e) => e.source_key));
+  const eventByKey = new Map(events.filter((e) => e.source_key).map((e) => [e.source_key, e]));
   const eventSlugs = new Set(events.map((e) => e.slug));
   const playerSlugs = new Set(players.map((p) => p.slug));
   const playerByKey = new Map(players.filter((p) => p.source_key).map((p) => [p.source_key!, p.id]));
@@ -79,16 +80,18 @@ async function main() {
     if ((t.players ?? 0) < minPlayers || !t.standings.length) continue;
     const key = `limitless:${host}:${t.id}`;
     const url = `https://${host}/tournaments/${t.id}`;
-    if (eventKeys.has(key)) continue;
+    const found = eventByKey.get(key);
+    const existing = found ? Object.fromEntries(Object.entries(found).filter(([k]) => k !== "created_at" && k !== "updated_at")) : undefined;
     const year = t.date.slice(0, 4);
     const name = t.name.includes(year) ? t.name : `${t.name} ${year}`;
     const tier = site.tier(t.name);
     tiers[tier] = (tiers[tier] ?? 0) + 1;
-    const eventId = randomUUID();
+    const eventId = existing?.id ?? randomUUID();
     const city = t.name.replace(/^(regional|international|special event|world championships?)\s*/i, "").replace(/\s*(championship|regional)s?$/i, "").trim() || null;
-    revs.event.push({ kind: "event", id: eventId, source: url, summary: "Import: event standings from Limitless",
-      data: { id: eventId, game_id: g, slug: uniqueSlug(slugify(name), eventSlugs), name, tier, format: site.format(t.format), season: year,
-        start_date: t.date, end_date: null, city: tier === "world_championship" ? null : city, country: t.country, player_count: t.players,
+    if (existing && existing.player_count && results.some((r) => r.source_key?.startsWith(`${key}:`))) continue;   // already has standings
+    revs.event.push({ kind: "event", id: eventId, source: url, summary: existing ? "Import: standings for an upcoming event" : "Import: event standings from Limitless",
+      data: { ...(existing ?? {}), id: eventId, game_id: g, slug: existing?.slug ?? uniqueSlug(slugify(name), eventSlugs), name: existing?.name ?? name, tier, format: site.format(t.format), season: year,
+        start_date: t.date, end_date: null, city: tier === "world_championship" ? null : city, country: /^[A-Z]{2}$/.test(t.country ?? "") ? t.country : null, player_count: t.players,
         is_online: tier === "online", coverage_url: url, source_key: key, deleted_at: null } });
     eventSlugs.add(revs.event.at(-1)!.data.slug as string);
 
@@ -113,7 +116,7 @@ async function main() {
         playerId = randomUUID();
         const slug = uniqueSlug(slugify(s.name), playerSlugs); playerSlugs.add(slug);
         revs.player.push({ kind: "player", id: playerId, source: s.playerId ? `https://${host}/players/${s.playerId}` : url, summary: "Import: player from Limitless standings",
-          data: { id: playerId, slug, name: s.name, country: s.country, source_key: pk, deleted_at: null } });
+          data: { id: playerId, slug, name: s.name, country: /^[A-Z]{2}$/.test(s.country ?? "") ? s.country : null, source_key: pk, deleted_at: null } });
         playerByKey.set(pk, playerId);
       }
       if (seen.has(playerId)) continue;
@@ -133,4 +136,33 @@ async function main() {
   sqlFiles(outDir, "4-results", revs.result);
   console.log({ events: revs.event.length, archetypes: revs.archetype.length, players: revs.player.length, results: revs.result.length, tiers });
 }
+// Upcoming events: create them with date, place and the official info link. The standings import
+// later fills the same rows (matched by source_key).
+async function upcoming(host: string, outDir: string) {
+  const site = SITES[host];
+  mkdirSync(outDir, { recursive: true });
+  const list: { id: string; date: string; country: string | null; name: string; format: string | null; info: string | null }[] =
+    JSON.parse(readFileSync(`.scrape/limitless-web/${host}/upcoming.json`, "utf8"));
+  const events = await api<Record<string, any>>(`events?select=*&game_id=eq.${site.game}`);
+  const byKey = new Map(events.filter((e) => e.source_key).map((e) => [e.source_key, e]));
+  const slugs = new Set(events.map((e) => e.slug));
+  const revs: Rev[] = [];
+  for (const t of list) {
+    const key = `limitless:${host}:${t.id}`, url = `https://${host}/tournaments/${t.id}`;
+    const old = byKey.get(key);
+    const year = t.date.slice(0, 4);
+    const name = t.name.includes(year) ? t.name : `${t.name} ${year}`;
+    const tier = site.tier(t.name);
+    const city = t.name.replace(/^(regional|international|special event|world championships?)\s*/i, "").replace(/\s*(championship|regional)s?$/i, "").trim() || null;
+    const row = { ...(old ?? {}), id: old?.id ?? randomUUID(), game_id: site.game, slug: old?.slug ?? uniqueSlug(slugify(name), slugs), name: old?.name ?? name,
+      tier, format: site.format(t.format), season: year, start_date: t.date, city: tier === "world_championship" ? null : city,
+      country: /^[A-Z]{2}$/.test(t.country ?? "") ? t.country : null, is_online: tier === "online", info_url: t.info, coverage_url: url, source_key: key, deleted_at: null };
+    if (old && old.start_date === row.start_date && old.info_url === row.info_url) continue;
+    delete (row as any).created_at; delete (row as any).updated_at;
+    revs.push({ kind: "event", id: row.id, source: url, summary: old ? "Import: upcoming event details changed" : "Import: upcoming event", data: row });
+  }
+  sqlFiles(outDir, "0-upcoming", revs);
+  console.log({ upcoming: revs.length });
+}
+
 main().catch((e) => { console.error(e); process.exit(1); });

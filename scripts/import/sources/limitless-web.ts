@@ -36,6 +36,15 @@ export function parseList(html: string) {
   }));
 }
 
+/** /tournaments/upcoming: same row attributes, plus an official info link in the last cell */
+export function parseUpcoming(html: string) {
+  return [...html.matchAll(/<tr data-date="[\s\S]*?<\/tr>/g)].map((m) => ({
+    id: m[0].match(/href="\/tournaments\/(\d+)"/)?.[1] ?? null, date: attr(m[0], "date")!, country: attr(m[0], "country"),
+    name: attr(m[0], "name")!, format: attr(m[0], "format"),
+    info: m[0].match(/<a href="(https?:\/\/[^"]+)"/)?.[1] ?? null,
+  })).filter((t) => t.id);
+}
+
 export function parseStandings(html: string): WebStanding[] {
   const table = html.slice(html.indexOf('<table class="data-table'), html.indexOf("</table>", html.indexOf('<table class="data-table')));
   return [...table.matchAll(/<tr data-rank="[\s\S]*?<\/tr>/g)].map((m) => {
@@ -56,7 +65,17 @@ async function main() {
   const limit = rest.includes("--limit") ? Number(rest[rest.indexOf("--limit") + 1]) : Infinity;
   const dir = `.scrape/limitless-web/${host}`;
   mkdirSync(dir, { recursive: true });
-  if (cmd !== "crawl") { console.log("usage: limitless-web.ts crawl [host] [--limit N]"); return; }
+  if (cmd === "upcoming") {
+    // always fresh: drop the cached copy first
+    const file = `${dir}/_tournaments_upcoming.html`;
+    if (existsSync(file)) writeFileSync(file, "");
+    const html = await (await fetch(`https://${host}/tournaments/upcoming`, { headers: { "user-agent": UA } })).text();
+    const list = parseUpcoming(html);
+    writeFileSync(`${dir}/upcoming.json`, JSON.stringify(list, null, 2));
+    console.log(`${list.length} upcoming tournaments -> ${dir}/upcoming.json`);
+    return;
+  }
+  if (cmd !== "crawl") { console.log("usage: limitless-web.ts crawl|upcoming [host] [--limit N]"); return; }
   const list = parseList(await page(host, "/tournaments?show=all", dir)).slice(0, limit);
   console.log(`${list.length} tournaments on ${host}`);
   const out: WebTournament[] = [];

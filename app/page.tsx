@@ -36,6 +36,9 @@ export default async function Home() {
     count("events"), count("results"), count("players"), count("archetypes"),
   ]);
 
+  const { data: nextUp } = await supabase.from("events").select("slug, name, start_date, venue, info_url")
+    .eq("game_id", GAME).is("deleted_at", null).gt("start_date", new Date().toISOString().slice(0, 10)).order("start_date").limit(4);
+
   // gallery: Classic Constructed legal heroes, rotating daily
   const { data: ccHeroes } = await supabase
     .from("archetype_legality")
@@ -165,6 +168,20 @@ export default async function Home() {
         </div>
 
         <aside>
+          {nextUp && nextUp.length > 0 && (
+            <section className="panel">
+              <h3>Next up</h3>
+              <ul className="next-up">
+                {nextUp.map((e) => (
+                  <li key={e.slug}>
+                    <span className="date">{new Date(e.start_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                    <span><Link href={`/${GAME}/events/${e.slug}`}>{e.name}</Link>{e.venue && <span className="meta"> · {e.venue}</span>}</span>
+                  </li>
+                ))}
+              </ul>
+              <p><Link href={`/${GAME}/events`}>Full calendar &rarr;</Link></p>
+            </section>
+          )}
           <section className="panel">
             <h3>Hero meta · 90 days</h3>
             {metaGroups.length ? (

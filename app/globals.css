@@ -307,3 +307,16 @@ footer p { margin: 0 0 12px; }
 .set-grid img { height: 48px; width: auto; max-width: 100%; object-fit: contain; align-self: flex-start; }
 .set-code { font-family: var(--display); font-weight: 800; font-size: 28px; color: var(--slate); }
 .pager { display: flex; gap: 16px; align-items: center; justify-content: center; margin: 16px 0; }
+
+/* upcoming events */
+.upcoming { list-style: none; padding: 0; margin: 8px 0 28px; display: grid; gap: 6px; }
+.upcoming li { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; align-items: center; padding: 10px 14px; background: var(--table); border-radius: 8px; }
+.upcoming .when { display: flex; flex-direction: column; }
+.upcoming .when strong { font-family: var(--display); font-size: 20px; text-transform: uppercase; }
+.upcoming .what { display: flex; flex-direction: column; gap: 2px; }
+.upcoming .what a { font-weight: 600; }
+.upcoming-note { background: var(--champion); color: var(--black); padding: 10px 14px; border-radius: 8px; }
+@media (max-width: 600px) { .upcoming li { grid-template-columns: 80px 1fr; } .upcoming li > a { grid-column: 2; } }
+.next-up { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
+.next-up li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: baseline; }
+.next-up .date { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 17px; }
