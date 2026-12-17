@@ -69,7 +69,7 @@ async function upcoming(supabase: SupabaseClient) {
     const n = eventNaming(t.name, t.date), tier = SITE.tier(t.name);
     revs.push(rev("event", {
       ...(old ? strip(old) : {}), id: old?.id ?? randomUUID(), game_id: SITE.game, slug: old?.slug ?? claim(slugify(n.name), taken), name: old?.name ?? n.name,
-      tier, format: SITE.format(t.format), season: n.year, start_date: t.date, city: tier === "world_championship" ? null : n.city,
+      tier, format: SITE.format(t.format), season: n.year, start_date: t.date, city: tier === "world_championship" || tier === "national" ? null : n.city,
       country: country2(t.country), is_online: tier === "online", info_url: t.info, coverage_url: url, source_key: key, deleted_at: null,
     }, old ? "Sync: upcoming event changed" : "Sync: upcoming event", url));
   }
@@ -110,7 +110,7 @@ async function oneFinished(supabase: SupabaseClient) {
   const evTaken = old ? new Set<string>() : await takenSlugs(supabase, "events", [slugify(n.name)]);
   revs.push(rev("event", {
     ...(old ? strip(old) : {}), id: eventId, game_id: SITE.game, slug: old?.slug ?? claim(slugify(n.name), evTaken), name: old?.name ?? n.name,
-    tier, format: SITE.format(t.format), season: n.year, start_date: t.date, city: tier === "world_championship" ? null : n.city,
+    tier, format: SITE.format(t.format), season: n.year, start_date: t.date, city: tier === "world_championship" || tier === "national" ? null : n.city,
     country: country2(t.country), player_count: t.players, is_online: tier === "online", coverage_url: url, source_key: key, deleted_at: null,
   }, old ? "Sync: standings for an upcoming event" : "Sync: event standings", url));
 

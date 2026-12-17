@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { gameConfig, cap } from "@/lib/games";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Decklists", description: "Winning and top 8 decklists from Flesh and Blood events, with buy links." };
+export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
+  const { game } = await params;
+  const c = gameConfig(game);
+  return { title: `${c.name} decklists`, description: `Winning and top 8 decklists from ${c.name} events, with buy links.` };
+}
 
 const PER_PAGE = 48;
 type Search = { hero?: string; format?: string; top?: string; q?: string; page?: string };
@@ -47,12 +52,12 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   return (
     <>
       <h1>Decklists</h1>
-      <p className="meta">{(count ?? 0).toLocaleString()} decklists from sanctioned events. Every list links to the cards on TCGplayer.</p>
+      {(count ?? 0) > 0 && <p className="meta">{(count ?? 0).toLocaleString()} decklists from sanctioned events. Every list links to the cards on TCGplayer.</p>}
 
       <form className="filters" action={`/${game}/decks`}>
         <input name="q" defaultValue={q} placeholder="Search player" />
         <select name="hero" defaultValue={hero?.slug ?? ""}>
-          <option value="">All heroes</option>
+          <option value="">All {gameConfig(game).units}</option>
           {heroes?.map((h) => <option key={h.id} value={h.slug}>{h.name}</option>)}
         </select>
         <select name="format" defaultValue={format ?? ""}>
@@ -71,7 +76,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
               {img ? <img src={img} alt="" loading="lazy" /> : <span className="deck-art-empty" aria-hidden />}
               <span className="deck-card-body">
                 <span className={`place${r.placement === 1 ? " champion" : ""}`}>{placementLabel(r.placement, r.placement_label)}</span>
-                <strong>{r.archetypes?.name ?? "Unknown hero"}</strong>
+                <strong>{r.archetypes?.name ?? `Unknown ${gameConfig(game).unit}`}</strong>
                 <span>{flag(r.players?.country)} {r.players?.name}</span>
                 <span className="meta">{r.events?.name}</span>
                 <span className="meta">{r.events?.start_date}{r.events?.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>
@@ -80,7 +85,9 @@ export default async function Decks({ params, searchParams }: { params: Promise<
           );
         })}
       </div>
-      {!data?.length && <p className="meta">No decklists match these filters.</p>}
+      {!data?.length && (count === 0 && !hero && !format && !winsOnly && !q
+        ? <p className="meta">We don't hold {gameConfig(game).name} decklists yet. Each result on an event page links to the player's list where one was published.</p>
+        : <p className="meta">No decklists match these filters.</p>)}
 
       {pages > 1 && (
         <nav className="pager">

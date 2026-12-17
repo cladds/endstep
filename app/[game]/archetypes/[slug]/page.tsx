@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
+import { gameConfig, cap } from "@/lib/games";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
@@ -15,8 +16,9 @@ export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = await supabaseServer();
   const { data: a } = await supabase.from("archetypes").select("name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
-  if (!a) return { title: "Hero" };
-  const description = `${a.name} in competitive Flesh and Blood: recent wins, top 8 decklists, best players and results over time.`;
+  const c = gameConfig(game);
+  if (!a) return { title: cap(c.unit) };
+  const description = `${a.name} in competitive ${c.name}: recent wins, top 8 finishes, best players and results over time.`;
   const img = cardImage((a as any).cards?.printings);
   return { title: `${a.name} decks and results`, description, alternates: { canonical: `/${game}/archetypes/${slug}` }, openGraph: { title: a.name, description, ...(img ? { images: [img] } : {}) } };
 }
@@ -179,7 +181,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
       </div>
       <div>
         {cardImage(a.cards?.printings) && (
-          <img className="hero-art" src={cardImage(a.cards.printings)!} alt={`${a.name} hero card`} />
+          <img className="hero-art" src={cardImage(a.cards.printings)!} alt={a.name} />
         )}
         {topPilots.length > 0 && (
           <aside className="infobox">

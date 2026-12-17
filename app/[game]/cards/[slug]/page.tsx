@@ -1,3 +1,4 @@
+import PokemonText from "@/components/PokemonText";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -70,7 +71,7 @@ export default async function CardPage({ params }: { params: Params }) {
           <p className="chips">{siblings.map((s) => <Link key={s.id} href={cardHref(game, s)} className={s.id === card.id ? "chip on" : "chip"}>{pitchWord(s.pitch) ?? "Base"}</Link>)}</p>
         )}
         {stats.length > 0 && <div className="stats card-stats">{stats.map(([k, v]) => <div key={k as string}><strong>{v as string}</strong><span>{k}</span></div>)}</div>}
-        {card.functional_text && <p className="card-text">{card.functional_text}</p>}
+        {card.functional_text && (game === "ptcg" ? <PokemonText text={card.functional_text} /> : <p className="card-text">{card.functional_text}</p>)}
 
         <h2>Played in</h2>
         {totalDecks ? (

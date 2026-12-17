@@ -1,12 +1,18 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
+import { gameConfig, cap } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Heroes", description: "Every Flesh and Blood hero with competitive results, top 8s and decklists." };
+export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
+  const { game } = await params;
+  const c = gameConfig(game);
+  return { title: `${c.name} ${c.units}`, description: `Every ${c.name} ${c.unit} with tournament results, top 8s and decklists.` };
+}
 
 export default async function Archetypes({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
+  const c = gameConfig(game);
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("archetypes")
@@ -17,8 +23,8 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
 
   return (
     <>
-      <h1>Heroes</h1>
-      <p><Link href="/edit/archetype/new">Add hero</Link></p>
+      <h1>{cap(c.units)}</h1>
+      <p><Link href="/edit/archetype/new">Add {c.unit}</Link></p>
       <div className="hero-gallery">
         {data?.map((a: any) => (
           <Link key={a.slug} href={`/${game}/archetypes/${a.slug}`} className="hero-card">

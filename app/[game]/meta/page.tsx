@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
+import { gameConfig, cap } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Meta", description: "Which heroes are making top 8s and winning events, by format and tier." };
+export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
+  const { game } = await params;
+  const c = gameConfig(game);
+  return { title: `${c.name} meta`, description: `Which ${c.name} ${c.units} are making top 8s and winning events, by format and event tier.` };
+}
 
 const PERIODS: Record<string, { label: string; days: number }> = {
   "30": { label: "Last 30 days", days: 30 }, "90": { label: "Last 90 days", days: 90 },
   "180": { label: "Last 6 months", days: 180 }, "365": { label: "Last year", days: 365 }, all: { label: "All time", days: 0 },
-};
-const TIER_SETS: Record<string, { label: string; tiers: string[] | null }> = {
-  major: { label: "Major events", tiers: ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown"] },
-  top: { label: "Worlds, Pro Tours and Callings", tiers: ["world_championship", "pro_tour", "calling"] },
-  all: { label: "All events", tiers: null },
 };
 
 type Search = { format?: string; period?: string; tiers?: string };
@@ -21,6 +21,8 @@ type Row = { placement: number | null; archetypes: { id: string; slug: string; n
 export default async function Meta({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }) {
   const { game } = await params;
   const sp = await searchParams;
+  const c = gameConfig(game);
+  const TIER_SETS: Record<string, { label: string; tiers: string[] | null }> = { major: c.major, top: c.top, all: { label: "All events", tiers: null } };
   const supabase = await supabaseServer();
   const [{ data: allFormats }, { data: used }] = await Promise.all([
     supabase.from("formats").select("id, label").eq("game_id", game),
@@ -30,7 +32,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const uses = new Map<string, number>();
   for (const e of used ?? []) if (e.format) uses.set(e.format, (uses.get(e.format) ?? 0) + 1);
   const formats = (allFormats ?? []).filter((f) => uses.has(f.id) && f.id !== "other").sort((a, b) => uses.get(b.id)! - uses.get(a.id)!);
-  const format = sp.format && (allFormats ?? []).some((f) => f.id === sp.format) ? sp.format : formats[0]?.id ?? "cc";
+  const format = sp.format && (allFormats ?? []).some((f) => f.id === sp.format) ? sp.format : formats[0]?.id ?? "other";
   const shown = formats.slice(0, 4), extra = formats.slice(4);
   if (!shown.some((f) => f.id === format)) { const f = extra.find((x) => x.id === format); if (f) shown.push(f); }
   const period = sp.period && sp.period in PERIODS ? sp.period : "90";
@@ -79,7 +81,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   return (
     <>
       <h1>Meta</h1>
-      <p className="meta">Share of top 8 finishes by {game === "fab" ? "hero" : "deck"}. {rows.length.toLocaleString()} top 8 results and {winsTotal} event wins in this view.</p>
+      <p className="meta">Share of top 8 finishes by {c.unit}. {rows.length.toLocaleString()} top 8 results and {winsTotal} event wins in this view.</p>
 
       <div className="filters">
         <span>Format</span>
@@ -105,7 +107,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
       {list.length ? (
         <div className="table-wrap">
           <table className="meta-table">
-            <thead><tr><th>Hero</th><th>Share of top 8s</th><th className="num">Top 8s</th><th className="num">Wins</th>{since && <th className="num">Change</th>}</tr></thead>
+            <thead><tr><th>{cap(c.unit)}</th><th>Share of top 8s</th><th className="num">Top 8s</th><th className="num">Wins</th>{since && <th className="num">Change</th>}</tr></thead>
             <tbody>
               {list.map(({ hero, top8, wins }) => {
                 const share = (100 * top8) / total;

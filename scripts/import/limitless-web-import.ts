@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { slugify, uniqueSlug } from "../../lib/import/core.ts";
-import { LIMITLESS_SITES, type WebTournament } from "../../lib/import/limitless.ts";
+import { LIMITLESS_SITES, cityFromName, type WebTournament } from "../../lib/import/limitless.ts";
 
 const SUPABASE = "https://obvrbaratzkcctwjnoop.supabase.co";
 const ANON = "sb_publishable_ARDQX-ekKG9WHZ-_L9CdFw_BYDN74Tp"; // public key, read only
@@ -72,11 +72,11 @@ async function main() {
     const tier = site.tier(t.name);
     tiers[tier] = (tiers[tier] ?? 0) + 1;
     const eventId = existing?.id ?? randomUUID();
-    const city = t.name.replace(/^(regional|international|special event|world championships?)\s*/i, "").replace(/\s*(championship|regional)s?$/i, "").trim() || null;
+    const city = cityFromName(t.name);
     if (existing && existing.player_count && results.some((r) => r.source_key?.startsWith(`${key}:`))) continue;   // already has standings
     revs.event.push({ kind: "event", id: eventId, source: url, summary: existing ? "Import: standings for an upcoming event" : "Import: event standings from Limitless",
       data: { ...(existing ?? {}), id: eventId, game_id: g, slug: existing?.slug ?? uniqueSlug(slugify(name), eventSlugs), name: existing?.name ?? name, tier, format: site.format(t.format), season: year,
-        start_date: t.date, end_date: null, city: tier === "world_championship" ? null : city, country: /^[A-Z]{2}$/.test(t.country ?? "") ? t.country : null, player_count: t.players,
+        start_date: t.date, end_date: null, city: tier === "world_championship" || tier === "national" ? null : city, country: /^[A-Z]{2}$/.test(t.country ?? "") ? t.country : null, player_count: t.players,
         is_online: tier === "online", coverage_url: url, source_key: key, deleted_at: null } });
     eventSlugs.add(revs.event.at(-1)!.data.slug as string);
 
@@ -138,9 +138,9 @@ async function upcoming(host: string, outDir: string) {
     const year = t.date.slice(0, 4);
     const name = t.name.includes(year) ? t.name : `${t.name} ${year}`;
     const tier = site.tier(t.name);
-    const city = t.name.replace(/^(regional|international|special event|world championships?)\s*/i, "").replace(/\s*(championship|regional)s?$/i, "").trim() || null;
+    const city = cityFromName(t.name);
     const row = { ...(old ?? {}), id: old?.id ?? randomUUID(), game_id: site.game, slug: old?.slug ?? uniqueSlug(slugify(name), slugs), name: old?.name ?? name,
-      tier, format: site.format(t.format), season: year, start_date: t.date, city: tier === "world_championship" ? null : city,
+      tier, format: site.format(t.format), season: year, start_date: t.date, city: tier === "world_championship" || tier === "national" ? null : city,
       country: /^[A-Z]{2}$/.test(t.country ?? "") ? t.country : null, is_online: tier === "online", info_url: t.info, coverage_url: url, source_key: key, deleted_at: null };
     if (old && old.start_date === row.start_date && old.info_url === row.info_url) continue;
     delete (row as any).created_at; delete (row as any).updated_at;

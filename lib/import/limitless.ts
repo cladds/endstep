@@ -64,12 +64,19 @@ export const LIMITLESS_SITES: Record<string, LimitlessSite> = {
 
 export const country2 = (c: string | null | undefined) => (c && /^[A-Z]{2}$/.test(c) ? c : null);
 
+/** City from a Limitless event name: "Regional Sydney" -> "Sydney", "NAIC 2027, Chicago" -> "Chicago",
+ *  "Champions League Aichi" -> "Aichi", "Regional San Diego, CA" -> "San Diego, CA". */
+export function cityFromName(name: string) {
+  const s = name
+    .replace(/\b(19|20)\d{2}(\s*[–-]\s*\d{2})?\b/g, "")
+    .replace(/^\s*(regional( championships?)?|international( championships?)?|special event|world championships?|champions league|(na|eu|la|oc|ms)ic|latin america international|north america international|europe international|oceania international)\s*,?\s*/i, "")
+    .replace(/\s*(championships?|regional|open|cup|special event|expanded|extra|standard)\s*$/i, "")
+    .replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s{2,}/g, " ");
+  return s || null;
+}
+
 /** Event name with the year ("Regional Sydney" -> "Regional Sydney 2027") and the city part. */
 export function eventNaming(name: string, date: string) {
   const year = date.slice(0, 4);
-  return {
-    year,
-    name: name.includes(year) ? name : `${name} ${year}`,
-    city: name.replace(/^(regional|international|special event|world championships?)\s*/i, "").replace(/\s*(championship|regional)s?$/i, "").trim() || null,
-  };
+  return { year, name: name.includes(year) ? name : `${name} ${year}`, city: cityFromName(name) };
 }

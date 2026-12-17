@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Hit = { kind: string; url: string; title: string; subtitle: string };
+type Hit = { kind: string; game_id?: string | null; url: string; title: string; subtitle: string };
 const KIND: Record<string, string> = { player: "Player", archetype: "Hero", event: "Event", team: "Team" };
 
 export default function HeaderSearch() {
@@ -45,7 +45,7 @@ export default function HeaderSearch() {
           {hits.map((h, i) => (
             <li key={h.url}>
               <a href={h.url} className={i === active ? "on" : undefined} onClick={(e) => { e.preventDefault(); go(h.url); }}>
-                <span>{h.title}</span><span className="meta">{KIND[h.kind] ?? h.kind}{h.subtitle ? ` · ${h.subtitle}` : ""}</span>
+                <span>{h.title}</span><span className="meta">{h.kind === "archetype" && h.game_id !== "fab" ? "Deck" : KIND[h.kind] ?? h.kind}{h.subtitle ? ` · ${h.subtitle}` : ""}</span>
               </a>
             </li>
           ))}

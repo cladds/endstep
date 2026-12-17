@@ -329,3 +329,12 @@ footer p { margin: 0 0 12px; }
 .game-name { font-family: var(--display); font-weight: 800; font-size: 22px; text-transform: uppercase; }
 .game-champ { font-size: 14px; }
 .tag.game { font-size: 11px; }
+
+/* Pokémon energy cost */
+.energy-cost { display: inline-flex; gap: 3px; vertical-align: middle; }
+.energy { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 11px/1 var(--body); color: var(--white); background: var(--slate); }
+.e-grass { background: #3f9a3a; } .e-fire { background: #e0502b; } .e-water { background: #2f86d0; } .e-lightning { background: #e8bd18; color: var(--black); }
+.e-psychic { background: #8b4fa8; } .e-fighting { background: #b5652c; } .e-darkness { background: #2c3a40; } .e-metal { background: #8a96a0; }
+.e-fairy { background: #d6629b; } .e-dragon { background: #9a7c1e; } .e-colorless { background: #d9d9d9; color: var(--black); }
+.card-text p { margin: 0 0 8px; }
+.card-text .dmg { margin-left: 4px; }

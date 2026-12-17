@@ -2,16 +2,10 @@ import Link from "next/link";
 import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
+import { GAMES, gameConfig } from "@/lib/games";
 
-// Premier tiers per game: these feed "latest champion" on the game hub.
-export const PREMIER: Record<string, string[]> = {
-  fab: ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown"],
-  ptcg: ["world_championship", "international", "national", "regional"],
-};
-const INTRO: Record<string, string> = {
-  fab: "Results from Callings, Battle Hardened, Pro Tours, Nationals and Worlds: who placed, which hero they played, and their decklists.",
-  ptcg: "Results from Regionals, Internationals and Worlds: who placed, which deck they played, and their decklists.",
-};
+// Premier tiers per game: these feed "latest champion" on the game hub and homepage.
+export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entries(GAMES).map(([id, c]) => [id, c.major.tiers]));
 
 // A game's landing page: latest champion, next events, meta, recent events. Used at /<game>.
 export default async function GameHub({ game: GAME, name, label }: { game: string; name: string; label: string }) {
@@ -29,7 +23,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
   const [events, champs, recent, nEvents, nResults, nPlayers, nHeroes] = await Promise.all([
     supabase.from("events")
       .select("slug, name, tier, format, start_date, city, country, tiers(label), formats(label)")
-      .eq("game_id", GAME).is("deleted_at", null)
+      .eq("game_id", GAME).is("deleted_at", null).lte("start_date", new Date().toISOString().slice(0, 10))
       .order("start_date", { ascending: false, nullsFirst: false }).limit(8),
     supabase.from("results")
       .select("placement, players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tier, deleted_at, tiers(label))")
@@ -87,7 +81,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
     <>
       <section className="home-hero">
         <h1>{name}</h1>
-        <p>{INTRO[GAME] ?? `Tournament results with the ${label.toLowerCase()} each player brought.`}</p>
+        <p>{gameConfig(GAME).intro || `Tournament results with the ${label.toLowerCase()} each player brought.`}</p>
         <form action="/search" className="home-search">
           <input name="q" placeholder={`Search a player, ${label.toLowerCase()} or event`} aria-label="Search" />
           <button type="submit">Search</button>

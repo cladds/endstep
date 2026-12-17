@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
+import { gameConfig, cap } from "@/lib/games";
 import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { prizeFor } from "@/lib/prize";
@@ -123,7 +124,7 @@ export default async function EventPage({ params }: { params: Params }) {
             </dl>
             {topHeroes.length > 0 && (
               <>
-                <h4>Top 8 heroes</h4>
+                <h4>Top 8 {gameConfig(game).units}</h4>
                 <ul className="infobox-history">
                   {topHeroes.map((h) => <li key={h.slug}><Link href={`/${game}/archetypes/${h.slug}`}>{h.name}</Link><span className="meta">{h.n}</span></li>)}
                 </ul>

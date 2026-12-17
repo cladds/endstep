@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Search", robots: { index: false } };
 
 type Hit = { kind: string; game_id: string | null; url: string; title: string; subtitle: string };
-const GROUPS: [string, string][] = [["player", "Players"], ["archetype", "Heroes and archetypes"], ["event", "Events"], ["team", "Teams"]];
+const GROUPS: [string, string][] = [["player", "Players"], ["archetype", "Heroes and decks"], ["event", "Events"], ["team", "Teams"]];
 
 export default async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;

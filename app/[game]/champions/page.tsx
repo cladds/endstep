@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { flag } from "@/lib/country";
+import { gameConfig, cap } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Roll of Honour", description: "Every Flesh and Blood World, Pro Tour, National and Calling champion." };
-
-const SECTIONS: { tier: string; label: string }[] = [
-  { tier: "world_championship", label: "World Champions" },
-  { tier: "pro_tour", label: "Pro Tour champions" },
-  { tier: "nationals", label: "National champions" },
-  { tier: "calling", label: "Calling champions" },
-];
+export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
+  const { game } = await params;
+  const c = gameConfig(game);
+  return { title: `${c.name} champions`, description: `Every ${c.name} ${c.champions.map((s) => s.label.replace(/ champions?$/i, "")).join(", ")} champion, with the ${c.unit} they won with.` };
+}
 
 export default async function Champions({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
+  const c = gameConfig(game);
+  const SECTIONS = c.champions;
   const supabase = await supabaseServer();
   const out: any[] = [];
   for (let off = 0; ; off += 1000) {
@@ -51,7 +51,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
             {list.length ? (
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Date</th><th>Event</th><th>Champion</th><th>Hero</th><th>Runner-up</th><th>Deck</th></tr></thead>
+                  <thead><tr><th>Date</th><th>Event</th><th>Champion</th><th>{cap(c.unit)}</th><th>Runner-up</th><th>Deck</th></tr></thead>
                   <tbody>
                     {list.map(({ event, winner, runnerUp }) => (
                       <tr key={event.id} className={s.tier === "world_championship" ? "row-win" : undefined}>
