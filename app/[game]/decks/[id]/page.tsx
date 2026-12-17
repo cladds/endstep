@@ -6,6 +6,7 @@ import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 import { tcgplayerMassEntry, marketCardName } from "@/lib/affiliate";
 import CopyList from "@/components/CopyList";
+import DeckViewer, { type ViewSection } from "@/components/DeckViewer";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export default async function DeckPage({ params }: { params: Params }) {
 
   const ids = [...new Set(deck.flatMap((s) => s.cards.map((c) => c.card_id)).filter(Boolean))] as string[];
   const { data: cards } = ids.length
-    ? await supabase.from("cards").select("id, name, pitch, type_text, printings").eq("game_id", game).in("id", ids)
+    ? await supabase.from("cards").select("id, name, pitch, cost, type_text, types, printings").eq("game_id", game).in("id", ids)
     : { data: [] as any[] };
   const byId = new Map((cards ?? []).map((c: any) => [c.id, c]));
   const printing = (l: Line) => {
@@ -60,6 +61,38 @@ export default async function DeckPage({ params }: { params: Params }) {
   const mass = tcgplayerMassEntry(all.map((c) => ({ qty: c.qty, name: marketCardName(c.name) })));
   const heroImg = cardImage(r.archetypes?.cards?.printings);
   const from = `/${game}/decks/${id}`;
+
+  const kindOf = (card: any) => {
+    const t: string = card?.type_text ?? "";
+    // FaB type lines look like "Draconic Ninja Action - Attack" or "Generic Defense Reaction"
+    return /attack reaction/i.test(t) ? "Attack reaction" : /defen[cs]e reaction/i.test(t) ? "Defense reaction" : /instant/i.test(t) ? "Instant"
+      : /action/i.test(t) && /attack/i.test(t) ? "Attack action" : /action/i.test(t) ? "Non-attack action" : /block/i.test(t) ? "Block"
+      : /equipment|weapon|hero/i.test(t) ? "Gear" : t ? "Other" : "Unknown";
+  };
+  const view: ViewSection[] = deck.map((s) => ({
+    section: s.section,
+    cards: s.cards.map((c) => {
+      const card: any = c.card_id ? byId.get(c.card_id) : null;
+      const p = printing(c);
+      const tcg = p?.tcgplayer_url as string | undefined;
+      return {
+        qty: c.qty, name: c.name, img: p?.image_url ?? cardImage(card?.printings), pitch: card?.pitch ?? null, cost: card?.cost ?? null, kind: kindOf(card),
+        tcg: tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&from=${from}`,
+        cm: `/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&from=${from}`,
+      };
+    }),
+  }));
+  // breakdown of the main deck (not hero, weapons, equipment)
+  const main = view.filter((s) => !/hero|weapon|equipment/i.test(s.section)).flatMap((s) => s.cards);
+  const tally = (key: (c: (typeof main)[number]) => string | null) => {
+    const m = new Map<string, number>();
+    for (const c of main) { const k = key(c); if (k) m.set(k, (m.get(k) ?? 0) + c.qty); }
+    return [...m.entries()];
+  };
+  const pitchSplit = ([1, 2, 3] as const).map((n) => main.filter((c) => c.pitch === n).reduce((a, c) => a + c.qty, 0));
+  const kinds = tally((c) => c.kind).sort((a, b) => b[1] - a[1]);
+  const curve = tally((c) => (c.cost && /^\d+$/.test(c.cost) ? (Number(c.cost) >= 4 ? "4+" : c.cost) : null)).sort((a, b) => a[0].localeCompare(b[0]));
+  const curveMax = Math.max(1, ...curve.map((x) => x[1]));
 
   return (
     <div className="grid">
@@ -76,29 +109,7 @@ export default async function DeckPage({ params }: { params: Params }) {
         {deck.length ? (
           <>
             <p className="meta">{mainCount} cards in the deck, plus hero, weapons and equipment.</p>
-            {deck.map((s) => (
-              <section key={s.section}>
-                <h2>{s.section} <span className="meta">({s.cards.reduce((n, c) => n + c.qty, 0)})</span></h2>
-                <ul className="deck-list">
-                  {s.cards.map((c) => {
-                    const card: any = c.card_id ? byId.get(c.card_id) : null;
-                    const p = printing(c);
-                    const tcg = p?.tcgplayer_url as string | undefined;
-                    return (
-                      <li key={`${s.section}-${c.name}`} className={card?.pitch ? PITCH[card.pitch] : undefined}>
-                        {p?.image_url && <img src={p.image_url} alt="" loading="lazy" />}
-                        <span className="deck-qty">{c.qty}</span>
-                        <span className="deck-name">{c.name}</span>
-                        <span className="deck-buy">
-                          <a data-umami-event="buy-card" data-umami-event-market="tcgplayer" href={tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">TCGplayer</a>
-                          <a data-umami-event="buy-card" data-umami-event-market="cardmarket" href={`/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">Cardmarket</a>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
+            <DeckViewer sections={view} />
           </>
         ) : (
           <p className="meta">
@@ -110,6 +121,25 @@ export default async function DeckPage({ params }: { params: Params }) {
 
       <div>
         {heroImg && <img src={heroImg} alt={r.archetypes?.name} className="deck-hero" />}
+        {main.length > 0 && game === "fab" && (
+          <aside className="panel deck-stats">
+            <h3>Breakdown</h3>
+            <p className="stat-label">Pitch</p>
+            <div className="pitch-split" aria-label="Pitch split">
+              {pitchSplit.map((n, i) => n ? <span key={i} className={["pitch-red", "pitch-yellow", "pitch-blue"][i]} style={{ flex: n }}>{n}</span> : null)}
+            </div>
+            {curve.length > 0 && (<>
+              <p className="stat-label">Cost</p>
+              <div className="curve" aria-label="Cost curve">
+                {curve.map(([k, n]) => (
+                  <div key={k}><span className="curve-bar" style={{ height: `${(n / curveMax) * 64}px` }} /><span className="curve-n">{n}</span><span className="meta">{k}</span></div>
+                ))}
+              </div>
+            </>)}
+            <p className="stat-label">Card types</p>
+            <table><tbody>{kinds.map(([k, n]) => <tr key={k}><td>{k}</td><td className="num">{n}</td></tr>)}</tbody></table>
+          </aside>
+        )}
         {deck.length > 0 && (
           <aside className="panel buy-box">
             <h3>Build this deck</h3>
