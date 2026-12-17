@@ -211,3 +211,43 @@ Ranked by impact against effort. Items already in the phases above are not repea
 Next game after Pokémon: Riftbound (large and growing, results scattered across several sites,
 no full standings, careers or earnings anywhere; legend-based archetypes are easy to classify).
 One Piece is bigger but already well served.
+
+---
+
+## One-stop plan (December 2026 planning session)
+
+Goal: one place to look up anything competitive for a game. That means its meta, players and
+winnings, events past and upcoming, streams and VODs, news, sets and cards, and where to buy.
+Every game gets the same set of pages; a game goes live when it has a real data source for
+at least results and cards.
+
+### Pillars: what we have, and what we still need
+
+| Pillar | Have | Need (must) | Later |
+|---|---|---|---|
+| Meta | Share of top 8s by format, period and tier; change against the previous period | Conversion rate (field share to top 8 share), matchup matrix from pairings, "online" vs "paper" toggle | Tier list maker, meta snapshots per set release |
+| Decks | Winning lists, deck browser, buy via TCGplayer mass entry | Average or "consensus" list per archetype, deck price, card counts across all lists of an archetype | Budget swaps, deck diff between two lists |
+| Players | Liquipedia-style pages, winnings, teams | Earnings leaderboard per game and across games, head-to-head, match history, one person across games | Ratings, follow alerts |
+| Events | Results, side events, prize tables, other years | **Upcoming calendar** with dates, location, format and registration link; event status (upcoming, live, finished); live standings links | Pick'em, bracket predictor |
+| Watch | Official channel VODs, linked to events | **Live now** strip (Twitch and YouTube live), more channels per game, VOD per match with timestamps | Clips, creator pages |
+| News | Nothing | **News feed**: official announcements, ban and restricted list changes, set releases, auto "X wins Y" posts from imports | Our own write-ups |
+| Sets and cards | FaB card data in the database, Pokémon sync ready | **Set pages** (release date, card list, legality), **card pages** (image, text, formats, play rate in top decks, price, buy links) | Spoiler tracker, price history |
+| Where to buy | TCGplayer links via /go, Cardmarket and CardNexus ready | Price on card and deck pages, region-aware market (TCGplayer US, Cardmarket EU) | Store finder |
+
+### Site structure (every game)
+
+`/<game>`: game hub (live now, next big event, latest winners, meta snapshot, newest set, news)
+then Events (past and upcoming), Meta, Decks, <archetype label>, Cards and Sets, Watch, News.
+Players and Teams stay global. The root homepage becomes a cross-game "this week" page once
+two games are live.
+
+### Order of work
+
+1. Pokémon live: Limitless paper events (crawl running), card sync, archetype icons as deck art.
+2. Upcoming events calendar (FaB from the official event locator, Pokémon from Limitless upcoming).
+3. Set and card pages with prices and buy links (FaB and Pokémon data already held).
+4. News feed: official RSS and blogs per game, plus auto result posts.
+5. Live now strip for Watch, plus channels per game.
+6. Meta v2 (conversion, matchups) once match imports land.
+7. One Piece (onepiece.limitlesstcg.com plus punk-records cards), then Cyberpunk (Deckodex
+   cards, Melee results once we have access). Naruto stays hidden until its 2027 launch.
