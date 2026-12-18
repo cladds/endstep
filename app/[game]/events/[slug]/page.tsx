@@ -14,6 +14,13 @@ export const dynamic = "force-dynamic";
 
 type Params = Promise<{ game: string; slug: string }>;
 
+const ROUND_SELECT =
+  "id, round, table_no, player_a, player_b, winner, result, " +
+  "pa:players!matches_player_a_fkey(slug, name), pb:players!matches_player_b_fkey(slug, name), " +
+  "ha:archetypes!matches_archetype_a_fkey(slug, name), hb:archetypes!matches_archetype_b_fkey(slug, name)";
+
+const cutLabel = (fromEnd: number) => ["Final", "Semis", "Quarters"][fromEnd] ?? "Top cut";
+
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = await supabaseServer();
@@ -26,8 +33,9 @@ export async function generateMetadata({ params }: { params: Params }) {
   return { title: e.name, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title: e.name, description } };
 }
 
-export default async function EventPage({ params }: { params: Params }) {
+export default async function EventPage({ params, searchParams }: { params: Params; searchParams: Promise<{ round?: string }> }) {
   const { game, slug } = await params;
+  const { round: roundParam } = await searchParams;
   const supabase = await supabaseServer();
 
   const { data: event } = await supabase
@@ -62,6 +70,39 @@ export default async function EventPage({ params }: { params: Params }) {
     h.n++; heroCount.set(r.archetypes.slug, h);
   }
   const topHeroes = [...heroCount.values()].sort((a, b) => b.n - a.n);
+
+  // field breakdown: only when we have the full field, not just a top 8
+  const withHero = (results ?? []).filter((r: any) => r.archetype_id && r.archetypes) as any[];
+  type Row = { name: string; slug: string; n: number; top8: number; best: any };
+  const field = new Map<string, Row>();
+  for (const r of withHero) {
+    const f = field.get(r.archetype_id) ?? { name: r.archetypes.name, slug: r.archetypes.slug, n: 0, top8: 0, best: null };
+    f.n++;
+    if (r.placement != null && r.placement <= 8) f.top8++;
+    if (r.placement != null && (f.best == null || r.placement < f.best.placement)) f.best = r;
+    field.set(r.archetype_id, f);
+  }
+  const fieldRows = withHero.length > 8 ? [...field.values()].sort((a, b) => b.n - a.n || b.top8 - a.top8 || a.name.localeCompare(b.name)) : [];
+  const fieldTop8 = fieldRows.reduce((t, f) => t + f.top8, 0);
+  const pct = (x: number) => `${(100 * x).toFixed(x < 0.1 ? 1 : 0)}%`;
+
+  // rounds: which rounds exist (cheap), then just the picked round's pairings
+  const [{ data: swissLast }, { data: cutRows }] = await Promise.all([
+    supabase.from("matches").select("round").eq("event_id", event.id).eq("stage", "swiss").is("deleted_at", null).not("round", "is", null).order("round", { ascending: false }).limit(1),
+    supabase.from("matches").select("round").eq("event_id", event.id).eq("stage", "top_cut").is("deleted_at", null).not("round", "is", null).limit(64),
+  ]);
+  const swissMax = swissLast?.[0]?.round ?? 0;
+  const cutRounds = [...new Set((cutRows ?? []).map((m: any) => m.round as number))].sort((a, b) => a - b);
+  const rounds: { n: number; label: string }[] = [
+    ...Array.from({ length: swissMax }, (_, i) => ({ n: i + 1, label: `R${i + 1}` })),
+    ...cutRounds.map((n, i) => ({ n, label: cutLabel(cutRounds.length - 1 - i) })),
+  ];
+  const wanted = Number(roundParam);
+  const round = rounds.find((r) => r.n === wanted) ?? rounds[rounds.length - 1];
+  const { data: pairings } = round
+    ? await supabase.from("matches").select(ROUND_SELECT).eq("event_id", event.id).eq("round", round.n).is("deleted_at", null)
+      .order("table_no", { ascending: true, nullsFirst: false }).order("id")
+    : { data: [] as any[] };
 
   const { data: vods } = await supabase.from("videos").select("id, title, thumbnail_url").eq("event_id", event.id).is("deleted_at", null).order("published_at");
 
@@ -99,6 +140,7 @@ export default async function EventPage({ params }: { params: Params }) {
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link></p>
 
         <h2>Standings</h2>
+        {(results ?? []).some((r: any) => r.placement != null && r.placement <= 8) && <p className="meta">Share the top 8: <a href={`/${game}/events/${event.slug}/top8.png`} download>image</a></p>}
         <div className="table-wrap">
           <table>
             <thead><tr><th>Place</th><th>Player</th><th>Playing</th><th>Record</th>{showPrize && <th className="num">Prize</th>}<th>Deck</th></tr></thead>
@@ -117,6 +159,67 @@ export default async function EventPage({ params }: { params: Params }) {
           </table>
         </div>
         {!results?.length && <p className="meta">No results yet.</p>}
+
+        {fieldRows.length > 0 && (
+          <>
+            <h2>Field breakdown</h2>
+            <p className="meta">{withHero.length} players with a known {gameConfig(game).unit}. Conversion is top 8 share over field share, shown from 4 players.</p>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Playing</th><th className="num">Players</th><th className="num">Field</th><th className="num">Top 8</th><th className="num">Top 8 share</th><th className="num">Conversion</th><th>Best finish</th></tr></thead>
+                <tbody>
+                  {fieldRows.map((f) => {
+                    const share = f.n / withHero.length, topShare = fieldTop8 ? f.top8 / fieldTop8 : 0;
+                    return (
+                      <tr key={f.slug}>
+                        <td><Link href={`/${game}/archetypes/${f.slug}`}>{f.name}</Link></td>
+                        <td className="num">{f.n}</td>
+                        <td className="num">{pct(share)}</td>
+                        <td className="num">{f.top8 || "-"}</td>
+                        <td className="num">{f.top8 ? pct(topShare) : "-"}</td>
+                        <td className="num">{f.n >= 4 && fieldTop8 ? `${(topShare / share).toFixed(1)}x` : ""}</td>
+                        <td>{f.best ? placementLabel(f.best.placement, f.best.placement_label) : "-"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {round && (
+          <>
+            <h2 id="rounds">Rounds</h2>
+            <nav className="chips rounds" aria-label="Round">
+              {rounds.map((r) => (
+                <Link key={r.n} href={`/${game}/events/${slug}?round=${r.n}#rounds`} scroll={false} className={r.n === round.n ? "chip on" : "chip"}>{r.label}</Link>
+              ))}
+            </nav>
+            <div className="table-wrap">
+              <table className="pairings">
+                <thead><tr><th>Player</th><th>Playing</th><th className="result">Result</th><th>Player</th><th>Playing</th></tr></thead>
+                <tbody>
+                  {[...(pairings ?? [])].sort((x: any, y: any) => Number(x.result === "bye" || !x.player_b) - Number(y.result === "bye" || !y.player_b)).map((m: any) => {
+                    const bye = m.result === "bye" || !m.player_b;
+                    const who = (p: any, id: string | null) => p ? <Link href={`/players/${p.slug}`}>{m.winner && m.winner === id ? <strong>{p.name}</strong> : p.name}</Link> : "-";
+                    const hero = (h: any) => h ? <Link href={`/${game}/archetypes/${h.slug}`}>{h.name}</Link> : "";
+                    const score = m.result === "a" ? "1-0" : m.result === "b" ? "0-1" : m.result === "draw" ? "Draw" : "-";
+                    return (
+                      <tr key={m.id}>
+                        <td>{who(m.pa, m.player_a)}</td>
+                        <td>{hero(m.ha)}</td>
+                        <td className="result">{bye ? "Bye" : m.pa && m.pb ? <Link href={`/players/${m.pa.slug}/vs/${m.pb.slug}`}>{score}</Link> : score}</td>
+                        <td>{bye ? <span className="meta">Bye</span> : who(m.pb, m.player_b)}</td>
+                        <td>{bye ? "" : hero(m.hb)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
 
         {event.body_md && <section className="panel"><ReactMarkdown>{event.body_md}</ReactMarkdown></section>}
       </div>

@@ -36,6 +36,19 @@ export default async function ArchetypePage({ params }: { params: Params }) {
     .maybeSingle();
   if (!a) notFound();
 
+  // paper matchups for this hero, last 12 months, 15+ matches per pairing
+  const { data: muRows } = await supabase.rpc("hero_matchups", { p_game: game, p_since: new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10) });
+  const muMine = ((muRows ?? []) as { x: string; y: string; wins: number; losses: number }[]).filter((m) => m.x === a.id);
+  const overallMu = muMine.reduce((o, m) => ({ w: o.w + m.wins, l: o.l + m.losses }), { w: 0, l: 0 });
+  const muIds = muMine.filter((m) => m.wins + m.losses >= 15).map((m) => m.y);
+  const { data: muHeroes } = muIds.length ? await supabase.from("archetypes").select("id, slug, name").in("id", muIds) : { data: [] };
+  const muName = new Map((muHeroes ?? []).map((h) => [h.id, h]));
+  const mu = muMine.filter((m) => m.wins + m.losses >= 15)
+    .map((m) => ({ y: m.y, n: m.wins + m.losses, pct: (100 * m.wins) / (m.wins + m.losses), name: muName.get(m.y)?.name ?? "Unknown", slug: muName.get(m.y)?.slug }))
+    .sort((x, y) => y.pct - x.pct);
+  const half = Math.min(5, Math.ceil(mu.length / 2));
+  const best = mu.slice(0, half), worst = mu.slice(half).reverse().slice(0, 5);
+
   // every live result for this hero, newest first
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   const all: any[] = [];
@@ -140,6 +153,30 @@ export default async function ArchetypePage({ params }: { params: Params }) {
                   <span className="trend-bar" style={{ height: `${(100 * n) / trendMax}%` }} />
                   <span className="trend-q">{q.replace(" ", "\u00a0")}</span>
                 </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {mu.length >= 2 && (
+          <>
+            <h2>Matchups</h2>
+            <p className="meta">
+              {overallMu.w}-{overallMu.l} ({Math.round((100 * overallMu.w) / Math.max(1, overallMu.w + overallMu.l))}%) in non-mirror tournament matches over the last 12 months.
+              Paper events only. <Link href={`/${game}/matchups`}>Full matchup chart</Link>
+            </p>
+            <div className="search-groups">
+              {([["Best matchups", best], ["Worst matchups", worst]] as const).map(([title, list]) => (
+                <section key={title} className="panel">
+                  <h3>{title}</h3>
+                  <table><tbody>{list.map((m) => (
+                    <tr key={m.y}>
+                      <td>{m.slug ? <Link href={`/${game}/archetypes/${m.slug}`}>{m.name}</Link> : m.name}</td>
+                      <td className="num"><strong>{Math.round(m.pct)}%</strong></td>
+                      <td className="num meta">{m.n} matches</td>
+                    </tr>
+                  ))}</tbody></table>
+                </section>
               ))}
             </div>
           </>

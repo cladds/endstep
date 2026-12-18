@@ -24,13 +24,14 @@ export async function ogFonts() {
   ];
 }
 
-export function Frame({ children, kicker }: { children: ReactNode; kicker?: string }) {
+export function Frame({ children, kicker, url }: { children: ReactNode; kicker?: string; url?: boolean }) {
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: C.black, color: C.white, padding: "44px 56px", fontFamily: "Body" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <svg width={40} height={40} viewBox="0 0 40 40"><path transform="rotate(12 20 20)" d={MARK_PATH} fill={C.red} /></svg>
           <span style={{ fontFamily: "Display", fontSize: 34, letterSpacing: 1 }}>ENDSTEP</span>
+          {url && <span style={{ fontFamily: "Condensed", fontSize: 22, letterSpacing: 1, color: C.off, marginLeft: 6 }}>endstep.wiki</span>}
         </div>
         {kicker && <span style={{ fontFamily: "Condensed", fontSize: 22, letterSpacing: 2, color: C.off, textTransform: "uppercase" }}>{kicker}</span>}
       </div>
