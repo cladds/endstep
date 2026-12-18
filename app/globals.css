@@ -381,3 +381,11 @@ footer p { margin: 0 0 12px; }
 .wrapped-card { display: block; max-width: 100%; height: auto; border-radius: 10px; margin: 8px 0 16px; }
 .wrapped-search { position: relative; max-width: 420px; margin: 16px 0 28px; }
 .wrapped-search .suggest { min-width: 0; }
+
+/* deck reactions and sign-in prompts */
+.react-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.react-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+button.react { background: var(--table); color: var(--black); border: 1px solid transparent; padding: 5px 10px; font-size: 13px; }
+button.react.on { background: var(--champion); border-color: var(--black); }
+.signin-prompt { font-size: 14px; padding: 8px 12px; background: var(--table); border-radius: 6px; }
+.deck-votes { font-size: 12px; font-weight: 600; }
