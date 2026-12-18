@@ -16,15 +16,46 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("archetypes")
-    .select("slug, name, attributes, cards(printings)")
+    .select("id, slug, name, attributes, cards(printings)")
     .eq("game_id", game)
     .is("deleted_at", null)
     .order("name");
+
+  // community reactions rolled up per hero (needs 5+ tags before a hero is ranked)
+  const { data: rx } = await supabase.from("deck_reactions").select("result_id, fun, toxic").limit(5000);
+  const ids = (rx ?? []).map((v) => v.result_id);
+  const heroOf = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data: rs } = await supabase.from("results").select("id, archetype_id").in("id", ids.slice(i, i + 150));
+    for (const r of rs ?? []) if (r.archetype_id) heroOf.set(r.id, r.archetype_id);
+  }
+  const tally = new Map<string, { fun: number; toxic: number }>();
+  for (const v of rx ?? []) {
+    const h = heroOf.get(v.result_id);
+    if (!h) continue;
+    const t = tally.get(h) ?? { fun: 0, toxic: 0 };
+    t.fun += v.fun; t.toxic += v.toxic; tally.set(h, t);
+  }
+  const byId = new Map((data ?? []).map((a: any) => [a.id, a]));
+  const ranked = (k: "fun" | "toxic") => [...tally].filter(([, t]) => t[k] >= 5).sort((a, b) => b[1][k] - a[1][k]).slice(0, 5)
+    .map(([id, t]) => ({ a: byId.get(id), n: t[k] })).filter((x) => x.a);
+  const fun = ranked("fun"), toxic = ranked("toxic");
 
   return (
     <>
       <h1>{cap(c.units)}</h1>
       <p><Link href="/edit/archetype/new">Add {c.unit}</Link></p>
+      {(fun.length > 0 || toxic.length > 0) && (
+        <div className="search-groups">
+          {([["Most fun to play", fun, "Fun"], ["Most toxic to face", toxic, "Toxic"]] as const).filter(([, l]) => l.length).map(([title, list, tag]) => (
+            <section key={title} className="panel">
+              <h3>{title}</h3>
+              <ol>{list.map(({ a, n }: any) => <li key={a.slug}><Link href={`/${game}/archetypes/${a.slug}`}>{a.name}</Link> <span className="meta">{tag} votes: {n}</span></li>)}</ol>
+              <p className="meta">From players tagging decklists. Votes are private.</p>
+            </section>
+          ))}
+        </div>
+      )}
       <div className="hero-gallery">
         {data?.map((a: any) => (
           <Link key={a.slug} href={`/${game}/archetypes/${a.slug}`} className="hero-card">
