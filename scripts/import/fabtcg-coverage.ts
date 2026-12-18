@@ -94,6 +94,9 @@ async function main() {
   }
   const resultByPair = new Map(results.map((r) => [`${r.event_id}:${r.player_id}`, r]));
   const pool: PlayerRow[] = players.map((p) => ({ ...p }));
+  const resolved = new Map<string, string>(); // normalised name|country -> player id chosen this run
+  const fabEventIds = new Set((await api<{ id: string }>("events?select=id&game_id=eq.fab")).map((e) => e.id));
+  const fabPlayers = new Set(results.filter((r) => fabEventIds.has(r.event_id)).map((r) => r.player_id));
   const pSlugs = new Set(players.map((p) => p.slug));
   const eSlugs = new Set((await api<{ slug: string }>("events?select=slug&game_id=eq.fab")).map((e) => e.slug));
 
@@ -182,7 +185,14 @@ async function main() {
         const hero = heroName ? matchHero(heroName, heroes) : null;
         if (heroName && !hero) report.unmatched_heroes[heroName] = (report.unmatched_heroes[heroName] ?? 0) + 1;
 
-        const m = matchPlayer(name, c, pool);
+        // a namesake already resolved in this run (or a candidate with FaB results) wins, so one
+        // ambiguous name doesn't spawn a new player on every row
+        const nk = `${normalise(name)}|${c ?? ""}`;
+        let m = resolved.has(nk) ? { kind: "existing" as const, player: pool.find((p) => p.id === resolved.get(nk))! } : matchPlayer(name, c, pool);
+        if (m.kind === "possible_duplicate") {
+          const fab = m.candidates.filter((p) => fabPlayers.has(p.id) && (!c || !p.country || p.country === c));
+          if (fab.length === 1) m = { kind: "existing", player: fab[0] };
+        }
         let playerId: string;
         if (m.kind === "existing") playerId = m.player.id;
         else {
@@ -196,6 +206,7 @@ async function main() {
           report.new_players++;
         }
 
+        resolved.set(nk, playerId);
         const wins = winsS !== "" && !Number.isNaN(Number(winsS)) ? Number(winsS) : null;
         const losses = wins != null && cov.lastStand ? Math.max(0, cov.lastStand - wins) : null;
         const placement = place.get(normalise(name)) ?? rank;
