@@ -9,6 +9,7 @@ import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
+import { badgesFor } from "@/lib/badges";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
     ...(aliasRows ?? []).map((a) => a.alias),
   ])].filter((a) => a !== p.name);
   const years = results.map((r) => Number(r.events.start_date?.slice(0, 4))).filter(Boolean);
+  const badges = badgesFor(results, winnings);
   const heroes = [...heroMap.values()].sort((a, b) => b.n - a.n || b.wins - a.wins);
 
   const ld = (
@@ -97,6 +99,12 @@ export default async function PlayerPage({ params }: { params: Params }) {
           {winnings > 0 && <div className="stat"><span className="stat-num">{money(winnings)}</span><span className="label">Winnings</span></div>}
           {best && <div className="stat"><span className="stat-num">{placementLabel(best.placement, best.placement_label)}</span><span className="label">Best finish</span></div>}
         </div>
+
+        {badges.length > 0 && (
+          <ul className="badges" aria-label="Achievements">
+            {badges.map((b) => <li key={b.id} className={`badge badge-${b.tone}`}>{b.label}{b.count && b.count > 1 ? <span className="badge-n">×{b.count}</span> : null}</li>)}
+          </ul>
+        )}
 
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 

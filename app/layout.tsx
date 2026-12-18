@@ -68,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <a href="/disclosure">Affiliate links</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href="/events">Event calendar</a>
             <a href="/about">About</a>
             <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
             <a href="https://github.com/cladds/endstep">Source code</a>

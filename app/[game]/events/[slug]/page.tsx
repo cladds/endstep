@@ -93,7 +93,7 @@ export default async function EventPage({ params }: { params: Params }) {
         {event.start_date && event.start_date > new Date().toISOString().slice(0, 10) && (
           <p className="upcoming-note">
             <strong>Upcoming</strong> · starts in {Math.round((new Date(event.start_date).getTime() - Date.now()) / 864e5) + 1} days.
-            {event.info_url && <> <a href={event.info_url} target="_blank" rel="noopener">Official event info &rarr;</a></>} Results will appear here after the event.
+            {event.info_url && <> <a href={event.info_url} target="_blank" rel="noopener">Official event info &rarr;</a></>}{" "}<a href={`/${game}/events/${event.slug}/event.ics`}>Add to calendar</a>. Results will appear here after the event.
           </p>
         )}
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link></p>

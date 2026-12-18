@@ -3,6 +3,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 export default function Login() {
   const signIn = async () => {
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next?.startsWith("/") && !next.startsWith("//")) document.cookie = `endstep_next=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax`;
     await supabaseBrowser().auth.signInWithOAuth({
       provider: "discord",
       options: { redirectTo: `${window.location.origin}/auth/callback` },

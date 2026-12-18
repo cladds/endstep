@@ -53,6 +53,7 @@ export default async function Events({ params, searchParams }: { params: Promise
       {upcoming && upcoming.length > 0 && (
         <section>
           <h2>Upcoming</h2>
+          <p className="meta"><a href={`/${game}/events.ics`}>Subscribe to this calendar</a> · <Link href={`/events?game=${game}`}>Filter by country</Link></p>
           <ul className="upcoming">
             {upcoming.map((e: any) => {
               const n = days(e.start_date);

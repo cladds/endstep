@@ -342,3 +342,13 @@ footer p { margin: 0 0 12px; }
 /* event page data summary */
 .event-summary { max-width: 720px; margin: 8px 0 16px; }
 .event-summary p { font-family: var(--body); font-size: 17px; line-height: 1.5; color: var(--black); margin: 0 0 6px; }
+
+/* player achievement badges */
+.badges { list-style: none; padding: 0; margin: 0 0 20px; display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--table); }
+.badge-gold { background: var(--champion); color: var(--black); }
+.badge-silver { outline: 1px solid var(--champion); }
+.badge-n { margin-left: 6px; opacity: .75; }
+
+/* verified (claimed) player */
+.verified { display: inline-grid; place-items: center; width: .8em; height: .8em; margin-left: .3em; border-radius: 50%; background: var(--red, #E5262E); color: #fff; font-size: .55em; vertical-align: .25em; }
