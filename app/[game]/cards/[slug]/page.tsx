@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage, cardHref, cardSlug, pitchWord } from "@/lib/cards";
-import { marketCardName } from "@/lib/affiliate";
+import { searchName } from "@/lib/affiliate";
 import { placementLabel } from "@/lib/types";
 import { JsonLd, SITE } from "@/lib/seo";
 
@@ -57,7 +57,7 @@ export default async function CardPage({ params }: { params: Params }) {
   const img = cardImage(printings);
   const colour = pitchWord(card.pitch);
   const from = cardHref(game, card);
-  const name = marketCardName(`${card.name}${colour ? ` (${colour})` : ""}`);
+  const name = searchName(card.name);
   const totalDecks = usage?.[0]?.total ?? 0;
   const stats = [["Cost", card.cost], ["Pitch", card.pitch], ["Power", card.power], ["Defense", card.defense], [game === "fab" ? "Life" : "HP", card.health], ["Intellect", card.intelligence]]
     .filter(([, v]) => v != null && v !== "");

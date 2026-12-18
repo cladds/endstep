@@ -4,7 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { cardImage, cardHref } from "@/lib/cards";
 import { flag } from "@/lib/country";
-import { tcgplayerMassEntry, marketCardName } from "@/lib/affiliate";
+import { tcgplayerMassEntry, marketCardName, searchName } from "@/lib/affiliate";
 import CopyList from "@/components/CopyList";
 import DeckViewer, { type ViewSection } from "@/components/DeckViewer";
 
@@ -77,7 +77,7 @@ export default async function DeckPage({ params }: { params: Params }) {
       const tcg = p?.tcgplayer_url as string | undefined;
       return {
         qty: c.qty, name: c.name, img: p?.image_url ?? cardImage(card?.printings), pitch: card?.pitch ?? null, cost: card?.cost ?? null, kind: kindOf(card),
-        tcg: tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&g=${game}&from=${from}`,
+        tcg: tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(searchName(c.name))}&g=${game}&from=${from}`,
         href: card ? cardHref(game, card) : null,
         cm: `/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&g=${game}&from=${from}`,
       };

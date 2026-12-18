@@ -73,6 +73,13 @@ export function tcgplayerMassEntry(cards: { qty: number; name: string }[]): stri
 }
 
 // "Annihilate the Armed (red)" -> "Annihilate the Armed (Red)", as marketplaces list them
+// Product names as TCGplayer writes them ("Feeding Frenzy (Red)"), for mass entry and copied lists.
 export function marketCardName(name: string): string {
   return name.replace(/\((red|yellow|blue)\)$/i, (_, c: string) => `(${c[0].toUpperCase()}${c.slice(1).toLowerCase()})`);
+}
+
+// TCGplayer's search finds nothing when the pitch is in brackets, so search links use the bare name;
+// its results list each pitch as its own product.
+export function searchName(name: string): string {
+  return name.replace(/\s*\((red|yellow|blue)\)$/i, "");
 }
