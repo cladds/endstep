@@ -366,3 +366,10 @@ footer p { margin: 0 0 12px; }
 .mu-bad2 { background: var(--red); color: #fff; }
 .mu-low { color: #9AA0A8; }
 .mu-self, .mu-none { background: #F7F8FA; color: #C4C8CE; }
+
+/* deck reactions and sign-in prompts */
+.react-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.react-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+button.react { background: var(--table); color: var(--black); border: 1px solid transparent; padding: 5px 10px; font-size: 13px; }
+button.react.on { background: var(--champion); border-color: var(--black); }
+.signin-prompt { font-size: 14px; padding: 8px 12px; background: var(--table); border-radius: 6px; }

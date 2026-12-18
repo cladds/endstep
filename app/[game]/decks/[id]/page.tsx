@@ -6,6 +6,7 @@ import { cardImage, cardHref } from "@/lib/cards";
 import { flag } from "@/lib/country";
 import { tcgplayerMassEntry, marketCardName, searchName } from "@/lib/affiliate";
 import CopyList from "@/components/CopyList";
+import DeckReactions from "@/components/DeckReactions";
 import DeckViewer, { type ViewSection } from "@/components/DeckViewer";
 
 export const dynamic = "force-dynamic";
@@ -141,6 +142,7 @@ export default async function DeckPage({ params }: { params: Params }) {
             <table><tbody>{kinds.map(([k, n]) => <tr key={k}><td>{k}</td><td className="num">{n}</td></tr>)}</tbody></table>
           </aside>
         )}
+        <DeckReactions resultId={r.id} path={`/${game}/decks/${r.id}`} />
         {deck.length > 0 && (
           <aside className="panel buy-box">
             <h3>Build this deck</h3>
