@@ -7,6 +7,7 @@ import { placementLabel } from "@/lib/types";
 import { prizeFor } from "@/lib/prize";
 import { money } from "@/lib/country";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { eventSummary } from "@/lib/eventSummary";
 import LinksPanel from "@/components/LinksPanel";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +17,12 @@ type Params = Promise<{ game: string; slug: string }>;
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = await supabaseServer();
-  const { data: e } = await supabase.from("events").select("name, start_date, city, country, player_count, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).maybeSingle();
+  const { data: e } = await supabase.from("events").select("id, game_id, name, tier, start_date, city, country, player_count, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).maybeSingle();
   if (!e) return { title: "Event" };
   const where = [e.city, e.country].filter(Boolean).join(", ");
-  const description = `Results, top 8, decklists and prize payouts for ${e.name}${e.start_date ? `, ${e.start_date}` : ""}${where ? ` in ${where}` : ""}.${e.player_count ? ` ${e.player_count} players.` : ""}`;
+  const { data: rs } = await supabase.from("results").select("placement, player_id, archetype_id, players(slug, name), archetypes(slug, name)").eq("event_id", e.id).is("deleted_at", null).lte("placement", 8);
+  const sum = await eventSummary(supabase, e as any, (rs ?? []) as any[]);
+  const description = sum?.description ?? `Results, top 8, decklists and prize payouts for ${e.name}${e.start_date ? `, ${e.start_date}` : ""}${where ? ` in ${where}` : ""}.${e.player_count ? ` ${e.player_count} players.` : ""}`;
   return { title: e.name, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title: e.name, description } };
 }
 
@@ -38,7 +41,7 @@ export default async function EventPage({ params }: { params: Params }) {
 
   const { data: results } = await supabase
     .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, players(slug, name, country), archetypes(slug, name)")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, player_id, archetype_id, players(slug, name, country), archetypes(slug, name)")
     .eq("event_id", event.id)
     .is("deleted_at", null)
     .order("placement", { ascending: true, nullsFirst: false });
@@ -65,6 +68,7 @@ export default async function EventPage({ params }: { params: Params }) {
   const showPrize = (results ?? []).some((r: any) => prizeFor(r.prize_usd, r.placement, event.prize_payouts) > 0);
 
   const winner = (results ?? []).find((r: any) => r.placement === 1) as any;
+  const summary = await eventSummary(supabase, event as any, (results ?? []) as any[]);
   return (
     <div className="grid">
       <JsonLd data={{
@@ -85,6 +89,7 @@ export default async function EventPage({ params }: { params: Params }) {
           {event.player_count ? ` · ${event.player_count} players` : ""}
           {event.is_verified ? " · checked against the official record" : ""}
         </p>
+        {summary && <div className="event-summary">{summary.lines.map((l, i) => <p key={i}>{l}</p>)}</div>}
         {event.start_date && event.start_date > new Date().toISOString().slice(0, 10) && (
           <p className="upcoming-note">
             <strong>Upcoming</strong> · starts in {Math.round((new Date(event.start_date).getTime() - Date.now()) / 864e5) + 1} days.

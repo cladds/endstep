@@ -338,3 +338,7 @@ footer p { margin: 0 0 12px; }
 .e-fairy { background: #d6629b; } .e-dragon { background: #9a7c1e; } .e-colorless { background: #d9d9d9; color: var(--black); }
 .card-text p { margin: 0 0 8px; }
 .card-text .dmg { margin-left: 4px; }
+
+/* event page data summary */
+.event-summary { max-width: 720px; margin: 8px 0 16px; }
+.event-summary p { font-family: var(--body); font-size: 17px; line-height: 1.5; color: var(--black); margin: 0 0 6px; }
