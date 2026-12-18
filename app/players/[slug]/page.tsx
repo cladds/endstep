@@ -10,6 +10,7 @@ import { JsonLd, SITE } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
 import { badgesFor } from "@/lib/badges";
+import { matchesFor, rivals, side, record } from "@/lib/h2h";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,10 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
   ])].filter((a) => a !== p.name);
   const years = results.map((r) => Number(r.events.start_date?.slice(0, 4))).filter(Boolean);
   const badges = badgesFor(results, winnings);
+  const matches = await matchesFor(supabase, p.id);
+  const mine = matches.map((m) => side(m, p.id));
+  const overall = record(mine);
+  const rivalList = rivals(matches, p.id).slice(0, 10);
   const heroes = [...heroMap.values()].sort((a, b) => b.n - a.n || b.wins - a.wins);
 
   const ld = (
@@ -133,6 +138,48 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
                 );
               })}
             </div>
+          </>
+        )}
+
+        {matches.length > 0 && (
+          <>
+            <h2>Match record</h2>
+            <p>
+              <strong>{overall.text}</strong> in {matches.length} recorded tournament matches{overall.pct != null && <> ({overall.pct}% won, draws excluded)</>}.{" "}
+              <span className="meta">From round-by-round coverage of major events.</span>
+            </p>
+            {rivalList.length > 0 && (
+              <div className="table-wrap"><table>
+                <thead><tr><th>Most played opponents</th><th>Record</th><th>Last met</th><th></th></tr></thead>
+                <tbody>{rivalList.map((r) => (
+                  <tr key={r.id}>
+                    <td><Link href={`/players/${r.slug}`}>{r.name}</Link></td>
+                    <td>{r.w}-{r.l}{r.d ? `-${r.d}` : ""}</td>
+                    <td className="meta">{r.last}</td>
+                    <td><Link href={`/players/${p.slug}/vs/${r.slug}`}>Head to head</Link></td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            )}
+            <details className="panel">
+              <summary>Every match ({matches.length})</summary>
+              <div className="table-wrap"><table>
+                <thead><tr><th>Date</th><th>Event</th><th>Round</th><th>Opponent</th><th>Their hero</th><th></th></tr></thead>
+                <tbody>{matches.map((m, i) => {
+                  const s = mine[i];
+                  return (
+                    <tr key={m.id}>
+                      <td className="meta">{m.events.start_date}</td>
+                      <td><Link href={`/${m.events.game_id}/events/${m.events.slug}`}>{m.events.name}</Link></td>
+                      <td className="meta">{m.stage === "top_cut" ? "Top cut" : `R${m.round}`}</td>
+                      <td>{s.opp ? <Link href={`/players/${p.slug}/vs/${s.opp.slug}`}>{s.opp.name}</Link> : "-"}</td>
+                      <td className="meta">{s.oppHero?.name}</td>
+                      <td><strong className={s.outcome === "W" ? "legal-legal" : s.outcome === "L" ? "legal-banned" : "meta"}>{s.outcome}</strong></td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table></div>
+            </details>
           </>
         )}
 

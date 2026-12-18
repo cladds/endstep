@@ -51,6 +51,18 @@ function band(place: string): [number, number] | null {
   if (nums.length >= 2) return [nums[0], nums[1]];
   return null;
 }
+// tier from a coverage title or slug; null when it isn't a ranked event we track
+function tierOf(t: string): string | null {
+  const x = t.toLowerCase();
+  if (/world[- ]champ/.test(x)) return "world_championship";
+  if (/pro[- ]tour/.test(x)) return "pro_tour";
+  if (/national/.test(x)) return "nationals";
+  if (/battle[- ]hardened/.test(x)) return "battle_hardened";
+  if (/showdown/.test(x)) return "showdown";
+  if (/calling/.test(x)) return "calling";
+  if (/premiere|\d+k\b|\b\d{3}\b/.test(x)) return "other";
+  return null;
+}
 const TIER_RANK = ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown", "proquest", "skirmish", "other"];
 const usd = (s: string) => { const m = s.replace(/,/g, "").match(/\$\s*([\d.]+)\s*(k)?/i); return m ? Number(m[1]) * (m[2] ? 1000 : 1) : null; };
 
@@ -83,8 +95,9 @@ async function main() {
   const resultByPair = new Map(results.map((r) => [`${r.event_id}:${r.player_id}`, r]));
   const pool: PlayerRow[] = players.map((p) => ({ ...p }));
   const pSlugs = new Set(players.map((p) => p.slug));
+  const eSlugs = new Set((await api<{ slug: string }>("events?select=slug&game_id=eq.fab")).map((e) => e.slug));
 
-  const report = { coverage_pages: 0, mapped: 0, unmapped: [] as string[], new_players: 0, new_results: 0, updated_results: 0,
+  const report = { new_events: 0, coverage_pages: 0, mapped: 0, unmapped: [] as string[], new_players: 0, new_results: 0, updated_results: 0,
     unmatched_heroes: {} as Record<string, number>, possible_duplicates: 0, events_with_prizes: 0, players_per_event: [] as [string, number][] };
   const eventRevs: Rev[] = [], playerRevs: Rev[] = [], resultRevs: Rev[] = [];
 
@@ -112,12 +125,40 @@ async function main() {
     }
 
     // ---------- standings ----------
-    for (const slug of ev.coverage) {
+    // One coverage page per event. Pair pages and our events by tier first, then name similarity,
+    // each used once. A page with no partner is a side event (Battle Hardened, Showdown ...) we don't
+    // have yet: create it from the main event's date and place.
+    const pages = ev.coverage.filter((slug) => data.coverage[slug]?.standings?.length);
+    const pairs: [number, string, Record<string, any>][] = [];
+    for (const slug of pages) for (const e of ours) {
+      const label = data.coverage[slug].title || slug.replace(/-/g, " ");
+      pairs.push([(tierOf(`${slug} ${label}`) === e.tier ? 10 : 0) + similarity(label, e.name), slug, e]);
+    }
+    pairs.sort((a, b) => b[0] - a[0]);
+    const targetOf = new Map<string, Record<string, any>>(), used = new Set<string>();
+    for (const [score, slug, e] of pairs) if (score > 0 && !targetOf.has(slug) && !used.has(e.id)) { targetOf.set(slug, e); used.add(e.id); }
+    const parent = [...ours].sort((a, b) => TIER_RANK.indexOf(a.tier) - TIER_RANK.indexOf(b.tier))[0];
+    for (const slug of pages) {
+      if (targetOf.has(slug)) continue;
       const cov = data.coverage[slug];
-      if (!cov || !cov.standings?.length) continue;
+      const tier = tierOf(`${slug} ${cov.title}`);
+      if (!tier) { report.unmapped.push(`${slug} (${ev.op})`); continue; }
+      const year = parent.start_date?.slice(0, 4) ?? "";
+      const title = /\d{4}/.test(cov.title) || !year ? cov.title : `${cov.title} ${year}`;
+      const id = randomUUID();
+      const eslug = uniqueSlug(slugify(title), eSlugs);
+      const row = { id, game_id: "fab", slug: eslug, name: title, tier, format: null, season: parent.season ?? null, start_date: parent.start_date, end_date: parent.end_date,
+        city: parent.city, country: parent.country, venue: parent.venue, organiser: parent.organiser, is_verified: false, body_md: "", deleted_at: null,
+        source_key: `fabtcg:coverage:${slug}`, coverage_url: ev.op, is_online: false };
+      eventRevs.push({ kind: "event", id, summary: "Import: side event from official coverage", source: `https://fabtcg.com/coverage/${slug}/`, data: row });
+      targetOf.set(slug, row);
+      report.new_events++;
+    }
+    for (const slug of pages) {
+      const cov = data.coverage[slug];
+      const target = targetOf.get(slug);
+      if (!target) continue;
       report.coverage_pages++;
-      const target = ours.length === 1 ? ours[0] : [...ours].sort((a, b) => similarity(cov.title || slug, b.name) - similarity(cov.title || slug, a.name))[0];
-      if (!target || (ours.length > 1 && similarity(cov.title || slug.replace(/-/g, " "), target.name) === 0)) { report.unmapped.push(`${slug} (${ev.op})`); continue; }
       report.mapped++;
       report.players_per_event.push([target.name, cov.standings.length]);
 

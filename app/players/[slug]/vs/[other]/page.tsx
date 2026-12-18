@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase/server";
+import { flag } from "@/lib/country";
+import { matchesFor, side, record } from "@/lib/h2h";
+
+export const dynamic = "force-dynamic";
+
+type Params = Promise<{ slug: string; other: string }>;
+
+async function load(slug: string, other: string) {
+  const supabase = await supabaseServer();
+  const { data: ps } = await supabase.from("players").select("id, slug, name, country").in("slug", [slug, other]).is("deleted_at", null);
+  const a = ps?.find((p) => p.slug === slug), b = ps?.find((p) => p.slug === other);
+  if (!a || !b || a.id === b.id) return null;
+  const matches = await matchesFor(supabase, a.id, b.id);
+  return { a, b, matches, rec: record(matches.map((m) => side(m, a.id))) };
+}
+
+export async function generateMetadata({ params }: { params: Params }) {
+  const { slug, other } = await params;
+  const d = await load(slug, other);
+  if (!d) return { title: "Head to head" };
+  const title = `${d.a.name} vs ${d.b.name}`;
+  const description = d.matches.length
+    ? `${d.a.name} and ${d.b.name} have played ${d.matches.length} tournament ${d.matches.length === 1 ? "match" : "matches"}. ${d.a.name} leads ${d.rec.text}.`.replace(/leads (\d+)-\1(-\d+)?\./, "They are level.")
+    : `Head-to-head record between ${d.a.name} and ${d.b.name}.`;
+  return { title, description, alternates: { canonical: `/players/${slug}/vs/${other}` }, robots: d.matches.length ? undefined : { index: false } };
+}
+
+export default async function VsPage({ params }: { params: Params }) {
+  const { slug, other } = await params;
+  const d = await load(slug, other);
+  if (!d) notFound();
+  const { a, b, matches, rec } = d;
+
+  return (
+    <>
+      <p className="kicker">Head to head</p>
+      <h1>
+        <Link href={`/players/${a.slug}`}>{flag(a.country)} {a.name}</Link> vs <Link href={`/players/${b.slug}`}>{flag(b.country)} {b.name}</Link>
+      </h1>
+      <div className="stats">
+        <div className="stat"><span className="stat-num">{rec.w}</span><span className="label">{a.name} wins</span></div>
+        <div className="stat"><span className="stat-num">{rec.l}</span><span className="label">{b.name} wins</span></div>
+        {rec.d > 0 && <div className="stat"><span className="stat-num">{rec.d}</span><span className="label">Draws</span></div>}
+        <div className="stat"><span className="stat-num">{matches.length}</span><span className="label">Matches</span></div>
+      </div>
+
+      {matches.length ? (
+        <div className="table-wrap"><table>
+          <thead><tr><th>Date</th><th>Event</th><th>Round</th><th>{a.name}</th><th>{b.name}</th><th>Winner</th></tr></thead>
+          <tbody>{matches.map((m) => {
+            const s = side(m, a.id);
+            return (
+              <tr key={m.id}>
+                <td className="meta">{m.events.start_date}</td>
+                <td><Link href={`/${m.events.game_id}/events/${m.events.slug}`}>{m.events.name}</Link></td>
+                <td className="meta">{m.stage === "top_cut" ? "Top cut" : `Round ${m.round}`}</td>
+                <td>{s.hero?.name}</td>
+                <td>{s.oppHero?.name}</td>
+                <td><strong>{s.outcome === "W" ? a.name : s.outcome === "L" ? b.name : "Draw"}</strong></td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+      ) : <p className="meta">No recorded matches between these players yet. We have round-by-round results for major Flesh and Blood events.</p>}
+    </>
+  );
+}

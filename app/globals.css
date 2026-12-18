@@ -352,3 +352,17 @@ footer p { margin: 0 0 12px; }
 
 /* verified (claimed) player */
 .verified { display: inline-grid; place-items: center; width: .8em; height: .8em; margin-left: .3em; border-radius: 50%; background: var(--red, #E5262E); color: #fff; font-size: .55em; vertical-align: .25em; }
+
+/* matchup chart: flat bins, green good for the row, red bad */
+.matchups { font-size: 13px; }
+.matchups td, .matchups th { text-align: center; padding: 6px 4px; min-width: 46px; }
+.matchups th[scope="row"] { text-align: left; white-space: nowrap; }
+.matchups .mu-col span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; max-height: 140px; }
+.mu-n { font-size: 11px; opacity: .65; }
+.mu-good2 { background: #2E9E5B; color: #fff; }
+.mu-good { background: #BFE6CD; }
+.mu-even { background: var(--table); }
+.mu-bad { background: #F6C9CB; }
+.mu-bad2 { background: var(--red); color: #fff; }
+.mu-low { color: #9AA0A8; }
+.mu-self, .mu-none { background: #F7F8FA; color: #C4C8CE; }
