@@ -1,3 +1,4 @@
+import { JsonLd, crumbs } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
@@ -19,8 +20,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const c = gameConfig(game);
   if (!a) return { title: cap(c.unit) };
   const description = `${a.name} in competitive ${c.name}: recent wins, top 8 finishes, best players and results over time.`;
-  const img = cardImage((a as any).cards?.printings);
-  return { title: `${a.name} decks and results`, description, alternates: { canonical: `/${game}/archetypes/${slug}` }, openGraph: { title: a.name, description, ...(img ? { images: [img] } : {}) } };
+  return { title: `${a.name} decks and results`, description, alternates: { canonical: `/${game}/archetypes/${slug}` }, openGraph: { title: a.name, description } };
 }
 
 export default async function ArchetypePage({ params }: { params: Params }) {
@@ -107,6 +107,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
 
   return (
     <div className="grid">
+      <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], [cap(gameConfig(game).units), `/${game}/archetypes`], [a.name, `/${game}/archetypes/${slug}`]])} />
       <div>
         <h1>{a.name}</h1>
         {formats.length > 0 && (

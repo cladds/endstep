@@ -6,7 +6,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { prizeFor } from "@/lib/prize";
 import { money } from "@/lib/country";
-import { JsonLd, SITE } from "@/lib/seo";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 
 export const dynamic = "force-dynamic";
@@ -73,8 +73,10 @@ export default async function EventPage({ params }: { params: Params }) {
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
         location: { "@type": "Place", name: [event.city, event.country].filter(Boolean).join(", ") || "TBC", address: [event.city, event.country].filter(Boolean).join(", ") || undefined },
         url: `${SITE}/${game}/events/${event.slug}`,
+        image: `${SITE}/${game}/events/${event.slug}/opengraph-image`,
         ...(winner?.players ? { winner: { "@type": "Person", name: winner.players.name } } : {}),
       }} />
+      <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], ["Events", `/${game}/events`], [event.name, `/${game}/events/${event.slug}`]])} />
       <div>
         <h1>{event.name}</h1>
         <p className="meta">

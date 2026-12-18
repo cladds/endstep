@@ -70,9 +70,12 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
   const ld = (
     <JsonLd data={{
-      "@context": "https://schema.org", "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}`,
-      ...(p.country ? { nationality: { "@type": "Country", name: countryName(p.country) } } : {}),
-      ...(p.photo_url ? { image: p.photo_url } : {}),
+      "@context": "https://schema.org", "@type": "ProfilePage", url: `${SITE}/players/${p.slug}`,
+      mainEntity: {
+        "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}`,
+        ...(p.country ? { nationality: { "@type": "Country", name: countryName(p.country) } } : {}),
+        image: p.photo_url ?? `${SITE}/players/${p.slug}/opengraph-image`,
+      },
     }} />
   );
   return (
