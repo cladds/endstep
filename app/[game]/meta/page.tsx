@@ -68,6 +68,16 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
     }
     return m;
   };
+  // paper win rate (non-mirror, draws excluded) from round-by-round matches, same format and period
+  const { data: mu } = await supabase.rpc("hero_matchups", { p_game: game, p_format: format, p_since: since });
+  const wr = new Map<string, { w: number; l: number }>();
+  for (const m of (mu ?? []) as { x: string; wins: number; losses: number }[]) {
+    const t = wr.get(m.x) ?? { w: 0, l: 0 }; t.w += m.wins; t.l += m.losses; wr.set(m.x, t);
+  }
+  // 95% Wilson interval half-width, in points
+  const ci = (w: number, n: number) => { const p = w / n, z = 1.96; return (100 * z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n); };
+  const hasMatches = wr.size > 0;
+
   const now = tally(rows), before = tally(prev);
   const total = rows.length || 1, prevTotal = prev.length || 1;
   const list = [...now.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins);
@@ -107,7 +117,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
       {list.length ? (
         <div className="table-wrap">
           <table className="meta-table">
-            <thead><tr><th>{cap(c.unit)}</th><th>Share of top 8s</th><th className="num">Top 8s</th><th className="num">Wins</th>{since && <th className="num">Change</th>}</tr></thead>
+            <thead><tr><th>{cap(c.unit)}</th><th>Share of top 8s</th><th className="num">Top 8s</th><th className="num">Wins</th>{hasMatches && <th className="num" title="Paper tournament matches, mirrors and draws left out. Greyed under 30 matches.">Win rate</th>}{since && <th className="num">Change</th>}</tr></thead>
             <tbody>
               {list.map(({ hero, top8, wins }) => {
                 const share = (100 * top8) / total;
@@ -123,6 +133,12 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
                     </td>
                     <td className="num">{top8}</td>
                     <td className="num">{wins ? <span className="win-count">{wins}</span> : 0}</td>
+                    {hasMatches && (() => {
+                      const t = wr.get(hero.id); const n = t ? t.w + t.l : 0;
+                      return <td className="num" title={n ? `${t!.w}-${t!.l} in ${n} matches, ±${ci(t!.w, n).toFixed(1)} points` : "No matches recorded"} style={n < 30 ? { color: "#9AA0A8" } : undefined}>
+                        {n ? <>{((100 * t!.w) / n).toFixed(1)}%<br /><span className="meta" style={{ fontSize: 11 }}>{n}</span></> : "-"}
+                      </td>;
+                    })()}
                     {since && (was ? <td className={`num ${change > 0.5 ? "up" : change < -0.5 ? "down" : "meta"}`}>{change > 0 ? "+" : ""}{change.toFixed(1)} pts</td> : <td className="num"><span className="new-tag">New</span></td>)}
                   </tr>
                 );
