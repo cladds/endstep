@@ -18,9 +18,15 @@ export async function GET(req: Request) {
 
   const from = url.searchParams.get("from");
   const kind = from === "footer" ? "footer" : u && /massentry/i.test(u) ? "deck" : from?.includes("/decks/") ? "card" : "other";
-  const supabase = await supabaseServer();
-  await supabase.rpc("log_click", { market: m, kind, from_path: from, query: q || null });
-  console.log(JSON.stringify({ evt: "outbound", market: m, q: q || undefined, direct: !!u, from: url.searchParams.get("from") }));
+  // Only count clicks from real browsers. Crawlers that ignore robots.txt request every buy link on a
+  // page within minutes; they send no Sec-Fetch-User header (set by browsers on a user click) or a bot UA.
+  const ua = req.headers.get("user-agent") ?? "";
+  const human = req.headers.get("sec-fetch-user") === "?1" && !/bot|crawl|spider|slurp|preview|fetch|python|curl|wget|headless/i.test(ua);
+  if (human) {
+    const supabase = await supabaseServer();
+    await supabase.rpc("log_click", { market: m, kind, from_path: from, query: q || null });
+  }
+  console.log(JSON.stringify({ evt: "outbound", market: m, q: q || undefined, direct: !!u, from: url.searchParams.get("from"), human }));
   // tag the visit; also stops the host carrying our own query string over to a destination without one
   const tagged = new URL(dest);
   tagged.searchParams.set("utm_source", "endstep");

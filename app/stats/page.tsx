@@ -12,12 +12,17 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
   const days = Math.min(365, Math.max(1, Number((await searchParams).days) || 30));
   const since = new Date(Date.now() - days * 864e5).toISOString();
   const supabase = await supabaseServer();
-  const [{ data: searches }, { data: clicks }, { data: runs }, { data: health }] = await Promise.all([
+  const [{ data: searches }, { data: clicks }, { data: runs }, { data: health }, { data: accounts }, { count: pendingClaims }, { data: edits }] = await Promise.all([
     supabase.from("search_log").select("term, results").gte("created_at", since).limit(20000),
     supabase.from("outbound_clicks").select("market, kind, from_path").gte("created_at", since).limit(20000),
     supabase.from("sync_runs").select("job, started_at, finished_at, ok, summary").order("started_at", { ascending: false }).limit(300),
     supabase.rpc("data_health"),
+    supabase.from("profiles").select("username, role, accepted_edits, created_at").order("created_at", { ascending: false }).limit(5000),
+    supabase.from("player_claims").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("revisions").select("author_id").neq("author_id", "b0000000-0000-4000-8000-000000000001").gte("created_at", since).limit(20000),
   ]);
+  const people = (accounts ?? []).filter((a) => a.username !== "endstep-bot");
+  const joined = (d: number) => people.filter((a) => Date.parse(a.created_at) >= Date.now() - d * 864e5).length;
   // latest run per job, plus failures in the last week
   const latest = new Map<string, any>();
   for (const r of runs ?? []) if (!latest.has(r.job)) latest.set(r.job, r);
@@ -40,6 +45,22 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <h1>Site stats</h1>
+
+      <h2>Accounts</h2>
+      <div className="stats">
+        <div className="stat"><span className="stat-num">{people.length}</span><span className="label">Accounts</span></div>
+        <div className="stat"><span className="stat-num">{joined(1)}</span><span className="label">New today</span></div>
+        <div className="stat"><span className="stat-num">{joined(7)}</span><span className="label">New in 7 days</span></div>
+        <div className="stat"><span className="stat-num">{joined(30)}</span><span className="label">New in 30 days</span></div>
+        <div className="stat"><span className="stat-num">{(edits ?? []).length}</span><span className="label">Edits by people, last {days} days</span></div>
+        <div className="stat"><span className="stat-num">{pendingClaims ?? 0}</span><span className="label"><Link href="/moderation">Claims waiting</Link></span></div>
+      </div>
+      <details className="panel">
+        <summary>Latest sign-ups</summary>
+        <table><tbody>{people.slice(0, 25).map((a, i) => (
+          <tr key={i}><td>{a.username}</td><td className="meta">{a.role}</td><td className="meta">{a.accepted_edits} accepted edits</td><td className="meta">{ago(a.created_at)}</td></tr>
+        ))}</tbody></table>
+      </details>
 
       <h2>Data jobs</h2>
       <div className="table-wrap"><table>
@@ -70,7 +91,7 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
       </div>
 
       <h2>Searches and clicks</h2>
-      <p className="meta">Last {days} days. {s.length} searches, {c.length} buy-link clicks. <a href="?days=7">7 days</a> · <a href="?days=30">30 days</a> · <a href="?days=365">1 year</a></p>
+      <p className="meta">Last {days} days. {s.length} searches, {c.length} buy-link clicks (crawlers filtered out from Dec 18; earlier numbers include them). <a href="?days=7">7 days</a> · <a href="?days=30">30 days</a> · <a href="?days=365">1 year</a></p>
       <div className="search-groups">
         {table("Top searches", top(s, (r) => r.term))}
         {table("Searches with no results", top(s.filter((r) => r.results === 0), (r) => r.term))}
