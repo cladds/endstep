@@ -33,7 +33,7 @@ export default async function About() {
       <p className="meta">{n(r)} results in total.</p>
       <h2>Games</h2>
       <p>
-        Flesh and Blood is covered first and in the most depth, from 2019 to today. Pokémon TCG is being added next, then One Piece and Cyberpunk TCG.
+        Flesh and Blood is covered first and in the most depth, from 2019 to today. Pokémon TCG results come from Limitless. One Piece and Cyberpunk TCG are next.
       </p>
       <h2>Where the data comes from</h2>
       <p>
@@ -44,6 +44,10 @@ export default async function About() {
       <p>
         Endstep is independent. It is not affiliated with Legend Story Studios, The Pokémon Company, Bandai or any publisher. Some marketplace links earn a
         commission; see <Link href="/disclosure">affiliate links</Link>. The code is open on <a href="https://github.com/cladds/endstep">GitHub</a>.
+      </p>
+      <h2>Contact</h2>
+      <p>
+        Email <a href="mailto:contact@endstep.wiki">contact@endstep.wiki</a> or join the <a href="https://discord.gg/d7D7cJnJ53">Endstep Discord</a>.
       </p>
     </article>
   );

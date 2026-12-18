@@ -18,7 +18,7 @@ export default function Privacy() {
       <h2>Player data</h2>
       <p>Player pages list public tournament results: name, country, placings, decks and published prize money, taken
         from official coverage and other public sources. If you want a page corrected, merged or your name removed,
-        open an issue on our <a href="https://github.com/cladds/endstep/issues">GitHub</a>.</p>
+        email <a href="mailto:contact@endstep.wiki">contact@endstep.wiki</a> or open an issue on our <a href="https://github.com/cladds/endstep/issues">GitHub</a>.</p>
       <h2>Who processes data</h2>
       <p>Supabase (database and sign-in), Netlify (hosting and standard server logs), Umami (visit counts), Discord (sign-in).</p>
     </section>

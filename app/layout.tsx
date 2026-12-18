@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import Logo from "@/components/Logo";
-import { SOCIAL } from "@/lib/site";
+import { CONTACT_EMAIL, SOCIAL } from "@/lib/site";
 import { isStaff } from "@/lib/staff";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
@@ -69,6 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <a href="/about">About</a>
+            <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
             <a href="https://github.com/cladds/endstep">Source code</a>
           </p>
         </footer>
@@ -86,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   logo: "https://endstep.wiki/og.png",
                   description: "Community-edited wiki of trading card game tournament results, decklists, meta and player earnings.",
                   sameAs: ["https://github.com/cladds/endstep", ...SOCIAL.map((s) => s.url)],
+                  email: CONTACT_EMAIL,
                 },
                 {
                   "@type": "WebSite", "@id": "https://endstep.wiki/#site",
