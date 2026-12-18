@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { gameConfig } from "@/lib/games";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -60,6 +61,16 @@ export default async function Matchups({ params, searchParams }: { params: Param
 
   return (
     <>
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "Dataset", name: `${g.name} matchup chart`, url: `${SITE}/${game}/matchups`,
+        description: `${g.name} ${g.unit} matchup win rates from round-by-round results at sanctioned paper tournaments. Each cell gives wins, losses and draws between two ${g.units}. Mirrors and byes left out.`,
+        creator: { "@type": "Organization", name: "Endstep", url: SITE },
+        isAccessibleForFree: true, license: `${SITE}/terms`,
+        keywords: [g.name, "matchups", "win rate", g.unit, "tournament results"],
+        variableMeasured: ["wins", "losses", "draws", "win rate"],
+        ...(since ? { temporalCoverage: `${since}/..` } : {}),
+      }} />
+      <JsonLd data={crumbs([[g.name, `/${game}`], ["Matchups", `/${game}/matchups`]])} />
       <p className="kicker">{g.name}</p>
       <h1>Matchup chart</h1>
       <p className="meta">

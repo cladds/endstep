@@ -1,3 +1,4 @@
+import { JsonLd, crumbs } from "@/lib/seo";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage } from "@/lib/cards";
@@ -90,6 +91,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
 
   return (
     <>
+      <JsonLd data={crumbs([[c.name, `/${game}`], ["Meta", `/${game}/meta`]])} />
       <h1>Meta</h1>
       <p className="meta">Share of top 8 finishes by {c.unit}. {rows.length.toLocaleString()} top 8 results and {winsTotal} event wins in this view.</p>
 

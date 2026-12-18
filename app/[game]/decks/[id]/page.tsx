@@ -7,6 +7,8 @@ import { flag } from "@/lib/country";
 import { tcgplayerMassEntry, marketCardName, searchName } from "@/lib/affiliate";
 import CopyList from "@/components/CopyList";
 import DeckViewer, { type ViewSection } from "@/components/DeckViewer";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { gameConfig } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 
@@ -95,8 +97,20 @@ export default async function DeckPage({ params }: { params: Params }) {
   const curve = tally((c) => (c.cost && /^\d+$/.test(c.cost) ? (Number(c.cost) >= 4 ? "4+" : c.cost) : null)).sort((a, b) => a[0].localeCompare(b[0]));
   const curveMax = Math.max(1, ...curve.map((x) => x[1]));
 
+  const deckName = `${r.players?.name} - ${r.archetypes?.name ?? "Deck"} - ${r.events?.name}`;
   return (
     <div className="grid">
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "CreativeWork", name: deckName, url: `${SITE}${from}`,
+        genre: "Decklist", image: heroImg ?? undefined, dateCreated: r.events?.start_date ?? undefined,
+        ...(r.players ? { author: { "@type": "Person", name: r.players.name, url: `${SITE}/players/${r.players.slug}` } } : {}),
+        ...(r.archetypes ? { about: { "@type": "Thing", name: r.archetypes.name, url: `${SITE}/${game}/archetypes/${r.archetypes.slug}` } } : {}),
+        ...(r.events ? { isPartOf: { "@type": "SportsEvent", name: r.events.name, url: `${SITE}/${game}/events/${r.events.slug}`, startDate: r.events.start_date ?? undefined } } : {}),
+        ...(all.length ? { hasPart: { "@type": "ItemList", numberOfItems: all.length, itemListElement: view.flatMap((s) => s.cards).map((c, i) => ({
+          "@type": "ListItem", position: i + 1, name: `${c.qty} ${c.name}`, ...(c.href ? { url: `${SITE}${c.href}` } : {}),
+        })) } } : {}),
+      }} />
+      <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], ["Decks", `/${game}/decks`], [deckName, from]])} />
       <div>
         <p className="kicker">{placementLabel(r.placement, r.placement_label)} · {r.events?.formats?.label ?? "Decklist"}</p>
         <h1>{r.archetypes?.name ?? "Decklist"}</h1>

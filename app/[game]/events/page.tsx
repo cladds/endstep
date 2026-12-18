@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { flag } from "@/lib/country";
+import { JsonLd, crumbs } from "@/lib/seo";
+import { gameConfig } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 const PER = 100;
@@ -48,6 +50,7 @@ export default async function Events({ params, searchParams }: { params: Promise
 
   return (
     <>
+      <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], ["Events", `/${game}/events`]])} />
       <h1>Events</h1>
 
       {upcoming && upcoming.length > 0 && (

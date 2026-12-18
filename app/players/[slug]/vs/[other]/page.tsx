@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { flag } from "@/lib/country";
 import { matchesFor, side, record } from "@/lib/h2h";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +35,12 @@ export default async function VsPage({ params }: { params: Params }) {
   if (!d) notFound();
   const { a, b, matches, rec } = d;
 
+  const person = (p: { slug: string; name: string }) => ({ "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}` });
+  const path = `/players/${a.slug}/vs/${b.slug}`;
   return (
     <>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "WebPage", name: `${a.name} vs ${b.name}`, url: `${SITE}${path}`, about: [person(a), person(b)] }} />
+      <JsonLd data={crumbs([["Players", "/players"], [a.name, `/players/${a.slug}`], [`vs ${b.name}`, path]])} />
       <p className="kicker">Head to head</p>
       <h1>
         <Link href={`/players/${a.slug}`}>{flag(a.country)} {a.name}</Link> vs <Link href={`/players/${b.slug}`}>{flag(b.country)} {b.name}</Link>

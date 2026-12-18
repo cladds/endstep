@@ -6,7 +6,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { placementLabel } from "@/lib/types";
 import { prizeFor } from "@/lib/prize";
 import { money } from "@/lib/country";
-import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
 import { eventSummary } from "@/lib/eventSummary";
 import LinksPanel from "@/components/LinksPanel";
 
@@ -110,22 +110,31 @@ export default async function EventPage({ params, searchParams }: { params: Para
 
   const winner = (results ?? []).find((r: any) => r.placement === 1) as any;
   const summary = await eventSummary(supabase, event as any, (results ?? []) as any[]);
+  const url = `${SITE}/${game}/events/${event.slug}`;
+  const ldPerson = (p: any) => ({ "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}` });
+  const top8 = (results ?? []).filter((r: any) => r.placement != null && r.placement <= 8 && r.players);
   return (
     <div className="grid">
       <JsonLd data={{
-        "@context": "https://schema.org", "@type": "Event", name: event.name,
-        startDate: event.start_date, endDate: event.end_date ?? event.start_date,
-        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
-        location: { "@type": "Place", name: [event.city, event.country].filter(Boolean).join(", ") || "TBC", address: [event.city, event.country].filter(Boolean).join(", ") || undefined },
-        url: `${SITE}/${game}/events/${event.slug}`,
+        "@context": "https://schema.org", "@type": "SportsEvent", name: event.name, url,
+        description: summary?.description ?? undefined,
+        sport: gameConfig(game).name,
+        startDate: event.start_date ?? undefined, endDate: event.end_date ?? event.start_date ?? undefined,
+        eventAttendanceMode: `https://schema.org/${event.is_online ? "Online" : "Offline"}EventAttendanceMode`,
+        eventStatus: "https://schema.org/EventScheduled",
+        location: event.is_online
+          ? { "@type": "VirtualLocation", url: event.info_url ?? url }
+          : ldPlace(event.city, event.country, event.venue),
+        ...(event.organiser ? { organizer: { "@type": "Organization", name: event.organiser } } : {}),
         image: `${SITE}/${game}/events/${event.slug}/opengraph-image`,
-        ...(winner?.players ? { winner: { "@type": "Person", name: winner.players.name } } : {}),
+        ...(top8.length ? { competitor: top8.map((r: any) => ldPerson(r.players)) } : {}),
+        ...(winner?.players ? { winner: ldPerson(winner.players) } : {}),
       }} />
       <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], ["Events", `/${game}/events`], [event.name, `/${game}/events/${event.slug}`]])} />
       <div>
         <h1>{event.name}</h1>
         <p className="meta">
-          <span className="tag tier">{event.tiers?.label ?? event.tier}</span> {event.format && <span className="tag format">{event.formats?.label ?? event.format}</span>}{" "}
+          <Link href={`/${game}/series/${event.tier}`} className="tag tier">{event.tiers?.label ?? event.tier}</Link> {event.format && <span className="tag format">{event.formats?.label ?? event.format}</span>}{" "}
           {event.start_date} {[event.city, event.country].filter(Boolean).join(", ")}
           {event.player_count ? ` · ${event.player_count} players` : ""}
           {event.is_verified ? " · checked against the official record" : ""}

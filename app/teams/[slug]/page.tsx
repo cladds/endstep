@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { flag, countryName } from "@/lib/country";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,12 @@ export default async function TeamPage({ params }: { params: Params }) {
 
   return (
     <div className="grid">
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "SportsTeam", name: t.name, url: `${SITE}/teams/${t.slug}`,
+        ...(t.logo_url ? { logo: t.logo_url } : {}), ...(t.founded_on ? { foundingDate: t.founded_on } : {}),
+        ...(current.length ? { athlete: current.filter((m: any) => m.players).map((m: any) => ({ "@type": "Person", name: m.players.name, url: `${SITE}/players/${m.players.slug}` })) } : {}),
+      }} />
+      <JsonLd data={crumbs([["Teams", "/teams"], [t.name, `/teams/${t.slug}`]])} />
       <div>
         <p className="kicker">{flag(t.country)} {countryName(t.country) || "Team"}</p>
         <h1>{t.name}</h1>

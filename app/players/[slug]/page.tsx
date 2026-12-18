@@ -6,11 +6,12 @@ import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { prizeFor } from "@/lib/prize";
-import { JsonLd, SITE } from "@/lib/seo";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
 import { badgesFor } from "@/lib/badges";
 import { matchesFor, rivals, side, record } from "@/lib/h2h";
+import { thisYear } from "@/lib/wrapped";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,8 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
   ])].filter((a) => a !== p.name);
   const years = results.map((r) => Number(r.events.start_date?.slice(0, 4))).filter(Boolean);
   const badges = badgesFor(results, winnings);
+  const season = thisYear();
+  const playedThisYear = results.some((r) => r.events.start_date?.startsWith(String(season)));
   const matches = await matchesFor(supabase, p.id);
   const mine = matches.map((m) => side(m, p.id));
   const overall = record(mine);
@@ -88,12 +91,16 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
         "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}`,
         ...(p.country ? { nationality: { "@type": "Country", name: countryName(p.country) } } : {}),
         image: p.photo_url ?? `${SITE}/players/${p.slug}/opengraph-image`,
+        ...(aliases.length ? { alternateName: aliases } : {}),
+        ...(wins ? { award: results.filter((r) => r.placement === 1).map((r) => `Winner, ${r.events.name}`) } : {}),
       },
     }} />
   );
+  const ldCrumbs = <JsonLd data={crumbs([["Players", "/players"], [p.name, `/players/${p.slug}`]])} />;
   return (
     <div className="grid">
       {ld}
+      {ldCrumbs}
       <div>
         <p className="kicker">{flag(p.country)} {countryName(p.country) || "Player"}</p>
         <h1>{p.name}{p.claimed_by && <span className="verified" title="Verified: this player has claimed their profile" aria-label="Verified">✓</span>}</h1>
@@ -120,6 +127,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
             {badges.map((b) => <li key={b.id} className={`badge badge-${b.tone}`}>{b.label}{b.count && b.count > 1 ? <span className="badge-n">×{b.count}</span> : null}</li>)}
           </ul>
         )}
+        {playedThisYear && <p className="meta">Your {season} on Endstep: <Link href={`/players/${p.slug}/wrapped/${season}`}>{season} Wrapped</Link></p>}
 
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 

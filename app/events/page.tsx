@@ -2,7 +2,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { flag, countryName } from "@/lib/country";
 import { GAMES } from "@/lib/games";
-import { SITE } from "@/lib/seo";
+import { JsonLd, SITE, ldPlace } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -43,6 +43,18 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "ItemList", name: "Upcoming TCG events", url: `${SITE}/events`, numberOfItems: events.length,
+        itemListElement: events.slice(0, 100).map((e: any, i: number) => ({
+          "@type": "ListItem", position: i + 1,
+          item: {
+            "@type": "SportsEvent", name: e.name, url: `${SITE}/${e.game_id}/events/${e.slug}`, sport: GAMES[e.game_id]?.name ?? e.game_id,
+            startDate: e.start_date, endDate: e.end_date ?? e.start_date,
+            eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", eventStatus: "https://schema.org/EventScheduled",
+            location: ldPlace(e.city, e.country),
+          },
+        })),
+      }} />
       <p className="kicker">Calendar</p>
       <h1>Upcoming events</h1>
       <p className="meta">

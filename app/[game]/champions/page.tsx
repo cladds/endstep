@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { flag } from "@/lib/country";
 import { gameConfig, cap } from "@/lib/games";
+import { JsonLd, crumbs } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
@@ -40,6 +41,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
 
   return (
     <>
+      <JsonLd data={crumbs([[c.name, `/${game}`], ["Champions", `/${game}/champions`]])} />
       <h1>Roll of Honour</h1>
       <p className="meta">Winners of the biggest Flesh and Blood events. Missing a champion? <Link href="/edit/result/new">Add the result</Link>.</p>
       <nav className="chips">{SECTIONS.map((s) => <a key={s.tier} href={`#${s.tier}`} className="chip">{s.label}</a>)}</nav>
@@ -47,7 +49,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
         const list = rows.filter((e) => e.event.tier === s.tier);
         return (
           <section key={s.tier} id={s.tier}>
-            <h2>{s.label} <span className="meta">({list.length})</span></h2>
+            <h2>{s.label} <span className="meta">({list.length})</span> <Link href={`/${game}/series/${s.tier}`} className="meta">All editions</Link></h2>
             {list.length ? (
               <div className="table-wrap">
                 <table>

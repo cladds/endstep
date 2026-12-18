@@ -43,10 +43,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     live<{ game_id: string; id: string; name: string; pitch: number | null }>("cards", "game_id, id, name, pitch", games),
     live<{ game_id: string; id: string }>("sets", "game_id, id", games),
   ]);
+  // series portals for tiers with a recorded winner, and a records page per game
+  const { data: tiers } = await db().from("tiers").select("game_id, id").in("game_id", games).neq("id", "other");
+  const series = (await Promise.all((tiers ?? []).map(async (t) => {
+    const { count } = await db().from("results").select("id, events!inner(game_id, tier)", { count: "exact", head: true })
+      .eq("placement", 1).is("deleted_at", null).eq("events.game_id", t.game_id).eq("events.tier", t.id);
+    return count ? [`/${t.game_id}/series/${t.id}`] : [];
+  }))).flat();
   const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/players", "/teams", "/events", "/about"]
     .map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.8 }));
+  const portals = [...series, ...games.map((g) => `/${g}/records`)].map((p) => ({ url: `${SITE}${p}`, changeFrequency: "weekly" as const, priority: 0.7 }));
   return [
     ...fixed,
+    ...portals,
     ...events.map((e) => ({ url: `${SITE}/${e.game_id}/events/${e.slug}`, lastModified: e.updated_at, priority: 0.6 })),
     ...heroes.map((h) => ({ url: `${SITE}/${h.game_id}/archetypes/${h.slug}`, lastModified: h.updated_at, priority: 0.7 })),
     ...players.map((p) => ({ url: `${SITE}/players/${p.slug}`, lastModified: p.updated_at, priority: 0.5 })),

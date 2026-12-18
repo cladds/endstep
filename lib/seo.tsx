@@ -10,3 +10,12 @@ export const crumbs = (items: [string, string][]) => ({
   "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: items.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${SITE}${path}` })),
 });
+
+/** schema.org Place for an event. Address only when we know the city or country. */
+export const ldPlace = (city: string | null | undefined, country: string | null | undefined, name?: string | null) => {
+  const label = [city, country ? new Intl.DisplayNames(["en"], { type: "region" }).of(country.toUpperCase()) : null].filter(Boolean).join(", ");
+  return {
+    "@type": "Place", name: name || label || "TBC",
+    ...(city || country ? { address: { "@type": "PostalAddress", ...(city ? { addressLocality: city } : {}), ...(country ? { addressCountry: country.toUpperCase() } : {}) } } : {}),
+  };
+};

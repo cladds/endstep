@@ -1,4 +1,4 @@
-import { JsonLd, crumbs } from "@/lib/seo";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
@@ -121,6 +121,13 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   return (
     <div className="grid">
       <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], [cap(gameConfig(game).units), `/${game}/archetypes`], [a.name, `/${game}/archetypes/${slug}`]])} />
+      <JsonLd data={{
+        "@context": "https://schema.org", "@type": "WebPage", name: `${a.name} decks and results`, url: `${SITE}/${game}/archetypes/${slug}`,
+        about: { "@type": "Thing", name: a.name, image: cardImage(a.cards?.printings) ?? undefined, description: `${cap(gameConfig(game).unit)} in ${gameConfig(game).name}` },
+        ...(wins.length ? { mainEntity: { "@type": "ItemList", name: `Recent ${a.name} wins`, itemListElement: wins.map((r: any, i: number) => ({
+          "@type": "ListItem", position: i + 1, url: `${SITE}/${game}/events/${r.events.slug}`, name: `${r.events.name}: ${r.players?.name ?? ""}`.replace(/: $/, ""),
+        })) } } : {}),
+      }} />
       <div>
         <h1>{a.name}</h1>
         {formats.length > 0 && (

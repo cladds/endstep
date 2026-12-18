@@ -21,7 +21,7 @@ export default function GameNav({ games, staff }: { games: NavGame[]; staff: boo
     [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"], [`/${g}/watch`, "Watch"],
   ];
   const more: [string, string][] = [
-    [`/${g}/matchups`, "Matchups"], [`/${g}/champions`, "Champions"], ["/teams", "Teams"],
+    [`/${g}/matchups`, "Matchups"], [`/${g}/champions`, "Champions"], [`/${g}/records`, "Records"], ["/teams", "Teams"],
     ...(staff ? ([["/moderation", "Review queue"], ["/stats", "Site stats"]] as [string, string][]) : []),
   ];
 

@@ -5,7 +5,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { cardImage, cardHref, cardSlug, pitchWord } from "@/lib/cards";
 import { searchName } from "@/lib/affiliate";
 import { placementLabel } from "@/lib/types";
-import { JsonLd, SITE } from "@/lib/seo";
+import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { gameConfig } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 type Params = Promise<{ game: string; slug: string }>;
@@ -132,7 +133,8 @@ export default async function CardPage({ params }: { params: Params }) {
           </aside>
         )}
       </div>
-      <JsonLd data={{ "@context": "https://schema.org", "@type": "Thing", name: card.name, description: card.functional_text ?? card.type_text, image: img, url: `${SITE}${from}` }} />
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "Thing", name: card.name, description: card.functional_text ?? card.type_text ?? undefined, image: img ?? undefined, url: `${SITE}${from}` }} />
+      <JsonLd data={crumbs([[gameConfig(game).name, `/${game}`], ["Cards", `/${game}/cards`], [card.name, from]])} />
     </div>
   );
 }
