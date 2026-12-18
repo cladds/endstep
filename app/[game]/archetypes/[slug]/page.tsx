@@ -67,6 +67,21 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   const results = all.filter((r) => r.placement != null && r.placement <= 8).slice(0, 100);
   const wins = all.filter((r) => r.placement === 1).slice(0, 8);
 
+  // community reactions across this hero's decklists
+  const deckRows = all.filter((r) => r.has_deck);
+  const rx: any[] = [];
+  for (let i = 0; i < deckRows.length; i += 150) {
+    const { data } = await supabase.from("deck_reactions").select("*").in("result_id", deckRows.slice(i, i + 150).map((r) => r.id));
+    rx.push(...(data ?? []));
+  }
+  const TAGS: [string, string][] = [["fun", "Fun"], ["toxic", "Toxic"], ["budget", "Budget"], ["spicy", "Spicy"], ["beginner", "Beginner friendly"]];
+  const rxTotal = rx.reduce((o, v) => { for (const k of ["ups", "downs", ...TAGS.map(([t]) => t)]) o[k] = (o[k] ?? 0) + (v[k] ?? 0); return o; }, {} as Record<string, number>);
+  const rxVotes = (rxTotal.ups ?? 0) + (rxTotal.downs ?? 0);
+  const deckById = new Map(deckRows.map((r) => [r.id, r]));
+  const topBy = (score: (v: any) => number, min: number) => rx.filter((v) => score(v) >= min).sort((x, y) => score(y) - score(x)).slice(0, 3)
+    .map((v) => ({ v, r: deckById.get(v.result_id) })).filter((x) => x.r);
+  const mostLiked = topBy((v) => v.ups - v.downs, 2), mostFun = topBy((v) => v.fun, 2), mostToxic = topBy((v) => v.toxic, 2);
+
   const pilots = new Map<string, { p: any; n: number; top8: number; wins: number }>();
   for (const r of all) {
     if (!r.players) continue;
@@ -179,6 +194,28 @@ export default async function ArchetypePage({ params }: { params: Params }) {
                 </section>
               ))}
             </div>
+          </>
+        )}
+
+        {rx.length > 0 && (
+          <>
+            <h2>What players think</h2>
+            <p>
+              {rxVotes > 0 && <><strong>{Math.round((100 * (rxTotal.ups ?? 0)) / rxVotes)}% liked</strong> across {rxVotes} votes on {rx.length} decklists. </>}
+              <span className="meta">{TAGS.filter(([k]) => (rxTotal[k] ?? 0) > 0).map(([k, l]) => `${l} ${rxTotal[k]}`).join(" · ")}</span>
+            </p>
+            <div className="search-groups">
+              {([["Most liked lists", mostLiked, (v: any) => `👍 ${v.ups}`], ["Most fun lists", mostFun, (v: any) => `Fun ${v.fun}`], ["Most toxic lists", mostToxic, (v: any) => `Toxic ${v.toxic}`]] as const)
+                .filter(([, list]) => list.length).map(([title, list, n]) => (
+                  <section key={title} className="panel">
+                    <h3>{title}</h3>
+                    <ul>{list.map(({ v, r }: any) => (
+                      <li key={v.result_id}><Link href={`/${game}/decks/${v.result_id}`}>{r.players?.name}</Link> <span className="meta">{placementLabel(r.placement, r.placement_label)}, {r.events.name} · {n(v)}</span></li>
+                    ))}</ul>
+                  </section>
+                ))}
+            </div>
+            <p className="meta">Votes are private. Vote on any decklist page.</p>
           </>
         )}
 
