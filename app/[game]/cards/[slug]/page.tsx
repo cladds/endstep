@@ -120,8 +120,8 @@ export default async function CardPage({ params }: { params: Params }) {
         {img && <img src={img} alt={card.name} className="deck-hero" />}
         <aside className="panel buy-box">
           <h3>Buy this card</h3>
-          <p><a className="btn" href={`/go?m=tcgplayer&q=${encodeURIComponent(name)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a></p>
-          <p><a href={`/go?m=cardmarket&q=${encodeURIComponent(card.name)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="cardmarket">Cardmarket</a></p>
+          <p><a className="btn" href={`/go?m=tcgplayer&q=${encodeURIComponent(name)}&g=${game}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a></p>
+          <p><a href={`/go?m=cardmarket&q=${encodeURIComponent(card.name)}&g=${game}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="cardmarket">Cardmarket</a></p>
           <p className="meta" style={{ fontSize: 13 }}>Endstep may earn a commission. <Link href="/disclosure">Affiliate links</Link></p>
         </aside>
         {card.legality && Object.keys(card.legality).length > 0 && (

@@ -77,9 +77,9 @@ export default async function DeckPage({ params }: { params: Params }) {
       const tcg = p?.tcgplayer_url as string | undefined;
       return {
         qty: c.qty, name: c.name, img: p?.image_url ?? cardImage(card?.printings), pitch: card?.pitch ?? null, cost: card?.cost ?? null, kind: kindOf(card),
-        tcg: tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&from=${from}`,
+        tcg: tcg ? `/go?m=tcgplayer&u=${encodeURIComponent(tcg)}&from=${from}` : `/go?m=tcgplayer&q=${encodeURIComponent(marketCardName(c.name))}&g=${game}&from=${from}`,
         href: card ? cardHref(game, card) : null,
-        cm: `/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&from=${from}`,
+        cm: `/go?m=cardmarket&q=${encodeURIComponent(c.name.replace(/\s*\((red|yellow|blue)\)$/i, ""))}&g=${game}&from=${from}`,
       };
     }),
   }));

@@ -12,7 +12,8 @@ export async function GET(req: Request) {
   if (!m || !MARKETS.has(m)) return NextResponse.redirect(new URL("/", url.origin));
   const u = url.searchParams.get("u");
   const q = url.searchParams.get("q")?.slice(0, 200) ?? "";
-  const dest = u ? safeMarketUrl(m, u) : q ? marketUrl(m, q) : null;
+  const g = url.searchParams.get("g") ?? "fab";
+  const dest = u ? safeMarketUrl(m, u) : q ? marketUrl(m, q, g) : null;
   if (!dest) return NextResponse.redirect(new URL("/", url.origin));
 
   const from = url.searchParams.get("from");

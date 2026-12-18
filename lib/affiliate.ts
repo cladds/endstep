@@ -4,22 +4,26 @@
 
 export type Market = "tcgplayer" | "cardmarket" | "cardnexus";
 
-const SEARCH: Record<Market, (q: string) => string> = {
-  tcgplayer: (q) => `https://www.tcgplayer.com/search/flesh-and-blood-tcg/product?q=${encodeURIComponent(q)}`,
-  cardmarket: (q) => `https://www.cardmarket.com/en/FleshAndBlood/Products/Search?searchString=${encodeURIComponent(q)}`,
+// Marketplace category per game, for search links
+const TCG_CAT: Record<string, string> = { fab: "flesh-and-blood-tcg", ptcg: "pokemon" };
+const CM_GAME: Record<string, string> = { fab: "FleshAndBlood", ptcg: "Pokemon" };
+const SEARCH: Record<Market, (q: string, g: string) => string> = {
+  tcgplayer: (q, g) => `https://www.tcgplayer.com/search/${TCG_CAT[g] ?? "all"}/product?q=${encodeURIComponent(q)}`,
+  cardmarket: (q, g) => `https://www.cardmarket.com/en/${CM_GAME[g] ?? "FleshAndBlood"}/Products/Search?searchString=${encodeURIComponent(q)}`,
   cardnexus: (q) => `https://cardnexus.com/search?q=${encodeURIComponent(q)}`,
 };
 
-export function marketUrl(market: Market, query: string) {
-  return SEARCH[market](query);
+export function marketUrl(market: Market, query: string, game = "fab") {
+  return SEARCH[market](query, game);
 }
 
 // Wrap a destination in the market's affiliate tracking. Called server side only, from /go.
 export function wrapAffiliate(market: Market, dest: string) {
   switch (market) {
     case "tcgplayer": {
-      // Impact deep link base, e.g. https://partner.tcgplayer.com/c/XXXX/YYYY/ZZZZ
-      const base = process.env.TCGPLAYER_IMPACT_BASE;
+      // Impact deep link: our partner id 8466201, the programme's deep-linkable text link 1830156, programme 21018.
+      // Affiliate ids are public in every link, so this isn't a secret; env can override.
+      const base = process.env.TCGPLAYER_IMPACT_BASE ?? "https://partner.tcgplayer.com/c/8466201/1830156/21018";
       return base ? `${base}?u=${encodeURIComponent(dest)}` : dest;
     }
     case "cardnexus": {
