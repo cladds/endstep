@@ -167,6 +167,8 @@ tr.row-win td { background: #FFF6D6; }
 .chip { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 14px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--rule); color: var(--black); }
 .chip:hover { text-decoration: none; border-color: var(--black); }
 .chip.on { background: var(--black); color: var(--white); border-color: var(--black); }
+.pairings .result { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chips.rounds .chip { font-size: 13px; padding: 3px 10px; }
 .meta-table .bar { display: inline-block; width: 70%; vertical-align: middle; margin-right: 8px; }
 td.up { color: #1F8A4C; font-weight: 600; }
 td.down { color: var(--red); font-weight: 600; }
