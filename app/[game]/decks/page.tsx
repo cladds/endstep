@@ -43,6 +43,18 @@ export default async function Decks({ params, searchParams }: { params: Promise<
     .order("placement", { ascending: true, nullsFirst: false })
     .range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
 
+  // public vote totals for the decks on this page
+  const ids = (data ?? []).map((r: any) => r.id);
+  const { data: rx } = ids.length ? await supabase.from("deck_reactions").select("result_id, ups, downs, fun, toxic, budget, spicy, beginner").in("result_id", ids) : { data: [] };
+  const votes = new Map((rx ?? []).map((v: any) => [v.result_id, v]));
+  const TAG: [string, string][] = [["fun", "Fun"], ["toxic", "Toxic"], ["budget", "Budget"], ["spicy", "Spicy"], ["beginner", "Beginner friendly"]];
+  const summary = (v: any) => {
+    if (!v) return null;
+    const n = v.ups + v.downs;
+    const tag = TAG.filter(([k]) => v[k] >= 3 && v[k] / Math.max(n, 1) > 0.5).map(([, l]) => l)[0];
+    return [n ? `👍 ${Math.round((100 * v.ups) / n)}% of ${n}` : null, tag].filter(Boolean).join(" · ") || null;
+  };
+
   const pages = Math.max(1, Math.ceil((count ?? 0) / PER_PAGE));
   const href = (over: Partial<Search>) => {
     const u = new URLSearchParams(Object.entries({ hero: sp.hero, format, top: sp.top, q, ...over }).filter(([, v]) => v) as [string, string][]);
@@ -80,6 +92,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
                 <span>{flag(r.players?.country)} {r.players?.name}</span>
                 <span className="meta">{r.events?.name}</span>
                 <span className="meta">{r.events?.start_date}{r.events?.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>
+                {summary(votes.get(r.id)) && <span className="deck-votes">{summary(votes.get(r.id))}</span>}
               </span>
             </Link>
           );

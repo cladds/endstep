@@ -373,3 +373,4 @@ footer p { margin: 0 0 12px; }
 button.react { background: var(--table); color: var(--black); border: 1px solid transparent; padding: 5px 10px; font-size: 13px; }
 button.react.on { background: var(--champion); border-color: var(--black); }
 .signin-prompt { font-size: 14px; padding: 8px 12px; background: var(--table); border-radius: 6px; }
+.deck-votes { font-size: 12px; font-weight: 600; }
