@@ -142,3 +142,69 @@ UX for the whole site, so people use it as their default:
 - Mobile first. Most traffic will be phones at events.
 - Fast: static pages, cached, no layout shift.
 - Clear empty states and "missing something? edit or tell us in Discord" on every page.
+
+---
+
+## 7. Reactions and votes on decks
+
+Signed-in users react to any decklist. Votes are private: nobody sees who voted, everyone sees
+the totals.
+
+- **Vote:** thumbs up or thumbs down, one per user per deck, can be changed or removed.
+- **Tags:** any of **Fun**, **Toxic**, **Budget**, **Spicy** (off-meta), **Beginner friendly**. A user can
+  add several to one deck.
+- **Shown on the deck page and deck lists:** "84% liked, 37 votes", plus tags with counts once a
+  tag has 3 or more ("Toxic ×12"). A tag that most voters used becomes the deck's community
+  label ("Community says: Toxic").
+- **Hero and deck pages** roll these up: "Most fun Classic Constructed decks", "Most toxic heroes
+  right now", from the last 90 days of votes.
+
+Data:
+
+```sql
+create table deck_votes (
+  result_id uuid references results on delete cascade,
+  profile_id uuid references profiles on delete cascade,
+  vote smallint not null check (vote in (-1, 1)),
+  created_at timestamptz not null default now(),
+  primary key (result_id, profile_id)
+);
+create table deck_tags (
+  result_id uuid references results on delete cascade,
+  profile_id uuid references profiles on delete cascade,
+  tag text not null check (tag in ('fun', 'toxic', 'budget', 'spicy', 'beginner')),
+  created_at timestamptz not null default now(),
+  primary key (result_id, profile_id, tag)
+);
+```
+
+- RLS: a user reads only their own rows. Totals come from a `deck_reaction_totals` view
+  (security definer, counts only, no profile ids), so names can never leak.
+- Writes go through `react(result_id, kind, on)` RPC: checks the account is older than 24 hours,
+  caps 200 reactions a day per account, and ignores decks from events in the future.
+- These aren't wiki tables, so they skip `revisions`.
+
+## 8. Solo interactions (no user-to-user contact)
+
+Everything here is between one user and the data. No comments, no DMs, no public usernames
+unless the user opts in. That keeps moderation light and avoids toxicity.
+
+| Feature | What the user does | What everyone sees |
+|---|---|---|
+| Deck votes and tags | Vote and tag decks | Totals and community labels |
+| Follow | Follow a player, hero, deck archetype or event series | Nothing. The user gets a "Following" feed and optional alerts (email or Discord DM via the linked account) when they top 8 or results post |
+| Save decks | Save lists to "Decks to try", export to Fabrary or Limitless | Save count per deck ("saved 120 times") |
+| What are you bringing? | Before a major, pick the hero or deck they plan to play | Anonymous expected meta for that event, compared with the real field afterwards |
+| Pick'em | Predict the top 8 and winner of a major before it starts | Aggregate picks. Opt-in leaderboard by score |
+| Community tier list | Drag heroes into tiers for a format | The averaged community tier list next to the results-based one |
+| Matchup polls | "Who's favoured, X or Y?" | Poll result next to the real match data, once there is some |
+| Report a problem | Flag a wrong result, name or deck | Nothing. It goes to the mod queue with the page and field |
+| Claimed profile | Claim their player page (sections 1 to 5) | Verified tick, their own bio |
+
+## 9. Signed-out users
+
+Every interactive control renders for everyone. Signed-out, it opens a small prompt instead of
+acting: "Sign in with Discord to vote. It takes 5 seconds and we never post for you." The prompt
+sends them to `/login?next=<this page>`, and they land back where they were (already built).
+One shared `<SignInPrompt>` component, so the wording and tracking (Umami event
+`signin-prompt`, with the feature name) are the same everywhere.
