@@ -41,7 +41,7 @@ export default async function EventPage({ params }: { params: Params }) {
 
   const { data: results } = await supabase
     .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, player_id, archetype_id, players(slug, name, country), archetypes(slug, name)")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, player_id, archetype_id, players(slug, name, country, claimed_by), archetypes(slug, name)")
     .eq("event_id", event.id)
     .is("deleted_at", null)
     .order("placement", { ascending: true, nullsFirst: false });
@@ -106,7 +106,7 @@ export default async function EventPage({ params }: { params: Params }) {
               {results?.map((r: any) => (
                 <tr key={r.id}>
                   <td><span className={r.placement === 1 ? "place champion" : "place"}>{placementLabel(r.placement, r.placement_label)}</span></td>
-                  <td>{r.players ? <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link> : "-"}</td>
+                  <td>{r.players ? <><Link href={`/players/${r.players.slug}`}>{r.players.name}</Link>{r.players.claimed_by && <span className="verified" title="Verified player" aria-label="Verified">✓</span>}</> : "-"}</td>
                   <td>{r.archetypes ? <Link href={`/${game}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link> : "-"}</td>
                   <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : "-"}</td>
                   {showPrize && <td className="num">{money(prizeFor(r.prize_usd, r.placement, event.prize_payouts))}</td>}

@@ -25,12 +25,18 @@ export async function generateMetadata({ params }: { params: Params }) {
   return { title: s.name, description, alternates: { canonical: `/players/${slug}` }, openGraph: { title: s.name, description, type: "profile" } };
 }
 
-export default async function PlayerPage({ params }: { params: Params }) {
+export default async function PlayerPage({ params, searchParams }: { params: Params; searchParams: Promise<{ claim?: string }> }) {
   const { slug } = await params;
+  const { claim } = await searchParams;
   const supabase = await supabaseServer();
 
   const { data: p } = await supabase.from("players").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle();
   if (!p) notFound();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: myClaim } = user && !p.claimed_by
+    ? await supabase.from("player_claims").select("status").eq("player_id", p.id).eq("profile_id", user.id).eq("status", "pending").maybeSingle()
+    : { data: null };
 
   const { data: rows } = await supabase
     .from("results")
@@ -85,12 +91,16 @@ export default async function PlayerPage({ params }: { params: Params }) {
       {ld}
       <div>
         <p className="kicker">{flag(p.country)} {countryName(p.country) || "Player"}</p>
-        <h1>{p.name}</h1>
+        <h1>{p.name}{p.claimed_by && <span className="verified" title="Verified: this player has claimed their profile" aria-label="Verified">✓</span>}</h1>
         <p className="meta">
           {p.real_name && `${p.real_name} · `}
           {first ? `First recorded result ${first.events.start_date}` : "No results recorded yet"}
-          {" · "}<Link href={`/edit/player/${p.id}`}>Edit</Link>
+          {" · "}<Link href={`/edit/player/${p.id}`}>{p.claimed_by && p.claimed_by === user?.id ? "Edit your profile" : "Edit"}</Link>
+          {!p.claimed_by && !myClaim && <>{" · "}<Link href={`/players/${p.slug}/claim`}>Is this you? Claim it</Link></>}
         </p>
+        {(myClaim || claim === "sent") && !p.claimed_by && (
+          <p className="upcoming-note">Your claim is waiting for a moderator. We&apos;ll let you know here once it&apos;s checked.</p>
+        )}
 
         <div className="stats">
           <div className={wins ? "stat stat-gold" : "stat"}><span className="stat-num">{wins}</span><span className="label">Wins</span></div>
