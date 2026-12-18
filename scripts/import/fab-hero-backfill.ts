@@ -73,7 +73,11 @@ writeFileSync(`${out}/02-results.sql`, sql(res));
 
 let mt: any[] = [];
 if (flag === "--matches") {
-  const events = [...new Set(results.map((r) => r.event_id))];
+  // results that carry one of these heroes (filled in by an earlier run or just now)
+  const newIds = Object.keys(NEW).map((n) => heroId.get(normalise(n))!).filter(Boolean);
+  for (const r of await api<Record<string, any>>(`results?select=event_id,player_id,archetype_id&archetype_id=in.(${newIds.join(",")})`))
+    playerHero.set(`${r.event_id}:${r.player_id}`, r.archetype_id);
+  const events = [...new Set([...playerHero.keys()].map((k) => k.split(":")[0]))];
   for (const ev of events) {
     const ms = await api<Record<string, any>>(`matches?select=*&event_id=eq.${ev}&or=(archetype_a.is.null,archetype_b.is.null)`);
     for (const m of ms) {
