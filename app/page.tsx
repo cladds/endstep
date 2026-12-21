@@ -9,7 +9,7 @@ import { archetypeShare, gameStats, gamesList, latestWinners, safe, type ShareRo
 import { gameConfig } from "@/lib/games";
 import HeroFace from "@/components/HeroFace";
 
-export const revalidate = 600;
+export const revalidate = 1800;
 
 export const metadata = {
   title: { absolute: "Endstep: TCG tournament results, decklists and player records" },

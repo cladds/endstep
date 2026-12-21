@@ -24,7 +24,7 @@ export async function eventSummary(supabase: SupabaseClient, event: Ev, results:
   const winsAtTier = winner.player_id
     ? supabase.from("results").select("id, events!inner(game_id, tier, start_date, deleted_at)", { count: "exact", head: true })
         .eq("player_id", winner.player_id).eq("placement", 1).is("deleted_at", null)
-        .eq("events.game_id", event.game_id).eq("events.tier", event.tier).lte("events.start_date", day).is("events.deleted_at", null)
+        .eq("game_id", event.game_id).eq("events.tier", event.tier).lte("events.start_date", day).is("events.deleted_at", null)
     : Promise.resolve({ count: null });
   // the 90 days before: one read of the precomputed archetype_daily summary, not three counts over results
   const aid = winner.archetype_id ?? winner.archetypes?.id ?? undefined;

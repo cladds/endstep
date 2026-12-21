@@ -21,14 +21,14 @@ const config: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:game/decks", headers: cdn(900) },
-      { source: "/:game/meta", headers: cdn(900) },
+      { source: "/:game/decks", headers: cdn(3600) },
+      { source: "/:game/meta", headers: cdn(3600) },
       { source: "/:game/cards", headers: cdn(3600) },
-      { source: "/:game/events", headers: cdn(900) },
+      { source: "/:game/events", headers: cdn(3600) },
       { source: "/:game/matchups", headers: cdn(3600) },
-      { source: "/events", headers: cdn(1800) },
-      { source: "/:game/players", headers: cdn(900) },
-      { source: "/players", headers: cdn(900) },
+      { source: "/events", headers: cdn(3600) },
+      { source: "/:game/players", headers: cdn(3600) },
+      { source: "/players", headers: cdn(3600) },
       { source: "/search", headers: cdn(300) },
       { source: "/sitemap/:id", headers: cdn(86400) },
     ];

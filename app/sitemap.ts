@@ -87,7 +87,7 @@ async function build(part: number): Promise<MetadataRoute.Sitemap> {
   const series = (await Promise.all((tiers ?? []).map(async (t) => {
     if (hasWinner) return hasWinner.has(`${t.game_id}/${t.id}`) ? [`/${t.game_id}/series/${t.id}`] : [];
     const { count } = await db().from("results").select("id, events!inner(game_id, tier)", { count: "exact", head: true })
-      .eq("placement", 1).is("deleted_at", null).eq("events.game_id", t.game_id).eq("events.tier", t.id);
+      .eq("placement", 1).is("deleted_at", null).eq("game_id", t.game_id).eq("events.tier", t.id);
     return count ? [`/${t.game_id}/series/${t.id}`] : [];
   }))).flat();
   const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/teams", "/events", "/about", "/news", "/news/fab", "/news/ptcg", "/fab/ratings"]

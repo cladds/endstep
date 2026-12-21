@@ -6,7 +6,7 @@ import { StaffOnly, PostBox } from "./ShareKit";
 
 // Ready-to-paste result posts for staff: X/Bluesky (280 characters) and Reddit/Discord, plus the
 // top 8 image. Nothing is posted from here. Same text the results-announce job builds.
-export const revalidate = 3600;
+export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 export const generateStaticParams = async () => [];
 export const metadata = { title: "Share results", robots: { index: false, follow: false } };
 

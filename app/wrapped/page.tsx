@@ -5,7 +5,7 @@ import { thisYear, topOfYear } from "@/lib/wrapped";
 import WrappedSearch from "@/components/WrappedSearch";
 import Flag from "@/components/Flag";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 
 const YEAR = thisYear();
 

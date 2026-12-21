@@ -9,7 +9,7 @@ import { fmtDate, fmtNum } from "@/lib/format";
 import { gameRecords, gameStats, safe, type RecordBoard } from "@/lib/summary";
 import Flag from "@/components/Flag";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 
@@ -37,7 +37,7 @@ type Boards = Record<"majorWins" | "majorTops" | "winnings" | "events" | "wins" 
 // Old path, while the player summaries aren't there: every result for the game, paged, tallied here.
 async function liveBoards(supabase: ReturnType<typeof db>, game: string, ev: Map<string, Ev>, majorTiers: string[]): Promise<{ boards: Boards; results: number }> {
   const base = () => supabase.from("results").select("player_id, event_id, placement, prize_usd, archetype_id, events!inner(game_id, deleted_at)", { count: "exact" })
-    .is("deleted_at", null).eq("events.game_id", game).is("events.deleted_at", null).order("id");
+    .is("deleted_at", null).eq("game_id", game).is("events.deleted_at", null).order("id");
   const first = await base().range(0, 999);
   const total = first.count ?? 0;
   const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => base().range((i + 1) * 1000, (i + 2) * 1000 - 1)));

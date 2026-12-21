@@ -40,7 +40,7 @@ export async function gameStats(db: SupabaseClient, game: string): Promise<GameS
   if (error && !isMissing(error)) fail("game_stats", error);
   const count = (table: string) => db.from(table).select("*", { count: "exact", head: true }).is("deleted_at", null).eq("game_id", game);
   const results = (decks = false) => {
-    let q = db.from("results").select("id, events!inner(game_id)", { count: "exact", head: true }).is("deleted_at", null).eq("events.game_id", game);
+    let q = db.from("results").select("id, events!inner(game_id)", { count: "exact", head: true }).is("deleted_at", null).eq("game_id", game);
     if (decks) q = q.not("deck", "is", null);
     return q;
   };
@@ -70,7 +70,7 @@ export async function archetypeShare(db: SupabaseClient, game: string, q: ShareQ
   const by = new Map<string, ShareRow>();
   for (let off = 0; ; off += 1000) {
     let x = db.from("results").select("placement, archetype_id, events!inner(game_id, format, tier, start_date, deleted_at)")
-      .is("deleted_at", null).lte("placement", 8).eq("events.game_id", game).is("events.deleted_at", null);
+      .is("deleted_at", null).lte("placement", 8).eq("game_id", game).is("events.deleted_at", null);
     if (q.since) x = x.gte("events.start_date", q.since);
     if (q.until) x = x.lt("events.start_date", q.until);
     if (q.format) x = x.eq("events.format", q.format);

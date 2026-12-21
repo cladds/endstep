@@ -1,6 +1,6 @@
 import RatingsBoard, { ratingsMetadata } from "@/components/RatingsBoard";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string }>;

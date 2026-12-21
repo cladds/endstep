@@ -5,7 +5,7 @@ import { gameConfig, cap } from "@/lib/games";
 import { ColorPips } from "@/components/Mana";
 import { formatRank } from "@/lib/mtg";
 
-export const revalidate = 900;
+export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {

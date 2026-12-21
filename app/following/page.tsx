@@ -51,7 +51,7 @@ export default async function Following() {
     supabase.from("notifications").select("id, kind, payload, created_at, read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(30),
     players.length ? recent(supabase.from("results").select(RESULT_COLS).in("player_id", players)).limit(100) : none,
     heroes.length ? recent(supabase.from("results").select(RESULT_COLS).in("archetype_id", heroes).eq("placement", 1)).limit(50) : none,
-    games.length ? recent(supabase.from("results").select(RESULT_COLS).in("events.game_id", games).eq("placement", 1)).limit(30) : none,
+    games.length ? recent(supabase.from("results").select(RESULT_COLS).in("game_id", games).eq("placement", 1)).limit(30) : none,
     events.length ? supabase.from("events").select("id, name, slug, game_id, start_date, end_date, city, country").in("id", events).is("deleted_at", null).gte("start_date", today).order("start_date") : none,
     players.length ? supabase.from("players").select("id, name, slug").in("id", players) : none,
     heroes.length ? supabase.from("archetypes").select("id, name, slug, game_id").in("id", heroes) : none,

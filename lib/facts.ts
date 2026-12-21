@@ -211,7 +211,7 @@ export async function loadGame(db: Db, game: string, opts: LoadOpts = {}): Promi
   const events = await read<Ev>(() => db.from("events").select("id, slug, name, tier, start_date, player_count, country, prize_payouts")
     .eq("game_id", game).is("deleted_at", null).not("start_date", "is", null).lte("start_date", t), "id");
   const results = await read<Res>(() => db.from("results").select("id, player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(game_id, deleted_at)")
-    .is("deleted_at", null).eq("events.game_id", game).is("events.deleted_at", null), "id");
+    .is("deleted_at", null).eq("game_id", game).is("events.deleted_at", null), "id");
   const archs = await read<Arch>(() => db.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null), "id");
   for (const r of results) delete (r as { events?: unknown }).events;
   const byEvent = new Map<string, Res[]>();
@@ -954,7 +954,7 @@ async function heroDb(db: Db, archetypeId: string): Promise<HeroSrc> {
     },
     majorResults: async (from, to) => {
       const { count } = await db.from("results").select("id, events!inner(game_id, tier, start_date, deleted_at)", { count: "exact", head: true })
-        .is("deleted_at", null).not("archetype_id", "is", null).eq("events.game_id", game).in("events.tier", major).is("events.deleted_at", null)
+        .is("deleted_at", null).not("archetype_id", "is", null).eq("game_id", game).in("events.tier", major).is("events.deleted_at", null)
         .gt("events.start_date", from).lte("events.start_date", to);
       return count;
     },
@@ -1109,12 +1109,12 @@ async function eventDb(db: Db, eventId: string): Promise<EventSrc> {
     E, res, ms: (mrows ?? []) as EMatch[], post: (post ?? []) as EventSrc["post"],
     prevMajorWins: async (playerId, before) => {
       const { data: prev } = await db.from("results").select("event_id, events!inner(name, tier, start_date, game_id, deleted_at)").eq("player_id", playerId).eq("placement", 1)
-        .is("deleted_at", null).eq("events.game_id", game).in("events.tier", major).is("events.deleted_at", null).lt("events.start_date", before);
+        .is("deleted_at", null).eq("game_id", game).in("events.tier", major).is("events.deleted_at", null).lt("events.start_date", before);
       return dedupe(((prev ?? []) as any[]).filter((r) => !isSide(r.events.name) && isMajor(major, r.events)).map((r) => r.events)).length;
     },
     priorTierWinners: async (tier, before) => {
       const { data: prior } = await db.from("results").select("event_id, players(country), events!inner(name, tier, start_date, game_id, deleted_at)").eq("placement", 1)
-        .is("deleted_at", null).eq("events.game_id", game).eq("events.tier", tier).is("events.deleted_at", null).lt("events.start_date", before);
+        .is("deleted_at", null).eq("game_id", game).eq("events.tier", tier).is("events.deleted_at", null).lt("events.start_date", before);
       return ((prior ?? []) as any[]).filter((r) => !isSide(r.events.name)).map((r) => ({ country: r.players?.country ?? null }));
     },
     heroDebut: async (archetypeId) => {

@@ -7,7 +7,7 @@ import { pickDaily, type Fact } from "@/lib/facts";
 import { CATEGORY_ORDER, cachedGameFacts } from "@/lib/facts-cache";
 import "./facts.css";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 

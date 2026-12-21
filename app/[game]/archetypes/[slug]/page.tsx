@@ -19,7 +19,7 @@ import { buildTrend, minSample, pickMetric, type DailyRow } from "@/lib/meta-ser
 import { cachedDailyRows, cachedFormatChanges, type FormatChange } from "@/lib/meta-trend";
 import Flag from "@/components/Flag";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 

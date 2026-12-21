@@ -5,7 +5,7 @@ import GameHub from "@/components/GameHub";
 import { supabasePublic } from "@/lib/supabase/public";
 import { gameStats, safe } from "@/lib/summary";
 
-export const revalidate = 600;
+export const revalidate = 1800;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 

@@ -2,11 +2,11 @@
 // page waits for a full render. This waits for the new deploy, then visits the pages people land on:
 // game hubs and their main pages, then the heroes, events and players those pages link to.
 //
-//   node scripts/warm/warm.mjs [sha]     (WARM_BASE, default https://endstep.wiki; WARM_MAX pages, default 400)
+//   node scripts/warm/warm.mjs [sha]     (WARM_BASE, default https://endstep.wiki; WARM_MAX pages, default 250)
 //
-// Three requests at a time, so the database sees a steady trickle, not a burst.
+// Two requests at a time, so the database (Supabase free tier, 500 MB RAM) sees a trickle, not a burst.
 const BASE = process.env.WARM_BASE ?? "https://endstep.wiki";
-const MAX = Number(process.env.WARM_MAX ?? 400);
+const MAX = Number(process.env.WARM_MAX ?? 250);
 const sha = process.argv[2];
 const UA = "EndstepCacheWarm/1.0 (+https://endstep.wiki)";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,5 +53,5 @@ async function worker() {
   }
 }
 const t0 = Date.now();
-await Promise.all([worker(), worker(), worker()]);
+await Promise.all([worker(), worker()]);
 console.log(`warmed ${done} pages in ${Math.round((Date.now() - t0) / 1000)}s: ${slow} slow, ${failed} failed`);
