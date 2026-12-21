@@ -16,6 +16,7 @@ const JOBS: Record<string, string> = {
   "ygo-cards": "../../netlify/functions/sync-ygo-cards.mts", // draft: not in the GitHub Actions schedule yet
   "mtg-cards": "../../netlify/functions/sync-mtg-cards.mts", // not in the workflow yet
   limitless: "../../netlify/functions/sync-limitless.mts",
+  "refresh-matchups": "../../netlify/functions/refresh-matchups.mts", // after match imports; needs the hero_matchup_monthly migration
   videos: "../../netlify/functions/sync-videos.mts",
   news: "../../netlify/functions/sync-news.mts",
   digest: "../../netlify/functions/weekly-digest.mts",
