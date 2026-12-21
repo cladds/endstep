@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag, countryName, money } from "@/lib/country";
-import { cardImage } from "@/lib/cards";
+import { countryName, money } from "@/lib/country";
+import Flag from "@/components/Flag";
+import HeroFace from "@/components/HeroFace";
 import { fmtDate } from "@/lib/format";
 import { unitFor } from "@/lib/games";
 
@@ -64,7 +65,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
         <input name="q" defaultValue={q} placeholder="Player name" aria-label="Player name" />
         <select name="country" defaultValue={country} aria-label="Country">
           <option value="">All countries</option>
-          {countries.map((c) => <option key={c} value={c}>{flag(c)} {countryName(c)}</option>)}
+          {countries.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
         </select>
         <select name="sort" defaultValue={sort} aria-label="Sort by">
           {Object.entries(SORTS).map(([k, s]) => <option key={k} value={k}>Sort: {s.label}</option>)}
@@ -85,18 +86,17 @@ export default async function Players({ searchParams }: { searchParams: Promise<
           <tbody>
             {players?.map((p, i) => {
               const h: any = heroById.get(p.main_archetype_id);
-              const img = h ? cardImage(h.cards?.printings) : null;
               return (
                 <tr key={p.id}>
                   <td className="num meta">{(page - 1) * PER_PAGE + i + 1}</td>
                   <td>
-                    <span className="flag" title={countryName(p.country)}>{flag(p.country)}</span>{" "}
+                    <Flag code={p.country} />{" "}
                     <Link href={`/players/${p.slug}`}><strong>{p.name}</strong></Link>
                   </td>
                   <td>
                     {h && (
                       <Link href={`/${h.game_id}/archetypes/${h.slug}`} className="hero-chip">
-                        {img && <img src={img} alt="" loading="lazy" />}<span>{h.name}</span>
+                        <HeroFace hero={h} size={28} /><span>{h.name}</span>
                       </Link>
                     )}
                   </td>

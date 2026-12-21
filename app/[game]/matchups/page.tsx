@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { supabasePublic } from "@/lib/supabase/public";
 import { gameConfig } from "@/lib/games";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import HeroFace from "@/components/HeroFace";
 
 // reads searchParams (format, period), so it renders per request; next.config.ts lets the CDN cache
 // each URL for an hour, and the slow matchup RPC is cached across requests here
@@ -61,7 +62,7 @@ export default async function Matchups({ params, searchParams }: { params: Param
   const played = new Map<string, number>();
   for (const c of cells) played.set(c.x, (played.get(c.x) ?? 0) + c.wins + c.losses + c.draws);
   const ids = [...played].sort((a, b) => b[1] - a[1]).slice(0, HEROES).map(([id]) => id);
-  const { data: heroes } = ids.length ? await supabase.from("archetypes").select("id, slug, name").in("id", ids) : { data: [] };
+  const { data: heroes } = ids.length ? await supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", ids) : { data: [] };
   const hero = new Map((heroes ?? []).map((h) => [h.id, h]));
   const at = new Map(cells.map((c) => [`${c.x}:${c.y}`, c]));
   const overall = (id: string) => {
@@ -117,7 +118,7 @@ export default async function Matchups({ params, searchParams }: { params: Param
                 const h = hero.get(x);
                 return (
                   <tr key={x}>
-                    <th scope="row">{h && <Link href={`/${game}/archetypes/${h.slug}`}>{short(h.name)}</Link>}</th>
+                    <th scope="row">{h && <Link href={`/${game}/archetypes/${h.slug}`} className="hero-chip"><HeroFace hero={h as any} size={20} /><span>{short(h.name)}</span></Link>}</th>
                     <td className={o.pct != null ? tone(o.pct) : undefined}>{o.pct != null ? `${o.pct.toFixed(1)}%` : ""}<br /><span className="mu-n">{o.w + o.l}</span></td>
                     {ids.map((y) => {
                       if (x === y) return <td key={y} className="mu-self" />;

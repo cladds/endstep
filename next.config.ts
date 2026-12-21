@@ -11,6 +11,14 @@ const cdn = (secs: number) => [
 const config: NextConfig = {
   // profile claim screenshots are up to 5 MB
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // the nav says Heroes and Decks; people type these
+  async redirects() {
+    return [
+      { source: "/:game/heroes", destination: "/:game/archetypes", permanent: true },
+      { source: "/:game/heroes/:slug", destination: "/:game/archetypes/:slug", permanent: true },
+      { source: "/:game/hero/:slug", destination: "/:game/archetypes/:slug", permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: "/:game/decks", headers: cdn(900) },
@@ -21,6 +29,7 @@ const config: NextConfig = {
       { source: "/events", headers: cdn(1800) },
       { source: "/players", headers: cdn(900) },
       { source: "/search", headers: cdn(300) },
+      { source: "/sitemap/:id", headers: cdn(86400) },
     ];
   },
 };

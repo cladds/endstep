@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag } from "@/lib/country";
+
 import { gameConfig, cap } from "@/lib/games";
 import { JsonLd, crumbs } from "@/lib/seo";
 import { fmtDate } from "@/lib/format";
+import Flag from "@/components/Flag";
+import HeroFace from "@/components/HeroFace";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -23,7 +25,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   // events first, then each one's top two (results_event_placement), rather than every result joined to its event
   for (let off = 0; ; off += 1000) {
     const { data } = await supabase.from("events")
-      .select("id, slug, name, start_date, tier, game_id, formats(label), results!inner(id, placement, has_deck:deck->0, players(slug, name, country), archetypes(slug, name))")
+      .select("id, slug, name, start_date, tier, game_id, formats(label), results!inner(id, placement, has_deck:deck->0, players(slug, name, country), archetypes(slug, name, cards(printings)))")
       .eq("game_id", game).is("deleted_at", null).in("tier", SECTIONS.map((s) => s.tier))
       .in("results.placement", [1, 2]).is("results.deleted_at", null)
       .order("start_date", { ascending: false }).order("id").range(off, off + 999);
@@ -40,7 +42,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   const rows = [...byEvent.values()].filter((e) => e.winner && !/\(/.test(e.event.name))
     .sort((a, b) => (b.event.start_date ?? "").localeCompare(a.event.start_date ?? ""));
 
-  const person = (r: any) => r ? <>{flag(r.players?.country)} <Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link></> : <span className="meta">-</span>;
+  const person = (r: any) => r ? <><Flag code={r.players?.country} /> <Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link></> : <span className="meta">-</span>;
 
   return (
     <>
@@ -63,7 +65,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
                         <td className="meta">{fmtDate(event.start_date)}</td>
                         <td><Link href={`/${game}/events/${event.slug}`}>{event.name}</Link></td>
                         <td><strong>{person(winner)}</strong></td>
-                        <td>{winner.archetypes && <Link href={`/${game}/archetypes/${winner.archetypes.slug}`}>{winner.archetypes.name}</Link>}</td>
+                        <td>{winner.archetypes && <Link href={`/${game}/archetypes/${winner.archetypes.slug}`} className="hero-chip"><HeroFace hero={winner.archetypes} size={24} /><span>{winner.archetypes.name}</span></Link>}</td>
                         <td>{person(runnerUp)}</td>
                         <td>{winner.has_deck && <Link href={`/${game}/decks/${winner.id}`}>Decklist</Link>}</td>
                       </tr>

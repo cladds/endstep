@@ -10,16 +10,34 @@ Tournament-graphic look: flat colour, heavy condensed italic type, no gradients,
 - Minimum mark size 16px. Clear space around the lockup = half the mark's height.
 
 ## Colour
-| Name | Hex | Use |
-|---|---|---|
-| Cut red | #E5262E | Brand, logo, buttons, links, tier badges. White text on it |
-| Black | #111214 | Type, header bar, table headers, format badges |
-| White | #FFFFFF | Page ground |
-| Table | #EEF0F3 | Panels |
-| Stripe | #F6F7F9 | Alternate table rows |
-| Rule | #D9DDE3 | Borders, dividers |
-| Slate | #5B6170 | Secondary text |
-| Champion | #FFD23F | 1st place and winners only. Black text on it |
+Greys are neutral (no blue cast). Changed 21 Dec 2026 from the blue-leaning #EEF0F3 / #F6F7F9 / #D9DDE3 / #5B6170.
+
+| Name | Hex | Dark mode | Use |
+|---|---|---|---|
+| Cut red | #E5262E | #E5262E fill, #FF4A51 text | Brand mark, logo, buttons and other actions, live marker, cut line, bans and negative deltas. Not for links, names, kickers or bars. White text on it |
+| Black | #111214 | #000000 chrome | Type, header bar, table headers, format badges |
+| White | #FFFFFF | page #0E0E0F | Page ground |
+| Table | #EFEFEF | #18181A | Panels, placeholders for missing art |
+| Stripe | #F7F7F7 | #121213 | Alternate table rows |
+| Rule | #DCDCDC | #2B2B2D | Borders, dividers, flag edges |
+| Slate | #5F5F5F | #A3A3A3 | Secondary text, kickers |
+| Champion | #FFD23F | #FFD23F | 1st place and winners only. Black text on it |
+
+Links are `--fg` (text colour). Links inside paragraphs get a `--rule` underline that turns to the text colour on hover.
+
+## Shape
+- 2px radius on chips, badges, buttons, panels, faces and inputs. No pills. Full card images keep their printed corner.
+- Chips: Barlow Condensed 700, 13px uppercase. Selected = solid ink/white swap, unselected = 1px `--rule` outline.
+
+## Tables
+- Black header with 13px condensed labels. 44px rows, `--stripe` on even rows, hover = `--hover` plus a 2px `--fg` bar on the left.
+- Stat columns (`td.num`): Barlow Condensed 700 18px, tabular numbers, right-aligned.
+- A table with no rows never renders its header.
+
+## Art
+- Hero faces: square crop of the card's art box (`components/HeroFace.tsx`). Flesh and Blood crops are stored by `scripts/art/crop-archetypes.ts`; Pokémon is cropped in CSS from the hotlinked scan. Show "© Legend Story Studios" wherever FaB card images appear (site footer).
+- Placeholder: a flat `--table` square with the first letter, the same size as the face.
+- Flags: flag-icons SVGs (MIT) at 20x14 with a 1px `--rule` edge, vendored in `public/flags`. No emoji flags.
 
 ## Type
 - Display, labels, nav, badges, table headers: Barlow Condensed 700 / 800 / 800 italic, uppercase.

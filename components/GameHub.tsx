@@ -1,10 +1,11 @@
 import Link from "next/link";
 import DidYouKnow from "@/components/DidYouKnow";
+import HeroFace from "@/components/HeroFace";
 import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { GAMES, gameConfig, cap } from "@/lib/games";
-import { fmtDate, fmtDay } from "@/lib/format";
+import { fmtDate, fmtDay, fmtNum } from "@/lib/format";
 import { archetypeShare, latestWinners, safe, type GameStats } from "@/lib/summary";
 
 // Premier tiers per game: these feed "latest champion" on the game hub and homepage.
@@ -17,7 +18,8 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   // numbers come precomputed (summary, from game_stats) and the meta from archetype_daily; each part
   // fails on its own rather than failing the page
-  const [events, champs, share, formatRows] = await Promise.all([
+  const today = new Date().toISOString().slice(0, 10);
+  const [events, champs, share, formatRows, windowEvents] = await Promise.all([
     supabase.from("events")
       .select("slug, name, tier, format, start_date, city, country, tiers(label), formats(label)")
       .eq("game_id", GAME).is("deleted_at", null).lte("start_date", new Date().toISOString().slice(0, 10))
@@ -25,9 +27,11 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
     safe(() => latestWinners(supabase, [GAME], PREMIER[GAME] ?? ["world_championship"], { limit: 4, art: true }), [], "hub champions"),
     safe(() => archetypeShare(supabase, GAME, { since }), [], "hub meta"),
     supabase.from("formats").select("id, label").eq("game_id", GAME),
+    // events per format in the same 90 days, for the format table (indexed on game and date)
+    supabase.from("events").select("format").eq("game_id", GAME).is("deleted_at", null).gte("start_date", since).lte("start_date", today).limit(2000),
   ]);
   const shareIds = [...new Set(share.filter((r) => r.archetype_id && r.top8s > 0).map((r) => r.archetype_id!))];
-  const { data: shareHeroes } = shareIds.length ? await supabase.from("archetypes").select("id, slug, name").in("id", shareIds) : { data: [] };
+  const { data: shareHeroes } = shareIds.length ? await supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", shareIds) : { data: [] };
   const heroById = new Map((shareHeroes ?? []).map((h) => [h.id, h]));
   const formatLabel = new Map((formatRows.data ?? []).map((f) => [f.id, f.label]));
 
@@ -61,6 +65,20 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
     .sort((a, b) => b[1].n - a[1].n)
     .map(([id, g]) => ({ id, label: g.label, short: SHORT[id] ?? g.label,
       heroes: [...g.heroes.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins).slice(0, 8) }));
+  // format table: results, events, top archetype by share of top 8s, archetypes seen, 90 days
+  const eventsBy = new Map<string, number>();
+  for (const e of windowEvents.data ?? []) if (e.format) eventsBy.set(e.format, (eventsBy.get(e.format) ?? 0) + 1);
+  const fmtTable = [...new Set(share.map((r) => r.format))].filter((f) => f && f !== "other").map((f) => {
+    const rs = share.filter((r) => r.format === f && r.archetype_id);
+    const top8s = rs.reduce((n, r) => n + r.top8s, 0);
+    const lead = [...rs].sort((a, b) => b.top8s - a.top8s || b.wins - a.wins)[0];
+    return {
+      id: f, label: formatLabel.get(f) ?? f, events: eventsBy.get(f) ?? 0,
+      results: share.filter((r) => r.format === f).reduce((n, r) => n + r.results, 0),
+      seen: new Set(rs.filter((r) => r.results > 0).map((r) => r.archetype_id)).size,
+      lead: lead && lead.top8s ? { hero: heroById.get(lead.archetype_id!), pct: (100 * lead.top8s) / top8s } : null,
+    };
+  }).filter((f) => f.results > 0).sort((a, b) => b.results - a.results);
   const champions = champs as any[];
   const [latest, ...earlier] = champions;
 
@@ -121,6 +139,29 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
                 </Link>
               ))}
             </div>
+          )}
+
+          {fmtTable.length > 0 && (
+            <>
+              <h2>Formats · 90 days</h2>
+              <div className="table-wrap">
+                <table className="fmt-table">
+                  <thead><tr><th>Format</th><th className="num">Events</th><th className="num hide-sm">Results</th><th>Top {gameConfig(GAME).unit}</th><th className="num hide-sm">{cap(plural)} seen</th><th></th></tr></thead>
+                  <tbody>
+                    {fmtTable.map((f) => (
+                      <tr key={f.id}>
+                        <td><Link href={`/${GAME}/meta?format=${f.id}`}>{f.label}</Link></td>
+                        <td className="num">{fmtNum(f.events)}</td>
+                        <td className="num hide-sm">{fmtNum(f.results)}</td>
+                        <td>{f.lead?.hero ? <><Link href={`/${GAME}/archetypes/${f.lead.hero.slug}`} className="hero-chip"><HeroFace hero={f.lead.hero as any} size={24} /><span>{f.lead.hero.name}</span></Link><br /><span className="meta">{f.lead.pct.toFixed(1)}% of top 8s</span></> : <span className="meta">-</span>}</td>
+                        <td className="num hide-sm">{fmtNum(f.seen)}</td>
+                        <td><Link href={`/${GAME}/decks?format=${f.id}`} className="dr-view">Decklists</Link></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {gallery.length > 0 && (

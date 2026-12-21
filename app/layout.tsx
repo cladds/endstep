@@ -7,6 +7,8 @@ import Link from "next/link";
 import { gamesList, safe } from "@/lib/summary";
 import HeaderAuth from "@/components/HeaderAuth";
 import Logo from "@/components/Logo";
+import Ticker from "@/components/Ticker";
+import { Suspense } from "react";
 import MobileMenu from "@/components/MobileMenu";
 import ThemeToggle from "@/components/ThemeToggle";
 import { CONTACT_EMAIL, SOCIAL } from "@/lib/site";
@@ -68,6 +70,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </MobileMenu>
           </div>
         </header>
+        <Suspense fallback={null}>
+          <Ticker games={(games ?? []).map((g) => g.id)} active={(games ?? []).filter((g) => g.is_active).map((g) => g.id)} />
+        </Suspense>
         <main>{children}</main>
         <footer>
           {SOCIAL.length > 0 && (
@@ -82,8 +87,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </p>
           <p>
             Endstep is an unofficial fan site and is not affiliated with or endorsed by any game publisher.
-            Flesh and Blood&trade; is a trademark of Legend Story Studios&reg;. Pok&eacute;mon is a trademark of Nintendo, Creatures and GAME FREAK.
-            Card names and images are &copy; their respective owners. Results are added and checked by players.
+            Endstep is in no way affiliated with Legend Story Studios. Legend Story Studios&reg;, Flesh and Blood&trade;, and set names are trademarks of Legend Story Studios.
+            Flesh and Blood characters, cards, logos, and art are property of Legend Story Studios; card images and art &copy; Legend Story Studios.
+            Pok&eacute;mon is a trademark of Nintendo, Creatures and GAME FREAK.
+            Other card names and images are &copy; their respective owners. Results are added and checked by players.
           </p>
           <GameNotices />
           <p className="footer-links">

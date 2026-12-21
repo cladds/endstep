@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag, countryName } from "@/lib/country";
+import {countryName } from "@/lib/country";
+import Flag from "@/components/Flag";
 
 export const revalidate = 900;
 export const metadata = { title: "TCG teams and testing groups", description: "Rosters for TCG teams and testing groups, and the top 8s their players made while on the team." };
@@ -25,7 +26,7 @@ export default async function Teams() {
               <Link key={t.id} href={`/teams/${t.slug}`} className="team-card">
                 {t.logo_url ? <img src={t.logo_url} alt="" loading="lazy" /> : <span className="team-tag">{t.short_name ?? t.name.slice(0, 3)}</span>}
                 <span className="team-name">{t.name}</span>
-                <span className="meta">{flag(t.country)} {countryName(t.country)}{t.disbanded_on ? " · disbanded" : ` · ${active} active`}</span>
+                <span className="meta"><Flag code={t.country} /> {countryName(t.country)}{t.disbanded_on ? " · disbanded" : ` · ${active} active`}</span>
               </Link>
             );
           })}

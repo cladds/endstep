@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
-import { cardImage } from "@/lib/cards";
+import HeroFace from "@/components/HeroFace";
 import { gameConfig, cap } from "@/lib/games";
 import { ColorPips } from "@/components/Mana";
 import { formatRank } from "@/lib/mtg";
@@ -57,7 +57,7 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
           {([["Most fun to play", fun, "Fun"], ["Most toxic to face", toxic, "Toxic"]] as const).filter(([, l]) => l.length).map(([title, list, tag]) => (
             <section key={title} className="panel">
               <h3>{title}</h3>
-              <ol>{list.map(({ a, n }: any) => <li key={a.slug}><Link href={`/${game}/archetypes/${a.slug}`}>{a.name}</Link> <span className="meta">{tag} votes: {n}</span></li>)}</ol>
+              <ol>{list.map(({ a, n }: any) => <li key={a.slug}><Link href={`/${game}/archetypes/${a.slug}`} className="hero-chip"><HeroFace hero={a} size={20} /><span>{a.name}</span></Link> <span className="meta">{tag} votes: {n}</span></li>)}</ol>
               <p className="meta">From players tagging decklists. Votes are private.</p>
             </section>
           ))}
@@ -67,7 +67,7 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
       <div className="hero-gallery">
         {data?.map((a: any) => (
           <Link key={a.slug} href={`/${game}/archetypes/${a.slug}`} className="hero-card">
-            {cardImage(a.cards?.printings) && <img src={cardImage(a.cards.printings)!} alt="" loading="lazy" />}
+            <HeroFace hero={a} size={150} className="hf-tile" />
             <span>{a.name}</span>
             <span className="meta">{[...(a.attributes?.talent ?? []), ...(a.attributes?.class ?? [])].join(" ")}{a.attributes?.is_young ? " · Young" : ""}</span>
           </Link>

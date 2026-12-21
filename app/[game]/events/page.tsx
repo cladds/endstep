@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag } from "@/lib/country";
+
 import { JsonLd, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 import { fmtDate, fmtDay, fmtNum } from "@/lib/format";
+import Flag from "@/components/Flag";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ export default async function Events({ params, searchParams }: { params: Promise
                   <span className="when"><strong>{fmtDay(e.start_date)}</strong><span className="meta">{n <= 1 ? "Tomorrow" : `in ${n} days`}</span></span>
                   <span className="what">
                     <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link>
-                    <span className="meta">{flag(e.country)} {[e.tiers?.label, e.formats?.label].filter(Boolean).join(" · ")}</span>
+                    <span className="meta"><Flag code={e.country} /> {[e.tiers?.label, e.formats?.label].filter(Boolean).join(" · ")}</span>
                   </span>
                   {e.info_url && <a href={e.info_url} target="_blank" rel="noopener" className="meta">Event info &rarr;</a>}
                 </li>
@@ -98,7 +99,7 @@ export default async function Events({ params, searchParams }: { params: Promise
             {data?.map((e: any) => (
               <tr key={e.slug}>
                 <td className="meta">{fmtDate(e.start_date)}</td>
-                <td>{flag(e.country)} <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></td>
+                <td><Flag code={e.country} /> <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></td>
                 <td>{e.tiers?.label ?? e.tier}</td>
                 <td>{e.formats?.label ?? ""}</td>
                 <td className="num">{fmtNum(e.player_count)}</td>

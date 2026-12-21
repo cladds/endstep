@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { cardImage, cardHref } from "@/lib/cards";
-import { flag } from "@/lib/country";
+
 import { searchName } from "@/lib/affiliate";
 import BuyDeck from "@/components/BuyDeck";
 import { deckPrice, priceKey, PRICE_SOURCE, type BuySection } from "@/lib/buy";
@@ -16,6 +16,7 @@ import { gameConfig } from "@/lib/games";
 import { fmtDate } from "@/lib/format";
 import { groupDeck, manaCurve, deckColors, colorName, type CardInfo } from "@/lib/mtg";
 import { ColorPips } from "@/components/Mana";
+import Flag from "@/components/Flag";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -142,7 +143,7 @@ export default async function DeckPage({ params }: { params: Params }) {
         <p className="kicker">{placementLabel(r.placement, r.placement_label)} · {r.events?.formats?.label ?? "Decklist"}</p>
         <h1>{r.archetypes?.name ?? "Decklist"}{colors != null && <ColorPips colors={colors} />}</h1>
         <p className="meta">
-          {flag(r.players?.country)} <Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link>
+          <Flag code={r.players?.country} /> <Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link>
           {" · "}<Link href={`/${game}/events/${r.events?.slug}`}>{r.events?.name}</Link>
           {" · "}{fmtDate(r.events?.start_date)}
           {r.decklist_url && <> · <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Official list</a></>}

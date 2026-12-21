@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
-import { flag, countryName, money } from "@/lib/country";
+import {countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { validYear, wrappedFor } from "@/lib/wrapped";
 import { fmtDate } from "@/lib/format";
+import Flag from "@/components/Flag";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -44,7 +45,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
   return (
     <div className="wrapped">
       <p className="kicker">Endstep Wrapped {year}</p>
-      <h1>{p.name}{p.country && <> {flag(p.country)}</>}</h1>
+      <h1>{p.name}{p.country && <> <Flag code={p.country} /></>}</h1>
       <p className="meta"><Link href={`/players/${p.slug}`}>Back to {p.name}&apos;s profile</Link></p>
 
       {!w.events ? (
@@ -124,7 +125,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
               <section className="panel">
                 <p className="stat-label">Countries visited</p>
                 <p className="wrapped-big">{w.countries.length}</p>
-                <p>{w.countries.map((c) => `${flag(c)} ${countryName(c)}`).join(", ")}</p>
+                <p>{w.countries.map((c, i) => <span key={c}>{i > 0 && ", "}<Flag code={c} /> {countryName(c)}</span>)}</p>
               </section>
             )}
           </div>

@@ -3,46 +3,80 @@ import { createClient } from "@supabase/supabase-js";
 import { cardHref } from "@/lib/cards";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki";
-export const revalidate = 86400;
 
 // public read only, no cookies needed
 const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
-async function all<T>(table: string, cols: string, decksOnly = false): Promise<T[]> {
+type Q = (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>;
+// pages of 1000 (the API cap), fetched 6 at a time; stops at the first short page
+async function paged<T>(q: Q): Promise<T[]> {
   const out: T[] = [];
-  for (let off = 0; ; off += 1000) {
-    let q = db().from(table).select(cols).is("deleted_at", null).order("id");
-    if (decksOnly) q = q.not("deck", "is", null);
-    const { data } = await q.range(off, off + 999);
-    out.push(...((data ?? []) as T[]));
-    if (!data || data.length < 1000) return out;
+  for (let wave = 0; ; wave += 6) {
+    const pages = await Promise.all([0, 1, 2, 3, 4, 5].map(async (i) => {
+      const from = (wave + i) * 1000;
+      const { data, error } = await q(from, from + 999);
+      if (error) throw error;
+      return (data ?? []) as T[];
+    }));
+    for (const p of pages) out.push(...p);
+    if (pages.some((p) => p.length < 1000)) return out;
   }
 }
-
+const all = <T,>(table: string, cols: string, decksOnly = false) => paged<T>((a, b) => {
+  let q = db().from(table).select(cols).is("deleted_at", null);
+  if (decksOnly) q = q.not("deck", "is", null);
+  return q.order("id").range(a, b) as any;
+});
 // cards and sets have no deleted_at; only list games that are live
-async function live<T>(table: string, cols: string, games: string[]): Promise<T[]> {
-  const out: T[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data } = await db().from(table).select(cols).in("game_id", games).order("game_id").order("id").range(off, off + 999);
-    out.push(...((data ?? []) as T[]));
-    if (!data || data.length < 1000) return out;
+const live = <T,>(table: string, cols: string, games: string[]) =>
+  paged<T>((a, b) => db().from(table).select(cols).in("game_id", games).order("game_id").order("id").range(a, b) as any);
+
+// Over 50k URLs in all, so split: /sitemap/0.xml pages, 1 players, 2 cards, 3 decks (robots.ts lists them).
+// Next prebuilds these at deploy, then refreshes hourly. A slow database must never fail a deploy:
+// at build time a part that errors ships empty and fills in on the first refresh.
+export const revalidate = 3600;
+export async function generateSitemaps() {
+  return [{ id: 0 }, { id: 1 }, { id: 2 }, { id: 3 }];
+}
+
+export default async function sitemap({ id }: { id: number | Promise<number> }): Promise<MetadataRoute.Sitemap> {
+  const part = Number(await id);
+  try {
+    return await build(part);
+  } catch (e) {
+    if (process.env.NEXT_PHASE === "phase-production-build") { console.warn(`sitemap ${part} skipped at build:`, (e as Error)?.message ?? e); return []; }
+    throw e;
   }
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+async function build(part: number): Promise<MetadataRoute.Sitemap> {
   const { data: activeGames } = await db().from("games").select("id").eq("is_active", true);
   const games = (activeGames ?? []).map((g) => g.id);
-  const [events, players, heroes, teams, decks] = await Promise.all([
-    all<{ slug: string; game_id: string; updated_at: string }>("events", "slug, game_id, updated_at"),
-    all<{ slug: string; updated_at: string }>("players", "slug, updated_at"),
-    all<{ slug: string; game_id: string; updated_at: string }>("archetypes", "slug, game_id, updated_at"),
-    all<{ slug: string; updated_at: string }>("teams", "slug, updated_at"),
-    all<{ id: string; updated_at: string; events: { game_id: string } | null }>("results", "id, updated_at, events(game_id)", true),
-  ]);
   // games not launched yet (hidden preview) stay out of the sitemap
   const on = new Set(games);
-  const [cards, sets] = await Promise.all([
-    live<{ game_id: string; id: string; name: string; pitch: number | null }>("cards", "game_id, id, name, pitch", games),
+
+  if (part === 1) {
+    // players with results in a live game (player_game_stats has no FK to embed, so join here)
+    const [stats, players] = await Promise.all([
+      paged<{ player_id: string }>((a, b) => db().from("player_game_stats").select("player_id").in("game_id", games).order("game_id").order("player_id").range(a, b) as any),
+      all<{ id: string; slug: string; updated_at: string }>("players", "id, slug, updated_at"),
+    ]);
+    const ids = new Set(stats.map((r) => r.player_id));
+    return players.filter((p) => ids.has(p.id)).map((p) => ({ url: `${SITE}/players/${p.slug}`, lastModified: p.updated_at, priority: 0.5 }));
+  }
+  if (part === 2) {
+    const cards = await live<{ game_id: string; id: string; name: string; pitch: number | null }>("cards", "game_id, id, name, pitch", games);
+    return cards.map((c) => ({ url: `${SITE}${cardHref(c.game_id, c)}`, priority: 0.4 }));
+  }
+  if (part === 3) {
+    const decks = await all<{ id: string; updated_at: string; events: { game_id: string } | null }>("results", "id, updated_at, events(game_id)", true);
+    return decks.filter((d) => on.has(d.events?.game_id ?? "fab")).map((d) => ({ url: `${SITE}/${d.events?.game_id ?? "fab"}/decks/${d.id}`, lastModified: d.updated_at, priority: 0.6 }));
+  }
+
+  const [events, heroes, teams, sets] = await Promise.all([
+    all<{ slug: string; game_id: string; updated_at: string }>("events", "slug, game_id, updated_at"),
+    all<{ slug: string; game_id: string; updated_at: string }>("archetypes", "slug, game_id, updated_at"),
+    all<{ slug: string; updated_at: string }>("teams", "slug, updated_at"),
     live<{ game_id: string; id: string }>("sets", "game_id, id", games),
   ]);
   // series portals for tiers with a recorded winner, and a records page per game
@@ -64,9 +98,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...portals,
     ...events.filter((e) => on.has(e.game_id)).map((e) => ({ url: `${SITE}/${e.game_id}/events/${e.slug}`, lastModified: e.updated_at, priority: 0.6 })),
     ...heroes.filter((h) => on.has(h.game_id)).map((h) => ({ url: `${SITE}/${h.game_id}/archetypes/${h.slug}`, lastModified: h.updated_at, priority: 0.7 })),
-    ...players.map((p) => ({ url: `${SITE}/players/${p.slug}`, lastModified: p.updated_at, priority: 0.5 })),
-    ...decks.filter((d) => on.has(d.events?.game_id ?? "fab")).map((d) => ({ url: `${SITE}/${d.events?.game_id ?? "fab"}/decks/${d.id}`, lastModified: d.updated_at, priority: 0.6 })),
-    ...cards.map((c) => ({ url: `${SITE}${cardHref(c.game_id, c)}`, priority: 0.4 })),
     ...sets.map((x) => ({ url: `${SITE}/${x.game_id}/sets/${encodeURIComponent(x.id)}`, priority: 0.4 })),
     ...teams.map((t) => ({ url: `${SITE}/teams/${t.slug}`, lastModified: t.updated_at, priority: 0.5 })),
   ];

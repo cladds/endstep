@@ -17,14 +17,16 @@ export default function GameNav({ games }: { games: NavGame[] }) {
   const fromPath = games.find((g) => g.id === seg);
   const current = fromPath ?? games.find((g) => g.is_active) ?? games[0];
   const g = current?.id ?? "fab";
-  // main row stays to six items so it fits on one line; the rest live under More
+  // main row: the six things people come for; everything else is grouped under More
   const links: [string, string][] = [
-    [`/${g}/events`, "Events"], [`/${g}/meta`, "Meta"], [`/${g}/decks`, "Decks"], [`/${g}/cards`, "Cards"],
-    [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"], [`/${g}/watch`, "Watch"],
+    [`/${g}/events`, "Events"], [`/${g}/meta`, "Meta"], [`/${g}/decks`, "Decks"],
+    [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"], [`/${g}/ratings`, "Ratings"],
   ];
-  const more: [string, string][] = [
-    [`/${g}/matchups`, "Matchups"], [`/${g}/champions`, "Champions"], [`/${g}/records`, "Records"], [`/${g}/ratings`, "Ratings"], [`/news/${g}`, "News"], ["/teams", "Teams"],
-    ...(staff ? ([["/moderation", "Review queue"], ["/stats", "Site stats"]] as [string, string][]) : []),
+  const groups: [string, [string, string][]][] = [
+    ["Stats", [[`/${g}/matchups`, "Matchups"], [`/${g}/records`, "Records"], [`/${g}/champions`, "Champions"], [`/${g}/facts`, "Facts"]]],
+    ["Browse", [[`/${g}/cards`, "Cards"], [`/${g}/sets`, "Sets"], ["/teams", "Teams"], ["/events", "Calendar"]]],
+    ["Follow", [[`/${g}/watch`, "Watch"], [`/news/${g}`, "News"]]],
+    ...(staff ? ([["Staff", [["/moderation", "Review queue"], ["/stats", "Site stats"]]]] as [string, [string, string][]][]) : []),
   ];
 
   return (
@@ -49,9 +51,14 @@ export default function GameNav({ games }: { games: NavGame[] }) {
         ))}
         <details className="nav-more">
           <summary>More</summary>
-          <ul onClick={(e) => (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open")}>
-            {more.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}
-          </ul>
+          <div className="nav-more-panel" onClick={(e) => (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open")}>
+            {groups.map(([title, items]) => (
+              <div key={title} className="nav-group">
+                <span className="nav-group-title">{title}</span>
+                <ul>{items.map(([href, label]) => <li key={href}><Link href={href} className={path === href ? "on" : undefined}>{label}</Link></li>)}</ul>
+              </div>
+            ))}
+          </div>
         </details>
       </nav>
     </>

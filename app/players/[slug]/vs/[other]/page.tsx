@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag } from "@/lib/country";
+
 import { matchesFor, side, record } from "@/lib/h2h";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate } from "@/lib/format";
+import Flag from "@/components/Flag";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -46,7 +47,7 @@ export default async function VsPage({ params }: { params: Params }) {
       <JsonLd data={crumbs([["Players", "/players"], [a.name, `/players/${a.slug}`], [`vs ${b.name}`, path]])} />
       <p className="kicker">Head to head</p>
       <h1>
-        <Link href={`/players/${a.slug}`}>{flag(a.country)} {a.name}</Link> vs <Link href={`/players/${b.slug}`}>{flag(b.country)} {b.name}</Link>
+        <Link href={`/players/${a.slug}`}><Flag code={a.country} /> {a.name}</Link> vs <Link href={`/players/${b.slug}`}><Flag code={b.country} /> {b.name}</Link>
       </h1>
       <div className="stats">
         <div className="stat"><span className="stat-num">{rec.w}</span><span className="label">{a.name} wins</span></div>

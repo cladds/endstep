@@ -7,3 +7,4 @@ next-env.d.ts
 endstep.zip
 Endstep setup prompts.md
 .scrape/
+/public/art/

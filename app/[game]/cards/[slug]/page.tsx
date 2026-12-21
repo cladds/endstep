@@ -11,6 +11,7 @@ import { placementLabel } from "@/lib/types";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 import { fmtDate, fmtNum } from "@/lib/format";
+import HeroFace from "@/components/HeroFace";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -79,6 +80,11 @@ export default async function CardPage({ params }: { params: Params }) {
   const from = cardHref(game, card);
   const name = searchName(card.name);
   const totalDecks = usage?.[0]?.total ?? 0;
+  const usedSlugs = (usage ?? []).map((u: any) => u.archetype_slug).filter(Boolean);
+  const { data: usedHeroes } = usedSlugs.length && game !== "mtg"
+    ? await supabase.from("archetypes").select("slug, name, cards(printings)").eq("game_id", game).in("slug", usedSlugs)
+    : { data: [] as any[] };
+  const heroBySlug = new Map((usedHeroes ?? []).map((h: any) => [h.slug, h]));
   const mtg = game === "mtg";
   const at = card.attributes ?? {};
   const faces: any[] | null = mtg && Array.isArray(at.faces) && at.faces.length > 1 && at.layout !== "split" ? at.faces : null;
@@ -111,7 +117,7 @@ export default async function CardPage({ params }: { params: Params }) {
             <ul className="meta-bars">
               {usage!.map((u: any) => (
                 <li key={u.archetype_slug ?? "none"}>
-                  {u.archetype_slug ? <Link href={`/${game}/archetypes/${u.archetype_slug}`}>{u.archetype_name}</Link> : <span>Unknown</span>}
+                  {u.archetype_slug ? <Link href={`/${game}/archetypes/${u.archetype_slug}`} className="hero-chip"><HeroFace hero={heroBySlug.get(u.archetype_slug) ?? { name: u.archetype_name }} size={24} /><span>{u.archetype_name}</span></Link> : <span>Unknown</span>}
                   <span className="bar"><span style={{ width: `${(100 * u.decks) / usage![0].decks}%` }} /></span>
                   <span className="meta">{u.decks} deck{u.decks === 1 ? "" : "s"}</span>
                 </li>

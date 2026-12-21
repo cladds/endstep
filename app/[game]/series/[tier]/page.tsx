@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { gameConfig, cap } from "@/lib/games";
-import { flag, countryName } from "@/lib/country";
+import {countryName } from "@/lib/country";
 import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
 import { fmtDate, fmtNum } from "@/lib/format";
+import Flag from "@/components/Flag";
+import HeroFace from "@/components/HeroFace";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -27,7 +29,7 @@ const load = cache(async (game: string, tier: string) => {
   const events: any[] = [], winners: any[] = [];
   for (let off = 0; ; off += 1000) {
     const { data } = await supabase.from("events")
-      .select("id, slug, name, start_date, city, country, player_count, formats(label), results(id, event_id, has_deck:deck->0, players(slug, name, country), archetypes(slug, name))")
+      .select("id, slug, name, start_date, city, country, player_count, formats(label), results(id, event_id, has_deck:deck->0, players(slug, name, country), archetypes(slug, name, cards(printings)))")
       .eq("game_id", game).eq("tier", tier).is("deleted_at", null)
       .eq("results.placement", 1).is("results.deleted_at", null)
       .order("start_date", { ascending: false, nullsFirst: false }).order("id").range(off, off + 999);
@@ -82,9 +84,9 @@ export default async function SeriesPage({ params }: { params: Params }) {
   };
   for (const e of editions) {
     const w = winnerOf.get(e.id), year = e.start_date?.slice(0, 4) ?? "";
-    if (w.players) bump(players, w.players.slug, <>{flag(w.players.country)} <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></>, year);
-    if (w.archetypes) bump(heroes, w.archetypes.slug, <Link href={`/${game}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link>, year);
-    if (w.players?.country) bump(countries, w.players.country, <>{flag(w.players.country)} {countryName(w.players.country)}</>, year);
+    if (w.players) bump(players, w.players.slug, <><Flag code={w.players.country} /> <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></>, year);
+    if (w.archetypes) bump(heroes, w.archetypes.slug, <Link href={`/${game}/archetypes/${w.archetypes.slug}`} className="hero-chip"><HeroFace hero={w.archetypes} size={24} /><span>{w.archetypes.name}</span></Link>, year);
+    if (w.players?.country) bump(countries, w.players.country, <><Flag code={w.players.country} /> {countryName(w.players.country)}</>, year);
   }
   const champs = top(players, 1000);
   const totalPlayers = editions.reduce((s, e) => s + (e.player_count ?? 0), 0);
@@ -157,9 +159,9 @@ export default async function SeriesPage({ params }: { params: Params }) {
                     <tr key={e.id}>
                       <td className="meta hide-sm">{fmtDate(e.start_date)}</td>
                       <td><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link>{e.formats?.label && <span className="meta"> · {e.formats.label}</span>}</td>
-                      <td className="hide-sm">{e.city || e.country ? <>{flag(e.country)} {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>
-                      <td><strong>{w.players ? <>{flag(w.players.country)} <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></> : "-"}</strong></td>
-                      <td>{w.archetypes ? <Link href={`/${game}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link> : "-"}{w.has_deck && <> · <Link href={`/${game}/decks/${w.id}`}>List</Link></>}</td>
+                      <td className="hide-sm">{e.city || e.country ? <><Flag code={e.country} /> {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>
+                      <td><strong>{w.players ? <><Flag code={w.players.country} /> <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></> : "-"}</strong></td>
+                      <td>{w.archetypes ? <Link href={`/${game}/archetypes/${w.archetypes.slug}`} className="hero-chip"><HeroFace hero={w.archetypes} size={24} /><span>{w.archetypes.name}</span></Link> : "-"}{w.has_deck && <> · <Link href={`/${game}/decks/${w.id}`}>List</Link></>}</td>
                       <td className="num">{fmtNum(e.player_count)}</td>
                     </tr>
                   );

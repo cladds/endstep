@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag, countryName } from "@/lib/country";
+import {countryName } from "@/lib/country";
 import { GAMES } from "@/lib/games";
 import { JsonLd, SITE, ldPlace } from "@/lib/seo";
 import { fmtDay } from "@/lib/format";
+import Flag from "@/components/Flag";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -78,7 +79,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           <div className="chips">
             <Link href={href({ country: undefined })} className={!country ? "chip on" : "chip"}>All</Link>
             {countries.map((c) => (
-              <Link key={c} href={href({ country: c })} className={country === c ? "chip on" : "chip"}>{flag(c)} {countryName(c)}</Link>
+              <Link key={c} href={href({ country: c })} className={country === c ? "chip on" : "chip"}><Flag code={c} /> {countryName(c)}</Link>
             ))}
           </div>
         </div>
@@ -99,7 +100,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   <span className="what">
                     <Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link>
                     <span className="meta">
-                      {GAMES[e.game_id]?.name ?? e.game_id} · {flag(e.country)} {[e.city, e.tiers?.label, e.formats?.label].filter(Boolean).join(" · ")}
+                      {GAMES[e.game_id]?.name ?? e.game_id} · <Flag code={e.country} /> {[e.city, e.tiers?.label, e.formats?.label].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className="meta">

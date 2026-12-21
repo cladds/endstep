@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { supabasePublic } from "@/lib/supabase/public";
-import { flag, countryName } from "@/lib/country";
+import {countryName } from "@/lib/country";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate } from "@/lib/format";
 import { unitFor } from "@/lib/games";
+import Flag from "@/components/Flag";
+import HeroFace from "@/components/HeroFace";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -43,7 +45,7 @@ export default async function TeamPage({ params }: { params: Params }) {
   const ids = (members ?? []).map((m: any) => m.player_id);
   const { data: rows } = ids.length ? await supabase
     .from("results")
-    .select("id, player_id, placement, placement_label, players(slug, name), archetypes(slug, name, game_id), events!inner(slug, name, start_date, game_id, deleted_at)")
+    .select("id, player_id, placement, placement_label, players(slug, name), archetypes(slug, name, game_id, cards(printings)), events!inner(slug, name, start_date, game_id, deleted_at)")
     .in("player_id", ids)
     .is("deleted_at", null)
     .is("events.deleted_at", null)
@@ -60,7 +62,7 @@ export default async function TeamPage({ params }: { params: Params }) {
         <tbody>
           {list.map((m) => (
             <tr key={m.id}>
-              <td>{flag(m.players?.country)} <Link href={`/players/${m.players?.slug}`}>{m.players?.name}</Link></td>
+              <td><Flag code={m.players?.country} /> <Link href={`/players/${m.players?.slug}`}>{m.players?.name}</Link></td>
               <td>{ROLE[m.role] ?? m.role}</td>
               <td className="meta">{fmtDate(m.joined_on)}</td>
               {showLeft && <td className="meta">{fmtDate(m.left_on)}</td>}
@@ -80,7 +82,7 @@ export default async function TeamPage({ params }: { params: Params }) {
       }} />
       <JsonLd data={crumbs([["Teams", "/teams"], [t.name, `/teams/${t.slug}`]])} />
       <div>
-        <p className="kicker">{flag(t.country)} {countryName(t.country) || "Team"}</p>
+        <p className="kicker"><Flag code={t.country} /> {countryName(t.country) || "Team"}</p>
         <h1>{t.name}</h1>
         <p className="meta">
           <Link href={`/edit/team/${t.id}`}>Edit</Link> · <Link href={`/edit/team_member/new?team_id=${t.id}`}>Add a member</Link>
@@ -109,7 +111,7 @@ export default async function TeamPage({ params }: { params: Params }) {
                       <td><Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link></td>
                       <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                       <td><Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link></td>
-                      <td>{r.archetypes && <Link href={`/${r.archetypes.game_id}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link>}</td>
+                      <td>{r.archetypes && <Link href={`/${r.archetypes.game_id}/archetypes/${r.archetypes.slug}`} className="hero-chip"><HeroFace hero={r.archetypes} size={24} /><span>{r.archetypes.name}</span></Link>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -124,7 +126,7 @@ export default async function TeamPage({ params }: { params: Params }) {
           <h3>{t.name}</h3>
           <dl>
             {t.short_name && <div><dt>Tag</dt><dd>{t.short_name}</dd></div>}
-            {t.country && <div><dt>Location</dt><dd>{flag(t.country)} {countryName(t.country)}</dd></div>}
+            {t.country && <div><dt>Location</dt><dd><Flag code={t.country} /> {countryName(t.country)}</dd></div>}
             {t.founded_on && <div><dt>Founded</dt><dd>{fmtDate(t.founded_on)}</dd></div>}
             {t.disbanded_on && <div><dt>Disbanded</dt><dd>{fmtDate(t.disbanded_on)}</dd></div>}
           </dl>

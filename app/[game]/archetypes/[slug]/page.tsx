@@ -9,9 +9,15 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { cardImage } from "@/lib/cards";
-import { flag } from "@/lib/country";
+
 import { fmtDate } from "@/lib/format";
 import { ColorPips } from "@/components/Mana";
+import MetaTrend from "@/components/MetaTrend";
+import HeroFace from "@/components/HeroFace";
+import { cachedArchetypeShare, safe, type ShareRow } from "@/lib/summary";
+import { buildTrend, minSample, pickMetric, type DailyRow } from "@/lib/meta-series";
+import { cachedDailyRows, cachedFormatChanges, type FormatChange } from "@/lib/meta-trend";
+import Flag from "@/components/Flag";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -44,10 +50,10 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   const muMine = ((muRows ?? []) as { x: string; y: string; wins: number; losses: number }[]).filter((m) => m.x === a.id);
   const overallMu = muMine.reduce((o, m) => ({ w: o.w + m.wins, l: o.l + m.losses }), { w: 0, l: 0 });
   const muIds = muMine.filter((m) => m.wins + m.losses >= 15).map((m) => m.y);
-  const { data: muHeroes } = muIds.length ? await supabase.from("archetypes").select("id, slug, name").in("id", muIds) : { data: [] };
+  const { data: muHeroes } = muIds.length ? await supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", muIds) : { data: [] };
   const muName = new Map((muHeroes ?? []).map((h) => [h.id, h]));
   const mu = muMine.filter((m) => m.wins + m.losses >= 15)
-    .map((m) => ({ y: m.y, n: m.wins + m.losses, pct: (100 * m.wins) / (m.wins + m.losses), name: muName.get(m.y)?.name ?? "Unknown", slug: muName.get(m.y)?.slug }))
+    .map((m) => ({ y: m.y, n: m.wins + m.losses, pct: (100 * m.wins) / (m.wins + m.losses), name: muName.get(m.y)?.name ?? "Unknown", slug: muName.get(m.y)?.slug, hero: muName.get(m.y) as any }))
     .sort((x, y) => y.pct - x.pct);
   const half = Math.min(5, Math.ceil(mu.length / 2));
   const best = mu.slice(0, half), worst = mu.slice(half).reverse().slice(0, 5);
@@ -127,6 +133,30 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   const allTime = tally(all);
   const recent = tally(all.filter((r: any) => r.events.start_date && r.events.start_date >= since));
 
+  // share of its main format at major events, monthly over 12 months, with bans and set releases marked
+  const today = new Date().toISOString().slice(0, 10);
+  const yearAgo = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const major = gameConfig(game).major.tiers;
+  const yearShare = await safe(() => cachedArchetypeShare(game, { since: yearAgo, tiers: major }), [] as ShareRow[], "hero share");
+  const mainFormat: string | undefined = a.format ?? yearShare.filter((r) => r.archetype_id === a.id && r.results > 0).sort((x, y) => y.results - x.results)[0]?.format;
+  const [daily, changes, { data: mainFormatRow }] = mainFormat ? await Promise.all([
+    safe(() => cachedDailyRows(game, mainFormat, yearAgo, major), [] as DailyRow[], "hero trend"),
+    safe(() => cachedFormatChanges(game, mainFormat, yearAgo, today), [] as FormatChange[], "format changes"),
+    supabase.from("formats").select("label").eq("game_id", game).eq("id", mainFormat).maybeSingle(),
+  ]) : [[] as DailyRow[], [] as FormatChange[], { data: null }];
+  const shareTrend = daily.length ? buildTrend(daily, { since: yearAgo, until: today, unit: "month", min: minSample(pickMetric(daily)) }) : null;
+  const mainLabel = mainFormatRow?.label ?? mainFormat ?? "";
+
+  // other versions of the same hero: names sharing the base before the comma ("Arakni" and "Arakni, Huntsman")
+  const base = a.name.split(",")[0].trim();
+  const { data: kin } = base.length > 2 ? await supabase.from("archetypes").select("id, slug, name, cards(printings)")
+    .eq("game_id", game).is("deleted_at", null).neq("id", a.id).ilike("name", `${base.replace(/[%_\\]/g, "\\$&")}%`).order("name").limit(20)
+    : { data: [] };
+  const versions = await Promise.all(((kin ?? []) as any[]).filter((k) => k.name === base || k.name.startsWith(`${base},`)).map(async (k) => {
+    const { count } = await supabase.from("results").select("id", { count: "exact", head: true }).eq("archetype_id", k.id).is("deleted_at", null);
+    return { ...k, results: count ?? 0 };
+  }));
+
   const { data: legality } = await supabase
     .from("archetype_legality")
     .select("status, formats(id, label), legality_statuses(label, sort)")
@@ -152,6 +182,16 @@ export default async function ArchetypePage({ params }: { params: Params }) {
       <div>
         {a.format && <p className="kicker">{ownFormat?.label ?? a.format} {gameConfig(game).unit}</p>}
         <h1>{a.name}{a.attributes?.colors != null && <ColorPips colors={a.attributes.colors} />}</h1>
+        {versions.length > 0 && (
+          <p className="other-versions">
+            <span className="label">Other versions</span>
+            {versions.map((v) => (
+              <Link key={v.id} href={`/${game}/archetypes/${v.slug}`} className="hero-chip">
+                <HeroFace hero={v} size={24} /><span>{v.name}</span> <span className="meta">{v.results} {v.results === 1 ? "result" : "results"}</span>
+              </Link>
+            ))}
+          </p>
+        )}
         {a.format && (
           <p className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Link href={`/${game}/meta?format=${a.format}`} className="tag format">{ownFormat?.label ?? a.format}</Link>
@@ -179,6 +219,15 @@ export default async function ArchetypePage({ params }: { params: Params }) {
         </div>
         {a.body_md && <section className="panel"><ReactMarkdown>{a.body_md}</ReactMarkdown></section>}
         <DidYouKnow scope="hero" id={a.id} />
+        {shareTrend && shareTrend.series.some((x) => x.id === a.id) && (
+          <section className="mt-section">
+            <h2>Share of {mainLabel} {shareTrend.metric === "results" ? "results" : "top 8s"}</h2>
+            <MetaTrend game={game} trend={shareTrend} compact on={[a.id]} changes={changes} unitWord={gameConfig(game).unit}
+              info={new Map([[a.id, { name: a.name, slug: a.slug, img: cardImage(a.cards?.printings) }]])}
+              label={`${a.name} share of ${mainLabel} ${shareTrend.metric === "results" ? "results" : "top 8s"} by month, last 12 months`} />
+            <p className="meta mt-caption">By week over the last 12 months, major events. <Link href={`/${game}/meta?format=${mainFormat}&period=365`}>{mainLabel} meta</Link></p>
+          </section>
+        )}
         {trend.length > 1 && (
           <>
             <h2>Top 8s over time</h2>
@@ -207,7 +256,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
                   <h3>{title}</h3>
                   <table><tbody>{list.map((m) => (
                     <tr key={m.y}>
-                      <td>{m.slug ? <Link href={`/${game}/archetypes/${m.slug}`}>{m.name}</Link> : m.name}</td>
+                      <td>{m.slug ? <Link href={`/${game}/archetypes/${m.slug}`} className="hero-chip"><HeroFace hero={m.hero} size={24} /><span>{m.name}</span></Link> : m.name}</td>
                       <td className="num"><strong>{Math.round(m.pct)}%</strong></td>
                       <td className="num meta">{m.n} matches</td>
                     </tr>
@@ -247,7 +296,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
               {wins.map((r) => (
                 <div key={r.id} className="panel">
                   <span className="place champion">1st</span>{" "}
-                  {r.players && <strong>{flag(r.players.country)} <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></strong>}
+                  {r.players && <strong><Flag code={r.players.country} /> <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></strong>}
                   <br /><Link href={`/${game}/events/${r.events.slug}`} className="meta">{r.events.name}</Link>
                   {r.has_deck && <><br /><Link href={`/${game}/decks/${r.id}`}>Decklist</Link></>}
                 </div>
@@ -257,7 +306,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
         )}
 
         <h2>Top 8 finishes</h2>
-        <div className="table-wrap">
+        {results.length > 0 && <div className="table-wrap">
           <table>
             <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Player</th><th>Deck</th></tr></thead>
             <tbody>
@@ -266,13 +315,13 @@ export default async function ArchetypePage({ params }: { params: Params }) {
                   <td className="meta">{fmtDate(r.events.start_date)}</td>
                   <td><Link href={`/${game}/events/${r.events.slug}`}>{r.events.name}</Link><br /><span className="meta">{r.events.tiers?.label}</span></td>
                   <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
-                  <td>{r.players && <>{flag(r.players.country)} <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></>}</td>
+                  <td>{r.players && <><Flag code={r.players.country} /> <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></>}</td>
                   <td>{r.has_deck && <Link href={`/${game}/decks/${r.id}`}>Decklist</Link>}{r.colors != null && <ColorPips colors={r.colors} />}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         {!results.length && <p className="meta">No top 8s on record yet.</p>}
       </div>
       <div>
@@ -294,7 +343,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
             <ul className="infobox-history">
               {topPilots.map(({ p, top8, wins }) => (
                 <li key={p.slug}>
-                  <span>{flag(p.country)} <Link href={`/players/${p.slug}`}>{p.name}</Link></span>
+                  <span><Flag code={p.country} /> <Link href={`/players/${p.slug}`}>{p.name}</Link></span>
                   <span className="meta">{wins ? `${wins} ${wins === 1 ? "win" : "wins"} · ` : ""}{top8} top 8</span>
                 </li>
               ))}

@@ -2,11 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { gameConfig, cap } from "@/lib/games";
-import { flag, money } from "@/lib/country";
+import {money } from "@/lib/country";
 import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { gameRecords, gameStats, safe, type RecordBoard } from "@/lib/summary";
+import Flag from "@/components/Flag";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -111,7 +112,7 @@ export default async function Records({ params }: { params: Params }) {
 
   const person = (id: string) => {
     const p = who.get(id);
-    return p ? <>{flag(p.country)} <Link href={`/players/${p.slug}`}>{p.name}</Link></> : <span className="meta">Unknown</span>;
+    return p ? <><Flag code={p.country} /> <Link href={`/players/${p.slug}`}>{p.name}</Link></> : <span className="meta">Unknown</span>;
   };
   const board = (title: string, note: string, list: P[], value: (p: P) => React.ReactNode, col: string) => list.length > 0 && (
     <section>
@@ -160,7 +161,7 @@ export default async function Records({ params }: { params: Params }) {
                 {biggest.map((e, i) => (
                   <tr key={e.id} className={i === 0 ? "row-win" : undefined}>
                     <td className="num">{i + 1}</td>
-                    <td>{flag(e.country)} <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></td>
+                    <td><Flag code={e.country} /> <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></td>
                     <td><Link href={`/${game}/series/${e.tier}`}>{e.tiers?.label ?? e.tier}</Link></td>
                     <td className="meta">{fmtDate(e.start_date)}</td>
                     <td className="num">{fmtNum(e.player_count)}</td>

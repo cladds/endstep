@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
-import { flag } from "@/lib/country";
+
 import { thisYear, topOfYear } from "@/lib/wrapped";
 import WrappedSearch from "@/components/WrappedSearch";
+import Flag from "@/components/Flag";
 
 export const revalidate = 3600;
 
@@ -32,7 +33,7 @@ export default async function WrappedLanding() {
             <tbody>{top.map((p, i) => (
               <tr key={p.slug}>
                 <td className="meta">{i + 1}</td>
-                <td>{flag(p.country)} <Link href={`/players/${p.slug}`}>{p.name}</Link></td>
+                <td><Flag code={p.country} /> <Link href={`/players/${p.slug}`}>{p.name}</Link></td>
                 <td><strong>{p.tops}</strong></td>
                 <td>{p.wins || ""}</td>
                 <td><Link href={`/players/${p.slug}/wrapped/${YEAR}`}>Wrapped</Link></td>

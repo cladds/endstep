@@ -2,8 +2,8 @@ import Link from "next/link";
 import { gameConfig } from "@/lib/games";
 import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
-import { cardImage } from "@/lib/cards";
-import { flag } from "@/lib/country";
+import HeroFace from "@/components/HeroFace";
+import Flag from "@/components/Flag";
 import { fmtDate, fmtNum } from "@/lib/format";
 import AutoSubmitForm from "@/components/AutoSubmitForm";
 
@@ -134,11 +134,8 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   };
 
   const Place = ({ r }: { r: any }) => <span className={`place${r.placement === 1 ? " champion" : ""}`}>{placementLabel(r.placement, r.placement_label)}</span>;
-  const Art = ({ a }: { a: any }) => {
-    const img = cardImage(a?.cards?.printings);
-    return img ? <img src={img} alt="" loading="lazy" /> : <span className="dr-art-empty" aria-hidden />;
-  };
-  const Player = ({ p }: { p: any }) => <Link href={`/players/${p?.slug}`} className="dr-player">{flag(p?.country)} {p?.name}</Link>;
+  const Art = ({ a, size = 32 }: { a: any; size?: number }) => <HeroFace hero={a ?? { name: "?" }} size={size} />;
+  const Player = ({ p }: { p: any }) => <Link href={`/players/${p?.slug}`} className="dr-player"><Flag code={p?.country} /> {p?.name}</Link>;
   const lists = (n: number) => `${n} ${n === 1 ? "list" : "lists"}`;
 
   // whole-deck TCGplayer cart; /go builds the Mass Entry link from the result id
@@ -234,7 +231,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
               <h2><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></h2>
               <p className="meta">
                 <span>{fmtDate(e.start_date)}</span>
-                {e.country && <span>{flag(e.country)}</span>}
+                {e.country && <span><Flag code={e.country} /></span>}
                 {e.tiers?.label && <span className="tag tier">{e.tiers.label}</span>}
                 {e.formats?.label && <span className="tag format">{e.formats.label}</span>}
                 {e.player_count ? <span>{fmtNum(e.player_count)} players</span> : null}
@@ -254,7 +251,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
       {byHero && heroGroups.map(({ hero: h, lists: rows, wins }) => (
         <section key={h.id} className="deck-event">
           <header className="deck-hero-head">
-            <Art a={h} />
+            <Art a={h} size={48} />
             <span>
               <h2><Link href={`/${game}/archetypes/${h.slug}`}>{h.name}</Link></h2>
               <p className="meta">

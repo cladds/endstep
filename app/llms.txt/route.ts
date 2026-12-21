@@ -16,7 +16,7 @@ export function GET() {
 - [About](https://endstep.wiki/about)
 
 ## Data
-- Sitemap: https://endstep.wiki/sitemap.xml
+- Sitemaps: https://endstep.wiki/sitemap/0.xml (pages), /sitemap/1.xml (players), /sitemap/2.xml (cards), /sitemap/3.xml (decks)
 - Every result links to its published source. Edits are moderated and versioned.
 `;
   return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });
