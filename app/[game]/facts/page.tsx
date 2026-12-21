@@ -28,7 +28,8 @@ export default async function Facts({ params }: { params: Params }) {
   const { data: g } = await supabasePublic().from("games").select("id").eq("id", game).maybeSingle();
   if (!g) notFound();
   const c = gameConfig(game);
-  const facts = await cachedGameFacts(game);
+  // a slow database shows an empty page for this hour rather than an error
+  const facts = await cachedGameFacts(game).catch((e) => { console.error(`facts page ${game}: ${e.message}`); return []; });
   const today = pickDaily(facts, 1, `game:${game}`)[0];
 
   const groups = new Map<string, Fact[]>();
@@ -40,7 +41,7 @@ export default async function Facts({ params }: { params: Params }) {
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Facts", `/${game}/facts`]])} />
       <p className="kicker">{c.name}</p>
       <h1>Facts</h1>
-      <p className="meta">Worked out from the results on Endstep and updated every hour. Each fact links to the page behind it. Facts only count what is on record here, so a missing event can change one: <Link href="/about">help fill the gaps</Link>.</p>
+      <p className="meta">Updated every hour from the results on Endstep. A missing event can change a fact: <Link href="/about">help fill the gaps</Link>.</p>
 
       {today && (
         <div className="dyk">

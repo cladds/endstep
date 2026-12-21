@@ -85,10 +85,13 @@ async function range(make: () => any, from: number) {
 }
 
 async function all<T>(make: () => any): Promise<T[]> {
-  const first = await range(make, 0);
-  const total: number = first.count ?? (first.data ?? []).length;
-  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => range(make, (i + 1) * 1000)));
-  return [first, ...rest].flatMap((r) => (r.data ?? []) as T[]);
+  // pages of 1000 in waves of 4, no row counts: counting a joined 30k-row query on every page timed out
+  const out: T[] = [];
+  for (let from = 0; ; from += 4000) {
+    const pages = await Promise.all([0, 1, 2, 3].map((i) => range(make, from + i * 1000)));
+    for (const r of pages) out.push(...((r.data ?? []) as T[]));
+    if (pages.some((r) => (r.data ?? []).length < 1000)) return out;
+  }
 }
 
 async function people(db: Db, ids: string[]): Promise<Map<string, Person>> {
@@ -136,11 +139,11 @@ type GameData = {
 async function loadGame(db: Db, game: string): Promise<GameData> {
   const t = today();
   const [events, results, archs] = await Promise.all([
-    all<Ev>(() => db.from("events").select("id, slug, name, tier, start_date, player_count, country, prize_payouts", { count: "exact" })
+    all<Ev>(() => db.from("events").select("id, slug, name, tier, start_date, player_count, country, prize_payouts")
       .eq("game_id", game).is("deleted_at", null).not("start_date", "is", null).lte("start_date", t).order("id")),
-    all<Res>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(game_id, deleted_at)", { count: "exact" })
+    all<Res>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(game_id, deleted_at)")
       .is("deleted_at", null).eq("events.game_id", game).is("events.deleted_at", null).order("id")),
-    all<Arch>(() => db.from("archetypes").select("id, slug, name", { count: "exact" }).eq("game_id", game).is("deleted_at", null).order("id")),
+    all<Arch>(() => db.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("id")),
   ]);
   const byEvent = new Map<string, Res[]>();
   for (const r of results) byEvent.set(r.event_id, [...(byEvent.get(r.event_id) ?? []), r]);
@@ -327,7 +330,7 @@ function gameDrafts(d: GameData): Draft[] {
   if (gap.n >= 365 && gap.a && gap.b) {
     const a = hero(gap.h), A = gap.a, B = gap.b;
     if (a) out.push({ key: `${unit}-longest-gap`, kind: "hero-longest-gap", category: H, weight: 3, build: () => ({
-      text: `${a.name} went ${num(gap.n)} days between major wins, from ${A.name} to ${B.name}. That is the longest gap for any ${unit}.`, href: heroLink(a),
+      text: `${a.name} went ${num(gap.n)} days between major wins, from ${A.name} to ${B.name}, the longest gap for any ${unit}.`, href: heroLink(a),
     }) });
   }
 
@@ -591,7 +594,7 @@ type PMatch = { event_id: string; stage: string; round: number | null; player_a:
 export async function playerFacts(db: Db, playerId: string): Promise<Fact[]> {
   const [{ data: me }, res, { data: mrows }, { data: ratings }] = await Promise.all([
     db.from("players").select("id, slug, name, country").eq("id", playerId).maybeSingle(),
-    all<PRes>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(id, slug, name, tier, start_date, player_count, country, prize_payouts, game_id, deleted_at), archetypes(id, slug, name)", { count: "exact" })
+    all<PRes>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(id, slug, name, tier, start_date, player_count, country, prize_payouts, game_id, deleted_at), archetypes(id, slug, name)")
       .eq("player_id", playerId).is("deleted_at", null).is("events.deleted_at", null).order("id")),
     db.from("matches").select("event_id, stage, round, player_a, player_b, winner, result, events!inner(game_id, slug, name, start_date)")
       .is("deleted_at", null).not("player_b", "is", null).or(`player_a.eq.${playerId},player_b.eq.${playerId}`).limit(3000),
@@ -711,8 +714,8 @@ export async function playerFacts(db: Db, playerId: string): Promise<Fact[]> {
         if (o) add({ key: `${key}${sfx}`, kind, category: "Rivals", weight, href: `${self}/vs/${o.slug}`, text: text(o.name, record(t.w, t.l, t.d)) });
       };
       const n = (t: { w: number; l: number; d: number }) => t.w + t.l + t.d;
-      rival(most[0], most[1], "rival-most-played", "rival", (o, rec) => `${P.name} has met ${o} ${n(most[1])} times, more than any other opponent. Record: ${rec}.`, 3);
-      if (nem && nem[0] !== most[0]) rival(nem[0], nem[1], "rival-nemesis", "nemesis", (o, rec) => `${o} has the better of ${P.name}: ${P.name} is ${rec} against them.`, 2);
+      rival(most[0], most[1], "rival-most-played", "rival", (o, rec) => `${P.name} has met ${o} ${n(most[1])} times, more than any other opponent, and is ${rec} against them.`, 3);
+      if (nem && nem[0] !== most[0]) rival(nem[0], nem[1], "rival-nemesis", "nemesis", (o, rec) => `${P.name} is ${rec} against ${o}, who has the better of them.`, 2);
       if (best && best[0] !== most[0]) rival(best[0], best[1], "rival-best", "best-rival", (o, rec) => `${P.name} is ${rec} against ${o}.`, 2);
     }
 
@@ -757,12 +760,12 @@ export async function heroFacts(db: Db, archetypeId: string): Promise<Fact[]> {
   const t = today();
 
   const [res, hm] = await Promise.all([
-    all<PRes & { players: Person | null }>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(id, slug, name, tier, start_date, player_count, country, prize_payouts, game_id, deleted_at), players(id, slug, name, country)", { count: "exact" })
+    all<PRes & { players: Person | null }>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, events!inner(id, slug, name, tier, start_date, player_count, country, prize_payouts, game_id, deleted_at), players(id, slug, name, country)")
       .eq("archetype_id", archetypeId).is("deleted_at", null).is("events.deleted_at", null).order("id")),
     // this hero's matches, counted here rather than by the game-wide hero_matchups RPC (same rules:
     // both heroes known, no byes, mirrors kept apart)
     all<{ archetype_a: string; archetype_b: string; player_a: string; winner: string | null }>(() => db.from("matches")
-      .select("id, archetype_a, archetype_b, player_a, winner, events!inner(deleted_at)", { count: "exact" })
+      .select("id, archetype_a, archetype_b, player_a, winner, events!inner(deleted_at)")
       .is("deleted_at", null).is("events.deleted_at", null).not("player_b", "is", null).not("archetype_a", "is", null).not("archetype_b", "is", null)
       .or(`archetype_a.eq.${archetypeId},archetype_b.eq.${archetypeId}`).order("id")),
   ]);
@@ -856,7 +859,7 @@ export async function eventFacts(db: Db, eventId: string): Promise<Fact[]> {
   const add = (f: Omit<Fact, "scope">) => out.push({ ...f, scope: "event" });
 
   const [res, { data: mrows }, { data: post }] = await Promise.all([
-    all<ERes>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, players(id, slug, name, country), archetypes(id, slug, name)", { count: "exact" })
+    all<ERes>(() => db.from("results").select("player_id, event_id, archetype_id, placement, wins, losses, draws, prize_usd, players(id, slug, name, country), archetypes(id, slug, name)")
       .eq("event_id", eventId).is("deleted_at", null).order("id")),
     db.from("matches").select("stage, round, player_a, player_b, winner, result").eq("event_id", eventId).is("deleted_at", null).limit(5000),
     db.from("rating_history").select("player_id, rating").eq("event_id", eventId).order("rating", { ascending: false }).limit(1000),
