@@ -24,6 +24,7 @@ create or replace function public.toggle_follow(p_kind text, p_target text)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare
   me uuid := auth.uid();
+  found_target boolean;
 begin
   if me is null then raise exception 'Sign in to follow.'; end if;
 
@@ -33,19 +34,21 @@ begin
   end if;
 
   if (select count(*) from follows where user_id = me and created_at > now() - interval '1 day') >= 500 then
-    raise exception 'That''s a lot of follows for one day. Try again tomorrow.';
+    raise exception 'Too many follows for one day. Try again tomorrow.';
   end if;
   if (select count(*) from follows where user_id = me) >= 5000 then
     raise exception 'You follow 5,000 things already. Unfollow some first.';
   end if;
 
-  if not case p_kind
+  -- plpgsql ends an IF condition at the first THEN, so the CASE goes in a variable
+  found_target := case p_kind
     when 'player' then exists (select 1 from players where id::text = p_target and deleted_at is null)
     when 'archetype' then exists (select 1 from archetypes where id::text = p_target and deleted_at is null)
     when 'event' then exists (select 1 from events where id::text = p_target and deleted_at is null)
     when 'game' then exists (select 1 from games where id = p_target)
     else false
-  end then
+  end;
+  if not found_target then
     raise exception 'Nothing to follow there.';
   end if;
 
