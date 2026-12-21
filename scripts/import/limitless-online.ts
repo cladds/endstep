@@ -19,6 +19,7 @@ import { createHash } from "node:crypto";
 import { normalise, slugify, uniqueSlug } from "../../lib/import/core.ts";
 import { country2 } from "../../lib/import/limitless.ts";
 import { get, stats, type LPairing, type LStanding, type LTournament } from "./sources/limitless.ts";
+import { leaderArchetypeId } from "../../lib/import/op-leaders.ts";
 
 const SUPABASE = "https://obvrbaratzkcctwjnoop.supabase.co";
 const ANON = "sb_publishable_ARDQX-ekKG9WHZ-_L9CdFw_BYDN74Tp"; // public key, read only
@@ -158,7 +159,10 @@ async function main() {
       let archetypeId: string | null = null;
       // "other" is Limitless's bucket for unclassified lists, not a deck
       if (s.deck?.name && s.deck.id !== "other" && !d.multideck) {
-        archetypeId = deckBy.get(`id:${s.deck.id}`) ?? deckBy.get(`name:${normalise(s.deck.name)}`) ?? null;
+        // One Piece: Limitless deck ids are leader card ids (e.g. OP18-021), so use the leader archetype
+        // created from the card data (scripts/import/op-cards.ts writes op-leaders.sql; apply that first).
+        if (game === "op" && /^[A-Z]{2,4}\d{0,2}-\d{3}$/i.test(s.deck.id)) archetypeId = leaderArchetypeId(s.deck.id);
+        archetypeId ??= deckBy.get(`id:${s.deck.id}`) ?? deckBy.get(`name:${normalise(s.deck.name)}`) ?? null;
         if (!archetypeId) {
           const dk = `limitless:play:deck:${g.api}:${s.deck.id}`;
           archetypeId = keyId(dk);
