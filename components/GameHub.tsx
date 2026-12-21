@@ -3,6 +3,7 @@ import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { GAMES, gameConfig } from "@/lib/games";
+import DidYouKnow from "@/components/DidYouKnow";
 
 // Premier tiers per game: these feed "latest champion" on the game hub and homepage.
 export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entries(GAMES).map(([id, c]) => [id, c.major.tiers]));
@@ -168,6 +169,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
         </div>
 
         <aside>
+          <DidYouKnow scope="game" id={GAME} game={GAME} count={2} />
           {nextUp && nextUp.length > 0 && (
             <section className="panel">
               <h3>Next up</h3>

@@ -11,6 +11,7 @@ import { eventSummary } from "@/lib/eventSummary";
 import LinksPanel from "@/components/LinksPanel";
 import EventRounds from "@/components/EventRounds";
 import { ROUND_SELECT } from "@/lib/round-select";
+import DidYouKnow from "@/components/DidYouKnow";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -147,6 +148,7 @@ export default async function EventPage({ params }: { params: Params }) {
         )}
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link> · <Link href={`/${game}/events/${slug}/upload`}>Upload a TCG+ CSV</Link></p>
 
+        <DidYouKnow scope="event" id={event.id} />
         <h2>Standings</h2>
         {(results ?? []).some((r: any) => r.placement != null && r.placement <= 8) && <p className="meta">Share the top 8: <a href={`/${game}/events/${event.slug}/top8.png`} download>image</a></p>}
         <div className="table-wrap">
