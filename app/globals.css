@@ -628,3 +628,12 @@ button.react.on { background: var(--champion); color: var(--black); border-color
   .site-menu .theme-toggle { width: auto; height: 44px; padding: 0 14px; gap: 10px; grid-auto-flow: column; justify-self: start; align-self: flex-start; font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
   .site-menu .theme-toggle .tt-text { display: inline; }
 }
+
+/* Status pages (error, 404) */
+.status-page { max-width: 640px; margin: 64px auto 96px; padding: 0 4px; }
+.status-page h1 { margin: 4px 0 12px; }
+.status-code { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 20px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.status-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 20px; }
+.status-actions a { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.status-search { margin: 16px 0 4px; max-width: 420px; }
+.status-search input { width: 100%; }
