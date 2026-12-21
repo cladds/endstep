@@ -885,7 +885,11 @@ button.ph-share:hover { background: var(--red); filter: none; }
 .ph-k b { color: var(--fg); }
 
 .rating-badge { display: grid; grid-template-columns: auto auto; align-items: end; gap: 2px 12px; min-width: 176px; padding: 12px 16px 14px; background: var(--header-bg); color: var(--white); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--header-rule); }
-.rating-badge:hover { text-decoration: none; box-shadow: inset 0 -3px 0 var(--red), inset 0 0 0 1px var(--header-rule); }
+.rating-badge a { color: inherit; }
+.rating-badge .rb-num:hover { text-decoration: none; color: var(--yellow); }
+.rb-k { display: flex; justify-content: space-between; gap: 12px; }
+.rb-help { font-weight: 600; letter-spacing: 0.04em; text-decoration: underline; text-underline-offset: 2px; }
+.rb-help:hover { color: var(--white); }
 .rb-k { grid-column: 1 / -1; font-family: var(--display); font-weight: 700; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--nav-off); }
 .rb-num { font-family: var(--display); font-weight: 800; font-style: italic; font-size: 48px; line-height: 0.9; font-variant-numeric: tabular-nums; }
 .rb-sub { display: flex; flex-direction: column; gap: 1px; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nav-off); font-variant-numeric: tabular-nums; }
@@ -1201,3 +1205,12 @@ table:has(> tbody:empty) > thead, .table-wrap:has(> table > tbody:empty) { displ
   .site-menu .nav-group + .nav-group { border-left: 0; }
   .site-menu .nav-more .nav-group ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 }
+
+/* Player page tidy: numbers fit their tile, names wrap to two lines instead of cutting off */
+.stats .stat { container-type: inline-size; min-width: 0; }
+.stats .stat-num { white-space: nowrap; }
+.stats .stat-num-long { font-size: clamp(22px, 25cqi, 44px); }
+.phh-name, .tr-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.1; }
+.trophies li a { height: auto; min-height: 28px; padding-top: 2px; padding-bottom: 2px; }
+.badges { gap: 6px 6px; }
+.badge-n { opacity: .6; font-variant-numeric: tabular-nums; }

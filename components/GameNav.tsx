@@ -21,7 +21,7 @@ export default function GameNav({ games }: { games: NavGame[] }) {
   // main row: the six things people come for; everything else is grouped under More
   const links: [string, string][] = [
     [`/${g}/events`, "Events"], [`/${g}/meta`, "Meta"], [`/${g}/decks`, "Decks"],
-    [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"],
+    [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], [`/${g}/players`, "Players"],
     // ratings and matchups need round-by-round matches (FaB has them; Pokémon doesn't yet)
     ...(gameConfig(g).matches ? ([[`/${g}/ratings`, "Ratings"]] as [string, string][]) : []),
   ];

@@ -27,6 +27,7 @@ const config: NextConfig = {
       { source: "/:game/events", headers: cdn(900) },
       { source: "/:game/matchups", headers: cdn(3600) },
       { source: "/events", headers: cdn(1800) },
+      { source: "/:game/players", headers: cdn(900) },
       { source: "/players", headers: cdn(900) },
       { source: "/search", headers: cdn(300) },
       { source: "/sitemap/:id", headers: cdn(86400) },

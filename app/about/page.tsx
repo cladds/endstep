@@ -26,7 +26,7 @@ export default async function About() {
       <h2>What's on it</h2>
       <ul>
         <li><Link href="/fab/events">Events</Link>: {n(e)} tournaments with standings, top cuts, prize payouts and coverage.</li>
-        <li><Link href="/players">Players</Link>: {n(p)} player pages with results, earnings, teams and head-to-head history.</li>
+        <li><Link href="/fab/players">Players</Link>: {n(p)} player pages with results, earnings, teams and head-to-head history.</li>
         <li><Link href="/fab/decks">Decklists</Link>: {n(d)} full decklists.</li>
         <li><Link href="/fab/meta">Meta</Link>: which heroes and decks are making top 8s and winning, by format and period.</li>
         <li><Link href="/fab/watch">Watch</Link>: official coverage and VODs, linked to the events they cover.</li>

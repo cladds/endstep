@@ -27,15 +27,15 @@ export default async function RatingBadge({ game, playerId, trend = [] }: { game
   if (!got) return null;
   const { r, rank } = got;
   return (
-    <Link href={`/${game}/ratings`} className="rating-badge" title="Endstep rating (Glicko-2)">
-      <span className="rb-k">Rating</span>
-      <span className="rb-num">{Math.round(r.rating)}</span>
+    <div className="rating-badge">
+      <span className="rb-k">Rating <Link href={`/${game}/ratings/how-it-works`} className="rb-help">How it works</Link></span>
+      <Link href={`/${game}/ratings`} className="rb-num" title="Ratings board">{Math.round(r.rating)}</Link>
       <span className="rb-sub">
-        {rank != null && <b>#{rank}</b>}
-        <span>±{Math.round(r.rd)}</span>
-        {r.peak_rating != null && <span>Peak {Math.round(r.peak_rating)}</span>}
+        {rank != null && <b title="Rank on the ratings board">#{rank}</b>}
+        <span title="How sure the rating is: smaller is surer">±{Math.round(r.rd)}</span>
+        {r.peak_rating != null && <span title="Highest rating while listed">Peak {Math.round(r.peak_rating)}</span>}
       </span>
       {trend.length > 1 && <Sparkline values={trend} width={132} height={30} className="rb-spark" label={`Rating over the last ${trend.length} events`} />}
-    </Link>
+    </div>
   );
 }

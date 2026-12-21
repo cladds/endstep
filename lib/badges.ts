@@ -10,16 +10,19 @@ export function badgesFor(results: R[], winnings: number): Badge[] {
   const byGame = new Map<string, R[]>();
   for (const r of results) byGame.set(r.events.game_id, [...(byGame.get(r.events.game_id) ?? []), r]);
 
+  // name the game only when the player has results in more than one
+  const multi = byGame.size > 1;
   for (const [game, rs] of byGame) {
     const cfg = gameConfig(game);
+    const g = multi ? `${cfg.name} ` : "";
     for (const c of cfg.champions) {
       const n = rs.filter((r) => r.placement === 1 && r.events.tier === c.tier).length;
       if (n) out.push({ id: `${game}-${c.tier}-win`, label: c.label.replace(/s$/, "").replace(/Champions$/, "Champion"), count: n, tone: "gold" });
     }
     const topTiers = new Set(cfg.top.tiers);
     const majorTops = rs.filter((r) => r.placement != null && r.placement > 1 && r.placement <= 8 && topTiers.has(r.events.tier)).length;
-    if (majorTops) out.push({ id: `${game}-major-top8`, label: `${cfg.name} major top 8`, count: majorTops, tone: "silver" });
-    if (rs.some((r) => r.events.tier === "world_championship")) out.push({ id: `${game}-worlds`, label: `${cfg.name} Worlds competitor`, tone: "plain" });
+    if (majorTops) out.push({ id: `${game}-major-top8`, label: multi ? `${cfg.name} major top 8` : "Major top 8", count: majorTops, tone: "silver" });
+    if (rs.some((r) => r.events.tier === "world_championship")) out.push({ id: `${game}-worlds`, label: `${g}Worlds competitor`, tone: "plain" });
   }
 
   const tops = results.filter((r) => r.placement != null && r.placement <= 8).length;

@@ -84,7 +84,7 @@ export default async function Following() {
     return (
       <section style={{ maxWidth: 640 }}>
         <h1>Following</h1>
-        <p>You don&apos;t follow anyone yet. Hit Follow on a <Link href="/players">player</Link>, hero or <Link href="/events">event</Link> page and their results land here.</p>
+        <p>You don&apos;t follow anyone yet. Hit Follow on a <Link href="/fab/players">player</Link>, hero or <Link href="/events">event</Link> page and their results land here.</p>
       </section>
     );
   }

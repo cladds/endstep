@@ -11,7 +11,7 @@ import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
 import PlayerHeader from "@/components/PlayerHeader";
-import { safe } from "@/lib/summary";
+import { gamesList, safe } from "@/lib/summary";
 import { sparkSeries } from "@/lib/ratings-trend";
 import PlayerClaimBits, { ClaimPendingNote } from "@/components/PlayerClaimBits";
 import { badgesFor } from "@/lib/badges";
@@ -28,11 +28,17 @@ type Params = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = supabasePublic();
-  const { data: s } = await supabase.from("player_stats").select("name, country, results, wins, top8s, winnings").eq("slug", slug).maybeSingle();
+  const { data: s } = await supabase.from("player_stats").select("id, name, country, results, wins, top8s, winnings").eq("slug", slug).maybeSingle();
   if (!s) return { title: "Player" };
+  // name the games they actually play, most results first (one indexed read by player_id)
+  const { data: played } = await supabase.from("player_game_stats").select("game_id, results").eq("player_id", s.id).order("results", { ascending: false });
+  const live = new Set((await safe(gamesList, [], "games")).filter((g) => g.is_active).map((g) => g.id));
+  const gameIds = (played ?? []).map((g) => g.game_id as string).filter((g) => live.has(g));
+  const gameNames = gameIds.map((g) => gameConfig(g).name).join(" and ");
   const bits = [s.wins ? `${s.wins} ${s.wins === 1 ? "win" : "wins"}` : null, s.top8s ? `${s.top8s} top 8${s.top8s === 1 ? "" : "s"}` : null, Number(s.winnings) > 0 ? `${money(Number(s.winnings))} in winnings` : null].filter(Boolean);
-  const description = `${s.name}${s.country ? ` (${countryName(s.country)})` : ""}: Flesh and Blood tournament results${bits.length ? `, ${bits.join(", ")}` : ""}. Heroes played, decklists and event history.`;
-  return { title: s.name, description, alternates: { canonical: `/players/${slug}` }, openGraph: { title: s.name, description, type: "profile" } };
+  const description = `${s.name}${s.country ? ` (${countryName(s.country)})` : ""}: ${gameNames ? `${gameNames} tournament` : "Tournament"} results${bits.length ? `, ${bits.join(", ")}` : ""}. ${unitFor(gameIds, true)} played, decklists and event history.`;
+  return { title: s.name, description, alternates: { canonical: `/players/${slug}` }, openGraph: { title: s.name, description, type: "profile" },
+    ...(gameIds.length ? {} : { robots: { index: false } }) };
 }
 
 export default async function PlayerPage({ params }: { params: Params }) {
@@ -48,7 +54,11 @@ export default async function PlayerPage({ params }: { params: Params }) {
     .eq("player_id", p.id)
     .is("deleted_at", null)
     .is("events.deleted_at", null);
-  const results: any[] = (rows ?? []).sort((a: any, b: any) => (b.events.start_date ?? "").localeCompare(a.events.start_date ?? ""));
+  // hidden preview games (Magic) stay off profiles of players who have live results;
+  // a preview-only player still sees their own results, and the page is noindex (see metadata)
+  const live = new Set((await safe(gamesList, [], "games")).filter((g) => g.is_active).map((g) => g.id));
+  const liveRows = (rows ?? []).filter((r: any) => live.has(r.events.game_id));
+  const results: any[] = (liveRows.length ? liveRows : rows ?? []).sort((a: any, b: any) => (b.events.start_date ?? "").localeCompare(a.events.start_date ?? ""));
 
   const wins = results.filter((r) => r.placement === 1).length;
   const tops = results.filter((r) => r.placement != null && r.placement <= 8).length;
@@ -112,7 +122,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
       },
     }} />
   );
-  const ldCrumbs = <JsonLd data={crumbs([["Players", "/players"], [p.name, `/players/${p.slug}`]])} />;
+  const ldCrumbs = <JsonLd data={crumbs([["Players", `/${results[0]?.events.game_id ?? "fab"}/players`], [p.name, `/players/${p.slug}`]])} />;
   return (
     <div className="grid">
       {ld}
@@ -131,7 +141,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
           <div className={wins ? "stat stat-gold" : "stat"}><span className="stat-num">{wins}</span><span className="label">Wins</span></div>
           <div className="stat"><span className="stat-num">{tops}</span><span className="label">Top 8s</span></div>
           <div className="stat"><span className="stat-num">{results.length}</span><span className="label">Results</span></div>
-          {winnings > 0 && <div className="stat"><span className="stat-num">{money(winnings)}</span><span className="label">Winnings</span></div>}
+          {winnings > 0 && <div className="stat"><span className={money(winnings).length > 5 ? "stat-num stat-num-long" : "stat-num"}>{money(winnings)}</span><span className="label">Winnings</span></div>}
           {best && <div className="stat"><span className="stat-num">{placementLabel(best.placement, best.placement_label)}</span><span className="label">Best finish</span></div>}
         </div>
 

@@ -14,7 +14,7 @@ export default function NotFound() {
         <Link href="/fab">Flesh and Blood</Link>
         <Link href="/ptcg">Pokémon</Link>
         <Link href="/events">Event calendar</Link>
-        <Link href="/players">Players</Link>
+        <Link href="/fab/players">Players</Link>
       </p>
     </div>
   );

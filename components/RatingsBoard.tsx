@@ -214,6 +214,7 @@ export default async function RatingsBoard({ game, country }: { game: string; co
       <p className="meta rk-note">
         Glicko-2, updated after each paper event. Listed with {MIN_MATCHES}+ matches and ±{MAX_RD} or less:
         {" "}{view.length.toLocaleString()} {cc ? `of ${rows.length.toLocaleString()} ` : ""}players.
+        {" "}<Link href={`/${game}/ratings/how-it-works`}>How ratings work</Link>
       </p>
 
       {tiles.length > 1 && (
