@@ -12,8 +12,11 @@
 const JOBS: Record<string, string> = {
   cards: "../../netlify/functions/sync-cards.mts",
   "pokemon-cards": "../../netlify/functions/sync-pokemon-cards.mts",
+  "ygo-cards": "../../netlify/functions/sync-ygo-cards.mts", // draft: not in the GitHub Actions schedule yet
+  "mtg-cards": "../../netlify/functions/sync-mtg-cards.mts", // not in the workflow yet
   limitless: "../../netlify/functions/sync-limitless.mts",
   videos: "../../netlify/functions/sync-videos.mts",
+  news: "../../netlify/functions/sync-news.mts",
   digest: "../../netlify/functions/weekly-digest.mts",
 };
 
