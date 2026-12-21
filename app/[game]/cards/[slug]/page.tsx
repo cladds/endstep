@@ -1,3 +1,4 @@
+import { cache } from "react";
 import PokemonText from "@/components/PokemonText";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import { searchName } from "@/lib/affiliate";
 import { placementLabel } from "@/lib/types";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
+import { fmtDate, fmtNum } from "@/lib/format";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -15,7 +17,8 @@ type Params = Promise<{ game: string; slug: string }>;
 const STATUS: Record<string, string> = { legal: "Legal", banned: "Banned", suspended: "Suspended", living_legend: "Living Legend", not_legal: "Not legal", restricted: "Restricted" };
 const RARITY: Record<string, string> = { C: "Common", R: "Rare", S: "Super Rare", M: "Majestic", L: "Legendary", F: "Fabled", T: "Token", P: "Promo", B: "Basic", V: "Marvel", E: "Expansion Slot" };
 
-async function load(game: string, slug: string) {
+// metadata and page both call this: cache() makes it one set of queries per render
+const load = cache(async (game: string, slug: string) => {
   const supabase = supabasePublic();
   let card: any = null, siblings: any[] = [];
   if (game === "fab") {
@@ -25,11 +28,16 @@ async function load(game: string, slug: string) {
     card = siblings.find((c) => cardSlug(game, c) === slug) ?? null;
   } else {
     const id = slug.split("-").slice(0, 2).join("-");
-    const { data } = await supabase.from("cards").select("*").eq("game_id", game).ilike("id", id).maybeSingle();
-    card = data;
+    // slugs are lowercased; ids are mostly lowercase, some "bw11-RC1", "xyp-XY67a", "OP01-016". Exact
+    // candidates use the primary key (ilike scanned every card, and crawlers ask for thousands of these)
+    const [set, local = ""] = [id.slice(0, id.indexOf("-")), id.slice(id.indexOf("-") + 1)];
+    const up = local.toUpperCase();
+    const ids = [...new Set([id, `${set}-${up}`, `${set}-${up.replace(/[A-Z]$/, (c) => c.toLowerCase())}`, id.toUpperCase()])];
+    const { data } = await supabase.from("cards").select("*").eq("game_id", game).in("id", ids).limit(1);
+    card = data?.[0] ?? null;
   }
   return { supabase, card, siblings };
-}
+});
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
@@ -79,7 +87,7 @@ export default async function CardPage({ params }: { params: Params }) {
         <h2>Played in</h2>
         {totalDecks ? (
           <>
-            <p className="meta">{totalDecks} tournament decklist{totalDecks === 1 ? "" : "s"} we hold run this card.</p>
+            <p className="meta">{fmtNum(totalDecks)} tournament decklist{totalDecks === 1 ? "" : "s"} on Endstep {totalDecks === 1 ? "runs" : "run"} this card.</p>
             <ul className="meta-bars">
               {usage!.map((u: any) => (
                 <li key={u.archetype_slug ?? "none"}>
@@ -94,7 +102,7 @@ export default async function CardPage({ params }: { params: Params }) {
               <thead><tr><th>Date</th><th>Event</th><th>Player</th><th>Deck</th><th className="num">Copies</th></tr></thead>
               <tbody>{decks?.map((d: any) => (
                 <tr key={d.result_id}>
-                  <td className="meta">{d.start_date}</td>
+                  <td className="meta">{fmtDate(d.start_date)}</td>
                   <td><Link href={`/${game}/events/${d.event_slug}`}>{d.event_name}</Link> <span className="meta">{placementLabel(d.placement, null)}</span></td>
                   <td>{d.player_slug ? <Link href={`/players/${d.player_slug}`}>{d.player_name}</Link> : d.player_name}</td>
                   <td><Link href={`/${game}/decks/${d.result_id}`}>{d.archetype_name ?? "Decklist"}</Link></td>
