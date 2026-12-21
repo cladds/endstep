@@ -7,7 +7,7 @@ name: sync
 on:
   schedule:
     - cron: "15 3 * * *"    # cards: FaB cards + sets + legality + search refresh, then Pokémon cards
-    - cron: "5 */6 * * *"   # limitless + videos, then rebuild what pages read (summaries, matchups, facts)
+    - cron: "5 */6 * * *"   # limitless + magic.gg + videos, then rebuild what pages read (summaries, matchups, facts)
     - cron: "0 8 * * 1"     # weekly digest, Monday 08:00 UTC
     - cron: "35 */3 * * *"  # news headlines
     # results-announce: uncomment once the DISCORD_RESULTS_WEBHOOK secret exists (and the
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Jobs to run (space separated): cards pokemon-cards limitless videos news digest results-announce refresh-summaries refresh-matchups refresh-facts"
+        description: "Jobs to run (space separated): cards pokemon-cards limitless sync-magicgg videos news digest results-announce refresh-summaries refresh-matchups refresh-facts"
         required: true
         default: "limitless videos"
 
@@ -38,6 +38,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # magic.gg pages already read, so sync-magicgg never fetches a finished page twice
+      - uses: actions/cache@v4
+        with:
+          path: .scrape/mtg
+          key: magicgg-${{ github.run_id }}
+          restore-keys: magicgg-
       - name: Pick jobs
         id: pick
         env:
@@ -46,7 +52,7 @@ jobs:
         run: |
           case "$SCHEDULE" in
             "15 3 * * *")  jobs="cards pokemon-cards" ;;
-            "5 */6 * * *") jobs="limitless videos refresh-summaries refresh-matchups refresh-facts" ;;
+            "5 */6 * * *") jobs="limitless sync-magicgg videos refresh-summaries refresh-matchups refresh-facts" ;;
             "0 8 * * 1")   jobs="digest" ;;
             "35 */3 * * *") jobs="news" ;;
             # "20 */2 * * *") jobs="results-announce" ;;
@@ -60,6 +66,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DISCORD_DIGEST_WEBHOOK: ${{ secrets.DISCORD_DIGEST_WEBHOOK }}
           DISCORD_RESULTS_WEBHOOK: ${{ secrets.DISCORD_RESULTS_WEBHOOK }}
+          # repository variable; set it to "off" to stop sync-magicgg without a commit
+          MAGICGG_IMPORT: ${{ vars.MAGICGG_IMPORT }}
           JOBS: ${{ steps.pick.outputs.jobs }}
         # JOBS is word-split on purpose; run.ts rejects anything that isn't a known job name
         run: node --experimental-strip-types --no-warnings scripts/sync/run.ts $JOBS

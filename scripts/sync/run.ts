@@ -6,6 +6,7 @@
 //   node --experimental-strip-types scripts/sync/run.ts --check   import every job, no network, no writes
 //   node --experimental-strip-types scripts/sync/run.ts --help
 //   node --experimental-strip-types scripts/sync/run.ts results-announce --dry-run   print payloads, write nothing
+//   node --experimental-strip-types scripts/sync/run.ts sync-magicgg --dry-run       print what it would write (public anon key is enough)
 //
 // Env: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL), SUPABASE_SERVICE_ROLE_KEY.
 //      digest also reads DISCORD_DIGEST_WEBHOOK (skips cleanly when unset).
@@ -33,6 +34,7 @@ const JOBS: Record<string, string> = {
   "mtg-cards": "../../netlify/functions/sync-mtg-cards.mts", // not in the workflow yet
   "card-prices": "../../netlify/functions/sync-card-prices.mts", // draft: needs the card_prices migration; PRICE_GAMES=mtg,ygo,ptcg
   limitless: "../../netlify/functions/sync-limitless.mts",
+  "sync-magicgg": "../../netlify/functions/sync-magicgg.mts", // Magic premier events from magic.gg; MAGICGG_IMPORT=off disables
   videos: "../../netlify/functions/sync-videos.mts",
   news: "../../netlify/functions/sync-news.mts",
   digest: "../../netlify/functions/weekly-digest.mts",
@@ -46,7 +48,7 @@ const JOBS: Record<string, string> = {
 const USAGE = `usage: run.ts <job> [<job> ...] [--dry-run] | --check | --help
 jobs: ${Object.keys(JOBS).join(", ")}
 env:  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (digest: DISCORD_DIGEST_WEBHOOK, results-announce: DISCORD_RESULTS_WEBHOOK, optional)
---dry-run: results-announce only, prints the Discord payloads and writes nothing`;
+--dry-run: results-announce (prints the Discord payloads) and sync-magicgg (prints the rows); writes nothing`;
 
 async function load(job: string): Promise<() => Promise<unknown>> {
   const mod = await import(new URL(JOBS[job], import.meta.url).href);
@@ -71,12 +73,15 @@ async function main() {
   }
 
   // the functions read NEXT_PUBLIC_SUPABASE_URL (the Netlify site env name)
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||= process.env.SUPABASE_URL;
+  if (process.env.SUPABASE_URL) process.env.NEXT_PUBLIC_SUPABASE_URL ||= process.env.SUPABASE_URL;
+  const DRY_RUN_ENV: Record<string, string> = { "results-announce": "RESULTS_ANNOUNCE_DRY_RUN", "sync-magicgg": "MAGICGG_DRY_RUN" };
   if (dryRun) {
-    if (args.some((j) => j !== "results-announce")) { console.error("--dry-run only works with results-announce"); process.exit(2); }
-    process.env.RESULTS_ANNOUNCE_DRY_RUN = "1";
+    if (args.some((j) => !DRY_RUN_ENV[j])) { console.error(`--dry-run only works with ${Object.keys(DRY_RUN_ENV).join(", ")}`); process.exit(2); }
+    for (const j of args) process.env[DRY_RUN_ENV[j]] = "1";
   }
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !(process.env.SUPABASE_SERVICE_ROLE_KEY || (dryRun && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY))) {
+  // a sync-magicgg dry run falls back to the public project URL and anon key by itself
+  const selfContained = dryRun && args.every((j) => j === "sync-magicgg");
+  if (!selfContained && (!process.env.NEXT_PUBLIC_SUPABASE_URL || !(process.env.SUPABASE_SERVICE_ROLE_KEY || (dryRun && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)))) {
     console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set");
     process.exit(2);
   }

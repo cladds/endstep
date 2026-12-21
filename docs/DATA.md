@@ -90,8 +90,27 @@ new sources still get a dry run and a review first.
 | `sync-cards` | daily | FaB cards and sets from the-fab-cube, hero legality, search index refresh |
 | `sync-pokemon-cards` | daily | New Pokémon sets, and cards of sets released in the last 45 days |
 | `sync-limitless` | hourly | Pokémon upcoming events, then standings for one finished event per run (last 60 days) |
+| `sync-magicgg` | every 6 hours (GitHub Actions) | Magic premier events found on magic.gg (Pro Tour, Worlds, Spotlight, Regionals with standings there, Arena Championship) that started in the last 120 days: standings, round results, decklists. Live events refresh each run. 3s between requests, pages cached in `.scrape/mtg`. `MAGICGG_IMPORT=off` (repo variable) stops it. Dry run: `scripts/sync/run.ts sync-magicgg --dry-run` |
 | `sync-videos` | hourly | Official channel uploads, linked to events |
 | `weekly-digest` | Mondays 08:00 UTC | Staff summary to Discord (needs `DISCORD_DIGEST_WEBHOOK`) |
 
 FaB results, decklists and upcoming events come from fabtcg.com, which we only read through a
 browser tab (see the scraper section above), so they need a periodic manual catch-up session.
+
+## Hero art
+
+Square faces (96 and 192 px) and 900x300 banners for every Flesh and Blood hero, cut from one
+canonical printing (standard foiling, regular art, no promo, Marvel or alt-art) by
+`scripts/art/crop-archetypes.ts`. LSS's "Terms of Use for Game and Studio Assets and IP" allow
+card images for card databases and fan sites that earn through ads, provided "© Legend Story Studios"
+is shown (it's in the footer). The permission can be revoked, and LSS bars commercial entities from
+running third-party apps. Pokémon scans are not copied, because nobody grants rights to them:
+they stay hotlinked and `HeroFace` crops them in CSS.
+
+- Local: `node --experimental-strip-types scripts/art/crop-archetypes.ts` writes `public/art/`
+  (gitignored) and `lib/art-manifest.json`. Set `NEXT_PUBLIC_ART_BASE=/art`.
+- Production: apply `supabase/migrations/20261223161000_art_bucket.sql` (public bucket `art`), then
+  run with `--upload` (needs `SUPABASE_SERVICE_ROLE_KEY`). Commit the manifest and set
+  `NEXT_PUBLIC_ART_BASE=https://obvrbaratzkcctwjnoop.supabase.co/storage/v1/object/public/art` in Netlify.
+- Re-run after a new hero is added. Until then that hero falls back to the CSS crop.
+- Use `storedBanner(scan)` from `lib/art.ts` for banners (event headers, deck pages).
