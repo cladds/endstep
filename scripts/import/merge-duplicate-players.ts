@@ -12,7 +12,9 @@ const BOT = "b0000000-0000-4000-8000-000000000001";
 async function api<T>(path: string): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
-    const r = await fetch(`${SUPABASE}/rest/v1/${path}`, { headers: { apikey: ANON, Range: `${from}-${from + 999}` } });
+    // stable order, or Range paging can skip and repeat rows between pages
+    const p = /[?&]order=/.test(path) ? path : path + (path.includes("?") ? "&" : "?") + "order=id";
+    const r = await fetch(`${SUPABASE}/rest/v1/${p}`, { headers: { apikey: ANON, Range: `${from}-${from + 999}` } });
     if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
     const page = (await r.json()) as T[]; out.push(...page);
     if (page.length < 1000) return out;
