@@ -1,7 +1,11 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// keeps the Supabase session cookie fresh on every request
+// Keeps the Supabase session cookie fresh, but only on the pages that read the session on the
+// server (edit, moderation, stats, claim, import) and their server actions. Every other page is
+// cached at the CDN and reads the session in the browser, where the Supabase client refreshes the
+// token itself. On Netlify middleware is an edge function invocation per matched request, so a
+// broad matcher costs credits on every page view even when it returns early.
 export async function middleware(req: NextRequest) {
   let res = NextResponse.next({ request: req });
   // signed-out visitors (most traffic, all crawlers) have no session to refresh
@@ -26,5 +30,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|go|sitemap.xml|robots.txt|.*\\.ics$).*)"],
+  matcher: ["/edit/:path*", "/moderation", "/stats", "/players/:slug/claim", "/:game/events/:slug/import"],
 };

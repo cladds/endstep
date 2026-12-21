@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
@@ -9,17 +9,20 @@ import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
+import PlayerClaimBits, { ClaimPendingNote } from "@/components/PlayerClaimBits";
 import { badgesFor } from "@/lib/badges";
 import { matchesFor, rivals, side, record } from "@/lib/h2h";
 import { thisYear } from "@/lib/wrapped";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: s } = await supabase.from("player_stats").select("name, country, results, wins, top8s, winnings").eq("slug", slug).maybeSingle();
   if (!s) return { title: "Player" };
   const bits = [s.wins ? `${s.wins} ${s.wins === 1 ? "win" : "wins"}` : null, s.top8s ? `${s.top8s} top 8${s.top8s === 1 ? "" : "s"}` : null, Number(s.winnings) > 0 ? `${money(Number(s.winnings))} in winnings` : null].filter(Boolean);
@@ -27,18 +30,12 @@ export async function generateMetadata({ params }: { params: Params }) {
   return { title: s.name, description, alternates: { canonical: `/players/${slug}` }, openGraph: { title: s.name, description, type: "profile" } };
 }
 
-export default async function PlayerPage({ params, searchParams }: { params: Params; searchParams: Promise<{ claim?: string }> }) {
+export default async function PlayerPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const { claim } = await searchParams;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
 
   const { data: p } = await supabase.from("players").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle();
   if (!p) notFound();
-
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: myClaim } = user && !p.claimed_by
-    ? await supabase.from("player_claims").select("status").eq("player_id", p.id).eq("profile_id", user.id).eq("status", "pending").maybeSingle()
-    : { data: null };
 
   const { data: rows } = await supabase
     .from("results")
@@ -107,12 +104,9 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
         <p className="meta">
           {p.real_name && `${p.real_name} · `}
           {first ? `First recorded result ${first.events.start_date}` : "No results recorded yet"}
-          {" · "}<Link href={`/edit/player/${p.id}`}>{p.claimed_by && p.claimed_by === user?.id ? "Edit your profile" : "Edit"}</Link>
-          {!p.claimed_by && !myClaim && <>{" · "}<Link href={`/players/${p.slug}/claim`}>Is this you? Claim it</Link></>}
+          <PlayerClaimBits playerId={p.id} slug={p.slug} claimedBy={p.claimed_by} />
         </p>
-        {(myClaim || claim === "sent") && !p.claimed_by && (
-          <p className="upcoming-note">Your claim is waiting for a moderator. We&apos;ll let you know here once it&apos;s checked.</p>
-        )}
+        <ClaimPendingNote playerId={p.id} claimedBy={p.claimed_by} />
 
         <div className="stats">
           <div className={wins ? "stat stat-gold" : "stat"}><span className="stat-num">{wins}</span><span className="label">Wins</span></div>
@@ -194,11 +188,11 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
         <h2>Results</h2>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Hero</th><th>Record</th><th>Deck</th></tr></thead>
+            <thead><tr><th className="hide-sm">Date</th><th>Event</th><th>Place</th><th>Hero</th><th>Record</th><th>Deck</th></tr></thead>
             <tbody>
               {results.map((r) => (
                 <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
-                  <td className="meta">{r.events.start_date}</td>
+                  <td className="meta hide-sm">{r.events.start_date}</td>
                   <td>
                     <Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link>
                     <br /><span className="meta">{r.events.tiers?.label ?? r.events.tier}{r.events.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>

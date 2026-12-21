@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag } from "@/lib/country";
 import { JsonLd, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 const PER = 100;
 type Search = { tier?: string; year?: string; page?: string };
@@ -24,7 +25,7 @@ const days = (d: string) => Math.round((new Date(d).getTime() - new Date(new Dat
 export default async function Events({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }) {
   const { game } = await params;
   const sp = await searchParams;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const today = new Date().toISOString().slice(0, 10);
   const page = Math.max(1, Number(sp.page) || 1);
 

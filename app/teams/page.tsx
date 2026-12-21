@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName } from "@/lib/country";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 900;
 export const metadata = { title: "Teams" };
 
 export default async function Teams() {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: teams } = await supabase
     .from("teams")
     .select("id, slug, name, short_name, country, logo_url, disbanded_on, team_members(left_on, deleted_at)")

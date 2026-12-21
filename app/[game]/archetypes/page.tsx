@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 900;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
@@ -13,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
 export default async function Archetypes({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data } = await supabase
     .from("archetypes")
     .select("id, slug, name, attributes, cards(printings)")

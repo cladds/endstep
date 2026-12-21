@@ -7,6 +7,8 @@ import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
 export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string }>;
 const N = 15;

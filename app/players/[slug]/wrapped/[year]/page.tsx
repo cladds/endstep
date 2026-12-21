@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { validYear, wrappedFor } from "@/lib/wrapped";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ slug: string; year: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug, year } = await params;
   if (!validYear(year)) return { title: "Wrapped" };
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: p } = await supabase.from("players").select("name").eq("slug", slug).is("deleted_at", null).maybeSingle();
   if (!p) return { title: "Wrapped" };
   const title = `${p.name}: ${year} Wrapped`;
@@ -30,7 +32,7 @@ export async function generateMetadata({ params }: { params: Params }) {
 export default async function WrappedPage({ params }: { params: Params }) {
   const { slug, year } = await params;
   if (!validYear(year)) notFound();
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const w = await wrappedFor(supabase, slug, Number(year));
   if (!w) notFound();
   const { player: p } = w;

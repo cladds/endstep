@@ -389,3 +389,117 @@ button.react { background: var(--table); color: var(--black); border: 1px solid 
 button.react.on { background: var(--champion); border-color: var(--black); }
 .signin-prompt { font-size: 14px; padding: 8px 12px; background: var(--table); border-radius: 6px; }
 .deck-votes { font-size: 12px; font-weight: 600; }
+
+/* Mobile
+   Header menu, scrollable tables and stacked layouts for tablets (900px) and phones (600px).
+   Desktop rules above stay as they are. */
+.menu-btn { display: none; }
+.site-menu { display: contents; }
+
+@media (max-width: 900px) {
+  body { overflow-wrap: break-word; }
+  main img, footer img { max-width: 100%; }
+
+  /* header: logo plus menu button, everything else in the menu panel */
+  .site-header .inner { height: auto; min-height: 56px; padding: 8px 16px; flex-wrap: wrap; gap: 0 12px; }
+  .menu-btn { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; min-height: 40px; padding: 0 14px; background: transparent; border: 1px solid var(--slate); border-radius: 6px; font-size: 15px; color: var(--white); }
+  .menu-btn[aria-expanded="true"] { border-color: var(--white); }
+  .menu-icon, .menu-icon::before, .menu-icon::after { display: block; width: 16px; height: 2px; background: currentColor; }
+  .menu-icon { position: relative; }
+  .menu-icon::before, .menu-icon::after { content: ""; position: absolute; left: 0; }
+  .menu-icon::before { top: -5px; }
+  .menu-icon::after { top: 5px; }
+  .menu-btn[aria-expanded="true"] .menu-icon { background: transparent; }
+  .menu-btn[aria-expanded="true"] .menu-icon::before { top: 0; transform: rotate(45deg); }
+  .menu-btn[aria-expanded="true"] .menu-icon::after { top: 0; transform: rotate(-45deg); }
+  .site-menu { display: none; }
+  .site-menu.open { display: flex; flex-direction: column; align-items: stretch; gap: 12px; flex-basis: 100%; padding: 12px 0 16px; border-top: 1px solid #33363d; margin-top: 8px; }
+  .site-menu .game-switch summary { display: inline-flex; align-items: center; min-height: 40px; }
+  .site-menu .game-switch ul { min-width: 0; width: 100%; }
+  .site-menu .game-switch li a { min-height: 44px; }
+  .site-header .site-menu nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; flex: none; }
+  .site-header .site-menu nav a, .site-menu .nav-more summary { display: flex; align-items: center; min-height: 44px; font-size: 17px; border-bottom: 1px solid #26292f; }
+  .site-header .site-menu nav a.on { box-shadow: inset 3px 0 0 var(--red); padding-left: 10px; }
+  .site-menu .nav-more { grid-column: 1 / -1; }
+  .site-menu .nav-more ul { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; min-width: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
+  .site-header .site-menu .nav-more ul a { padding: 0; border-radius: 0; color: var(--nav-off); font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .site-header .site-menu .nav-more ul a:hover { background: transparent; color: var(--white); }
+  .site-menu .header-search, .site-menu .header-search:focus-within { flex: none; width: 100%; min-width: 0; order: 0; }
+  .site-menu .header-search input { min-height: 44px; font-size: 16px; }
+  .site-menu .suggest { min-width: 0; }
+  .site-menu > .btn { align-self: flex-start; }
+  .site-menu .signed-in { padding: 4px 0; }
+
+  /* type */
+  h1 { font-size: clamp(34px, 8vw, 48px); }
+  h2 { font-size: clamp(24px, 6vw, 30px); }
+  .home-hero h1 { font-size: clamp(38px, 11vw, 56px); }
+  .champion-name { font-size: clamp(30px, 8vw, 40px); }
+  .stat-num { font-size: clamp(30px, 8vw, 44px); }
+  .wrapped-big { font-size: clamp(26px, 7vw, 34px); }
+
+  /* tables: wrapped ones scroll in .table-wrap; bare ones scroll themselves */
+  main :not(.table-wrap) > table { display: block; overflow-x: auto; max-width: 100%; }
+  .table-wrap { max-width: 100%; }
+  th, td { padding: 10px 12px; }
+  .hide-md { display: none; }
+
+  /* matchup matrix: scrolls both ways inside its box, header row and hero column stay put */
+  .table-wrap:has(> .matchups) { max-height: 80vh; overflow: auto; }
+  .matchups td, .matchups th { min-width: 40px; padding: 5px 3px; }
+  .matchups thead th { position: sticky; top: 0; z-index: 2; }
+  .matchups th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--white); max-width: 120px; overflow: hidden; text-overflow: ellipsis; box-shadow: inset -1px 0 0 var(--rule); }
+  .matchups thead th:first-child { left: 0; z-index: 3; }
+  .matchups .mu-col span { max-height: 110px; }
+
+  /* layouts stack */
+  .grid, .home-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .grid > *, .home-grid > * { min-width: 0; }
+  .infobox dl > div { grid-template-columns: 40% minmax(0, 1fr); }
+  .card-hover { display: none; }
+  .hero-art { display: block; max-width: 300px; margin: 16px auto 0; }
+  .meta-table td:first-child { min-width: 160px; }
+  .meta-table td[style] { min-width: 120px !important; }
+  footer > p:first-child { justify-content: center; }
+}
+
+@media (max-width: 600px) {
+  main { padding: 16px; }
+  footer { padding: 20px 16px; margin-top: 32px; }
+  .footer-links { gap: 4px 16px; }
+  .footer-links a { display: inline-flex; align-items: center; min-height: 40px; }
+  h1 { font-size: clamp(30px, 9vw, 40px); }
+  .home-hero { padding: 24px 18px; border-radius: 12px; }
+  .home-hero p { font-size: 16px; }
+  .home-search { flex-wrap: wrap; }
+  .home-search input { flex: 1 1 100%; min-height: 44px; }
+  .home-search button { flex: 1 1 100%; min-height: 44px; }
+  .panel { padding: 16px; }
+  .champion-card { padding: 20px; min-height: 0; }
+  .champion-card > :not(.champion-art) { max-width: calc(100% - 84px); }
+  .champion-name { max-width: none; }
+  .champion-art { width: 96px; right: -12px; }
+
+  table { font-size: 14px; }
+  th { font-size: 13px; }
+  th, td { padding: 8px 10px; }
+  .hide-sm { display: none; }
+
+  .stats { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+  .stat { padding: 10px 12px; }
+  .chip, .filters .chip, .meta-tabs .chip, .chips.rounds .chip { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px; }
+  .filters { margin: 12px 0 16px; }
+  .btn, button { min-height: 40px; }
+  button.react { min-height: 40px; }
+  .pager a { display: inline-flex; align-items: center; min-height: 40px; }
+
+  .hero-gallery { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
+  .deck-grid, .video-grid, .team-grid, .search-groups, .wrapped-grid, .mini-champs { grid-template-columns: minmax(0, 1fr); }
+  .card-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .infobox dl > div { grid-template-columns: 1fr; gap: 2px; }
+  .infobox dt { text-align: left; }
+  .filters-form > * { flex: 1 1 100%; }
+  .upcoming li > :nth-child(3) { grid-column: 2; }
+  td .hero-chip { min-width: 150px; }
+  .wrapped-search { max-width: none; }
+}

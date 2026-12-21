@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName } from "@/lib/country";
 import { GAMES } from "@/lib/games";
 import { JsonLd, SITE, ldPlace } from "@/lib/seo";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "TCG event calendar",
@@ -20,7 +21,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const game = sp.game && GAMES[sp.game] ? sp.game : undefined;
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : undefined;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const today = new Date().toISOString().slice(0, 10);
 
   let q = supabase.from("events")

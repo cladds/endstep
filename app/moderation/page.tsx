@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { isStaff } from "@/lib/staff";
 import { supabaseServer } from "@/lib/supabase/server";
+import { purgeEntity } from "@/lib/purge";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Review queue", robots: { index: false } };
@@ -12,6 +13,10 @@ async function review(id: number, status: "approved" | "rejected") {
   const supabase = await supabaseServer();
   const { error } = await supabase.from("revisions").update({ status }).eq("id", id);
   if (error) throw new Error(error.message);
+  if (status === "approved") {
+    const { data: rev } = await supabase.from("revisions").select("entity_kind, data").eq("id", id).maybeSingle();
+    if (rev) await purgeEntity(supabase, rev.entity_kind, rev.data ?? {});
+  }
   revalidatePath("/moderation");
 }
 
@@ -22,6 +27,10 @@ async function decide(id: string, decision: "approved" | "rejected", form: FormD
   const reason = String(form.get("reason") ?? "").trim().slice(0, 500) || null;
   const { error } = await supabase.rpc("decide_claim", { p_claim: id, p_decision: decision, p_reason: reason });
   if (error) throw new Error(error.message);
+  // the player page shows the verified tick once a claim is approved
+  const { data: c } = await supabase.from("player_claims").select("players(slug)").eq("id", id).maybeSingle();
+  const slug = (c as any)?.players?.slug;
+  if (slug) revalidatePath(`/players/${slug}`);
   revalidatePath("/moderation");
 }
 

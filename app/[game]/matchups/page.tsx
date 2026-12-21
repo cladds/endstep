@@ -1,10 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { unstable_cache } from "next/cache";
+import { supabasePublic } from "@/lib/supabase/public";
 import { gameConfig } from "@/lib/games";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
-export const revalidate = 3600;
+// reads searchParams (format, period), so it renders per request; next.config.ts lets the CDN cache
+// each URL for an hour, and the slow matchup RPC is cached across requests here
+export const dynamic = "force-dynamic";
+
+const matchupCells = unstable_cache(
+  async (game: string, format: string | null, since: string | null) => {
+    const { data, error } = await supabasePublic().rpc("hero_matchups", { p_game: game, p_format: format, p_since: since });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as { x: string; y: string; wins: number; losses: number; draws: number }[];
+  },
+  ["hero_matchups"],
+  { revalidate: 3600 },
+);
 
 type Params = Promise<{ game: string }>;
 type Search = Promise<{ format?: string; period?: string }>;
@@ -28,7 +41,7 @@ export default async function Matchups({ params, searchParams }: { params: Param
   const { game } = await params;
   const sp = await searchParams;
   const g = gameConfig(game);
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: gameRow } = await supabase.from("games").select("id").eq("id", game).maybeSingle();
   if (!gameRow) notFound();
 
@@ -41,8 +54,8 @@ export default async function Matchups({ params, searchParams }: { params: Param
   const period = PERIODS.find((p) => p[0] === sp.period) ?? PERIODS[2];
   const since = period[2] ? new Date(Date.now() - period[2] * 864e5).toISOString().slice(0, 10) : null;
 
-  const { data: rows, error } = await supabase.rpc("hero_matchups", { p_game: game, p_format: format ?? null, p_since: since });
-  const cells = (rows ?? []) as { x: string; y: string; wins: number; losses: number; draws: number }[];
+  let error: Error | null = null;
+  const cells = await matchupCells(game, format ?? null, since).catch((e: Error) => { error = e; return []; });
 
   // heroes with the most matches in this slice
   const played = new Map<string, number>();

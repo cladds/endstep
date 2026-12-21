@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 
 export const revalidate = 3600;
 export const metadata = {
@@ -9,7 +9,7 @@ export const metadata = {
 };
 
 export default async function About() {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const count = (t: string) => supabase.from(t).select("*", { count: "exact", head: true }).is("deleted_at", null);
   const [e, r, p, d] = await Promise.all([count("events"), count("results"), count("players"),
     supabase.from("results").select("*", { count: "exact", head: true }).is("deleted_at", null).not("deck", "is", null)]);

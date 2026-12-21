@@ -1,6 +1,6 @@
 import Link from "next/link";
 import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { GAMES, gameConfig } from "@/lib/games";
 
@@ -10,7 +10,7 @@ export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entri
 // A game's landing page: latest champion, next events, meta, recent events. Used at /<game>.
 export default async function GameHub({ game: GAME, name, label }: { game: string; name: string; label: string }) {
   const plural = label === "Hero" ? "heroes" : `${label.toLowerCase()}s`;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   const count = (table: string) =>
     supabase.from(table).select("*", { count: "exact", head: true }).is("deleted_at", null).eq("game_id", GAME);

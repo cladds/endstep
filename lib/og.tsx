@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { MARK_PATH } from "@/components/Logo";
 
 export const OG_SIZE = { width: 1200, height: 630 };
-// a day at the CDN, then served stale while it re-renders; results rarely change after an event
-export const OG_CACHE = { "cache-control": "public, max-age=3600", "netlify-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800" };
+// a day at the CDN (durable: shared by every edge node), then served stale for a month while it
+// re-renders in the background; results rarely change after an event
+export const OG_CACHE = { "cache-control": "public, max-age=86400", "netlify-cdn-cache-control": "public, durable, s-maxage=86400, stale-while-revalidate=2592000" };
 export const C = { red: "#E5262E", champion: "#FFD23F", black: "#111214", table: "#F2F2F4", slate: "#5B616B", rule: "#2A2C30", off: "#A3A8B0", white: "#FFFFFF" };
 
 // Google Fonts serves TTF to clients that don't advertise woff2 support.

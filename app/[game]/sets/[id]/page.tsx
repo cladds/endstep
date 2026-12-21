@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardHref } from "@/lib/cards";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 type Params = Promise<{ game: string; id: string }>;
 
 async function load(game: string, id: string) {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: set } = await supabase.from("sets").select("*").eq("game_id", game).eq("id", decodeURIComponent(id)).maybeSingle();
   return { supabase, set };
 }

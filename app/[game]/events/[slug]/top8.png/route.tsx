@@ -1,8 +1,12 @@
 import { ImageResponse } from "next/og";
-import { C, Frame, fit, ogFonts } from "@/lib/og";
+import { C, Frame, OG_CACHE, fit, ogFonts } from "@/lib/og";
 import { NoTop8, eventTop8 } from "@/lib/og-top8";
 
 export const runtime = "nodejs";
+// rendered once a day at most; the CDN serves it (OG_CACHE) in between
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 // Square top 8 post (Instagram, Discord): same content as the link preview, stacked.
 export async function GET(_req: Request, { params }: { params: Promise<{ game: string; slug: string }> }) {
@@ -48,7 +52,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ game: s
       width: 1080,
       height: 1080,
       fonts: await ogFonts(),
-      headers: { "content-disposition": `inline; filename="${slug}-top8.png"`, "cache-control": "public, max-age=86400", "netlify-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800" },
+      headers: { "content-disposition": `inline; filename="${slug}-top8.png"`, ...OG_CACHE },
     },
   );
 }

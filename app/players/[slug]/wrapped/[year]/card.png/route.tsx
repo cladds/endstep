@@ -4,10 +4,14 @@ import { cardImage } from "@/lib/cards";
 import { flag, money } from "@/lib/country";
 import { placementLabel } from "@/lib/types";
 import { MARK_PATH } from "@/components/Logo";
-import { C, art, fit, ogFonts } from "@/lib/og";
+import { C, OG_CACHE, art, fit, ogFonts } from "@/lib/og";
 import { validYear, wrappedFor } from "@/lib/wrapped";
 
 export const runtime = "nodejs";
+// rendered once a day at most; the CDN serves it (OG_CACHE) in between
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 // Portrait Wrapped card (1080x1350, Instagram): the season in big numbers.
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string; year: string }> }) {
@@ -85,7 +89,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       width: 1080,
       height: 1350,
       fonts: await ogFonts(),
-      headers: { "content-disposition": `inline; filename="${slug}-wrapped-${year}.png"`, "cache-control": "public, max-age=3600", "netlify-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800" },
+      headers: { "content-disposition": `inline; filename="${slug}-wrapped-${year}.png"`, ...OG_CACHE },
     },
   );
 }

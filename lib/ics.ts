@@ -62,6 +62,8 @@ export function icsResponse(body: string, filename: string) {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": `inline; filename="${filename}"`,
       "Cache-Control": "public, max-age=3600, s-maxage=3600",
+      // calendar apps poll these; serve from Netlify's durable cache, not a function run per poll
+      "Netlify-CDN-Cache-Control": "public, durable, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
 }

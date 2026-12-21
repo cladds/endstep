@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   return { title: "Sets", description: "Every set with release date, card list and links.", alternates: { canonical: `/${game}/sets` } };
@@ -9,7 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
 
 export default async function Sets({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: sets } = await supabase.from("sets").select("id, name, series, released_on, card_count, logo_url, symbol_url")
     .eq("game_id", game).order("released_on", { ascending: false, nullsFirst: false });
   const years = new Map<string, any[]>();

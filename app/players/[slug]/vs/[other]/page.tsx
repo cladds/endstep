@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag } from "@/lib/country";
 import { matchesFor, side, record } from "@/lib/h2h";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ slug: string; other: string }>;
 
 async function load(slug: string, other: string) {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: ps } = await supabase.from("players").select("id, slug, name, country").in("slug", [slug, other]).is("deleted_at", null);
   const a = ps?.find((p) => p.slug === slug), b = ps?.find((p) => p.slug === other);
   if (!a || !b || a.id === b.id) return null;

@@ -3,19 +3,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { gameConfig, cap } from "@/lib/games";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string; slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: a } = await supabase.from("archetypes").select("name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
   const c = gameConfig(game);
   if (!a) return { title: cap(c.unit) };
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 export default async function ArchetypePage({ params }: { params: Params }) {
   const { game, slug } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
 
   const { data: a } = await supabase
     .from("archetypes")

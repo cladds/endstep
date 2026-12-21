@@ -3,10 +3,11 @@ import GameNav from "@/components/GameNav";
 import HeaderSearch from "@/components/HeaderSearch";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
+import HeaderAuth from "@/components/HeaderAuth";
 import Logo from "@/components/Logo";
+import MobileMenu from "@/components/MobileMenu";
 import { CONTACT_EMAIL, SOCIAL } from "@/lib/site";
-import { isStaff } from "@/lib/staff";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
@@ -27,9 +28,9 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  const staff = user ? await isStaff() : false;
+  // no cookies here: reading the session would make every page dynamic (a function run per view).
+  // Signed-in bits (Sign in link, staff links) resolve in the browser instead.
+  const supabase = supabasePublic();
   const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
 
   return (
@@ -42,9 +43,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-header">
           <div className="inner">
             <Link href="/" aria-label="Endstep home"><Logo size={40} /></Link>
-            <GameNav games={games ?? []} staff={staff} />
-            <HeaderSearch />
-            {user ? <span className="signed-in">Signed in</span> : <Link href="/login" className="btn">Sign in</Link>}
+            <MobileMenu>
+              <GameNav games={games ?? []} />
+              <HeaderSearch />
+              <HeaderAuth />
+            </MobileMenu>
           </div>
         </header>
         <main>{children}</main>

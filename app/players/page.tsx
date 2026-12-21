@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Players" };
 
@@ -24,7 +25,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
   const country = sp.country && /^[A-Z]{2}$/.test(sp.country) ? sp.country : "";
   const sort: SortKey = sp.sort && sp.sort in SORTS ? (sp.sort as SortKey) : "wins";
   const page = Math.max(1, Number(sp.page) || 1);
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
 
   let query = supabase.from("player_stats").select("*", { count: "exact" }).gt("results", 0);
   if (q) query = query.ilike("name", `%${q}%`);

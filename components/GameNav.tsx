@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useUser, isStaffRole } from "@/components/useUser";
 
 export type NavGame = { id: string; name: string; archetype_label: string; is_active: boolean };
 
@@ -9,8 +10,9 @@ const plural = (label: string) => (label === "Hero" ? "Heroes" : label === "Lead
 
 // Game switcher plus the per-game nav. The current game comes from the first URL segment;
 // pages outside a game (home, players, teams) default to the first active game.
-export default function GameNav({ games, staff }: { games: NavGame[]; staff: boolean }) {
+export default function GameNav({ games }: { games: NavGame[] }) {
   const path = usePathname();
+  const staff = isStaffRole(useUser().role);
   const seg = path.split("/")[1];
   const fromPath = games.find((g) => g.id === seg);
   const current = fromPath ?? games.find((g) => g.is_active) ?? games[0];
@@ -21,7 +23,7 @@ export default function GameNav({ games, staff }: { games: NavGame[]; staff: boo
     [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"], [`/${g}/watch`, "Watch"],
   ];
   const more: [string, string][] = [
-    [`/${g}/matchups`, "Matchups"], [`/${g}/champions`, "Champions"], [`/${g}/records`, "Records"], ["/teams", "Teams"],
+    [`/${g}/matchups`, "Matchups"], [`/${g}/champions`, "Champions"], [`/${g}/records`, "Records"], [`/${g}/ratings`, "Ratings"], ["/teams", "Teams"],
     ...(staff ? ([["/moderation", "Review queue"], ["/stats", "Site stats"]] as [string, string][]) : []),
   ];
 

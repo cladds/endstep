@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Hit = { kind: string; url: string; title: string; subtitle: string };
 
@@ -15,8 +16,8 @@ export default function WrappedSearch({ year }: { year: number }) {
     if (q.trim().length < 2) { setHits([]); return; }
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctl.signal }).then((r) => r.json())
-        .then((h: Hit[]) => { setHits(h.filter((x) => x.kind === "player")); setActive(-1); }).catch(() => {});
+      supabaseBrowser().rpc("search", { q: q.slice(0, 100), game: null, n: 8 }).abortSignal(ctl.signal)
+        .then(({ data }) => { if (data) { setHits((data as Hit[]).filter((x) => x.kind === "player")); setActive(-1); } });
     }, 150);
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);

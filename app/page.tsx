@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 import { PREMIER } from "@/components/GameHub";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 600;
 
 export const metadata = {
   title: { absolute: "Endstep: TCG tournament results, decklists and player records" },
@@ -16,7 +16,7 @@ const n = (x: number | null | undefined) => (x ?? 0).toLocaleString("en-GB");
 
 // Cross-game front page. Each game has its own hub at /<game>.
 export default async function Home() {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const today = new Date().toISOString().slice(0, 10);
   const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
   const list = games ?? [];
@@ -89,11 +89,11 @@ export default async function Home() {
           <h2>Recent winners</h2>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Date</th><th>Event</th><th>Winner</th><th>Playing</th></tr></thead>
+              <thead><tr><th className="hide-sm">Date</th><th>Event</th><th>Winner</th><th>Playing</th></tr></thead>
               <tbody>
                 {(winners ?? []).map((w: any, i) => (
                   <tr key={i}>
-                    <td className="meta" style={{ whiteSpace: "nowrap" }}>{w.events.start_date}</td>
+                    <td className="meta hide-sm" style={{ whiteSpace: "nowrap" }}>{w.events.start_date}</td>
                     <td><span className="tag game">{name.get(w.events.game_id)}</span> <Link href={`/${w.events.game_id}/events/${w.events.slug}`}>{w.events.name}</Link></td>
                     <td>{flag(w.players?.country)} {w.players ? <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link> : "Unknown"}</td>
                     <td>{w.archetypes ? <Link href={`/${w.events.game_id}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link> : ""}</td>

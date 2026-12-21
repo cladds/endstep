@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Hit = { kind: string; game_id?: string | null; url: string; title: string; subtitle: string };
 const KIND: Record<string, string> = { player: "Player", archetype: "Hero", event: "Event", team: "Team" };
@@ -15,9 +16,11 @@ export default function HeaderSearch() {
 
   useEffect(() => {
     if (q.trim().length < 2) { setHits([]); return; }
+    // straight to Supabase from the browser: no Netlify function per keystroke
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctl.signal }).then((r) => r.json()).then((h) => { setHits(h); setActive(-1); }).catch(() => {});
+      supabaseBrowser().rpc("search", { q: q.slice(0, 100), game: null, n: 8 }).abortSignal(ctl.signal)
+        .then(({ data }) => { if (data) { setHits(data as Hit[]); setActive(-1); } });
     }, 150);
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);

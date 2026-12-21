@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName } from "@/lib/country";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data } = await supabase.from("teams").select("name").eq("slug", slug).maybeSingle();
   return { title: data?.name ?? "Team" };
 }
@@ -22,7 +24,7 @@ const ROLE: Record<string, string> = { player: "Player", captain: "Captain", coa
 
 export default async function TeamPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: t } = await supabase.from("teams").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle();
   if (!t) notFound();
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { cardImage, cardHref } from "@/lib/cards";
 import { flag } from "@/lib/country";
@@ -11,7 +11,9 @@ import DeckViewer, { type ViewSection } from "@/components/DeckViewer";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string; id: string }>;
 type Line = { qty: number; name: string; card_id?: string | null; printing?: string | null };
@@ -20,7 +22,7 @@ type Section = { section: string; cards: Line[] };
 const PITCH: Record<number, string> = { 1: "pitch-red", 2: "pitch-yellow", 3: "pitch-blue" };
 
 async function load(id: string) {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data } = await supabase
     .from("results")
     .select("id, placement, placement_label, decklist_url, deck, players(slug, name, country), archetypes(slug, name, game_id, cards(printings)), events(slug, name, start_date, game_id, formats(label))")

@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { flag } from "@/lib/country";
 import { gameConfig, cap } from "@/lib/games";
 import { JsonLd, crumbs } from "@/lib/seo";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
@@ -15,7 +17,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   const { game } = await params;
   const c = gameConfig(game);
   const SECTIONS = c.champions;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const out: any[] = [];
   for (let off = 0; ; off += 1000) {
     const { data } = await supabase.from("results")

@@ -5,6 +5,10 @@ import { gameConfig, cap } from "@/lib/games";
 import { C, Frame, OG_CACHE, OG_SIZE, art, fit, ogFonts } from "@/lib/og";
 
 export const runtime = "nodejs";
+// rendered once a day at most; the CDN serves it (OG_CACHE) in between
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 export const size = OG_SIZE;
 export const contentType = "image/png";
 export const alt = "Hero or deck results on Endstep";

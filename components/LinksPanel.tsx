@@ -1,4 +1,4 @@
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 
 const LABELS: Record<string, string> = {
   official: "Official coverage",
@@ -16,7 +16,7 @@ const LABELS: Record<string, string> = {
 };
 
 export default async function LinksPanel({ kind, id }: { kind: string; id: string }) {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data } = await supabase
     .from("links")
     .select("id, kind, url, label")

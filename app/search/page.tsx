@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Search", robots: { index: false } };
 
@@ -10,7 +11,7 @@ const GROUPS: [string, string][] = [["player", "Players"], ["archetype", "Heroes
 export default async function Search({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const term = q.trim().slice(0, 100);
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   let hits: Hit[] = [];
   if (term.length >= 2) {
     const { data } = await supabase.rpc("search", { q: term, game: null, n: 50 });

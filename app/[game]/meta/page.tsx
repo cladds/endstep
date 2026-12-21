@@ -1,9 +1,10 @@
 import { JsonLd, crumbs } from "@/lib/seo";
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
@@ -24,7 +25,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const c = gameConfig(game);
   const TIER_SETS: Record<string, { label: string; tiers: string[] | null }> = { major: c.major, top: c.top, all: { label: "All events", tiers: null } };
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const [{ data: allFormats }, { data: used }] = await Promise.all([
     supabase.from("formats").select("id, label").eq("game_id", game),
     supabase.from("events").select("format").eq("game_id", game).is("deleted_at", null).limit(10000),

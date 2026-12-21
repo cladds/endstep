@@ -3,6 +3,10 @@ import { C, Frame, OG_CACHE, OG_SIZE, fit, ogFonts } from "@/lib/og";
 import { NoTop8, eventTop8, short } from "@/lib/og-top8";
 
 export const runtime = "nodejs";
+// rendered once a day at most; the CDN serves it (OG_CACHE) in between
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 export const size = OG_SIZE;
 export const contentType = "image/png";
 export const alt = "Event results on Endstep";

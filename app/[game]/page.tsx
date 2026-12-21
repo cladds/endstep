@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import GameHub from "@/components/GameHub";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data } = await supabase.from("games").select("name").eq("id", game).maybeSingle();
   if (!data) return {};
   if (game === "fab") return {
@@ -21,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
 // Game landing: the hub for games with events, a holding page for the rest.
 export default async function GameHome({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: g } = await supabase.from("games").select("id, name, is_active, archetype_label").eq("id", game).maybeSingle();
   if (!g) notFound();
   const { count } = await supabase.from("events").select("*", { count: "exact", head: true }).eq("game_id", g.id).is("deleted_at", null);

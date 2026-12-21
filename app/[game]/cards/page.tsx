@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage, cardHref } from "@/lib/cards";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 const PER = 60;
 type Search = { q?: string; set?: string; page?: string };
@@ -31,7 +32,7 @@ function Grid({ game, cards, note }: { game: string; cards: any[]; note?: (c: an
 export default async function Cards({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }) {
   const { game } = await params;
   const sp = await searchParams;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: g } = await supabase.from("games").select("id, name").eq("id", game).maybeSingle();
   if (!g) notFound();
   const q = (sp.q ?? "").trim().slice(0, 80).replace(/[%_,()]/g, "");

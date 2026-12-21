@@ -6,6 +6,8 @@ import { flag, countryName } from "@/lib/country";
 import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
 
 export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string; tier: string }>;
 
@@ -150,15 +152,15 @@ export default async function SeriesPage({ params }: { params: Params }) {
         {editions.length ? (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Champion</th><th>{cap(c.unit)}</th><th className="num">Players</th></tr></thead>
+              <thead><tr><th className="hide-sm">Date</th><th>Event</th><th className="hide-sm">Place</th><th>Champion</th><th>{cap(c.unit)}</th><th className="num">Players</th></tr></thead>
               <tbody>
                 {editions.map((e) => {
                   const w = winnerOf.get(e.id);
                   return (
                     <tr key={e.id}>
-                      <td className="meta">{e.start_date}</td>
+                      <td className="meta hide-sm">{e.start_date}</td>
                       <td><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link>{e.formats?.label && <span className="meta"> · {e.formats.label}</span>}</td>
-                      <td>{e.city || e.country ? <>{flag(e.country)} {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>
+                      <td className="hide-sm">{e.city || e.country ? <>{flag(e.country)} {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>
                       <td><strong>{w.players ? <>{flag(w.players.country)} <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></> : "-"}</strong></td>
                       <td>{w.archetypes ? <Link href={`/${game}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link> : "-"}{w.has_deck && <> · <Link href={`/${game}/decks/${w.id}`}>List</Link></>}</td>
                       <td className="num">{e.player_count ?? ""}</td>

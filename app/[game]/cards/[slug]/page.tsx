@@ -1,20 +1,22 @@
 import PokemonText from "@/components/PokemonText";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage, cardHref, cardSlug, pitchWord } from "@/lib/cards";
 import { searchName } from "@/lib/affiliate";
 import { placementLabel } from "@/lib/types";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 type Params = Promise<{ game: string; slug: string }>;
 const STATUS: Record<string, string> = { legal: "Legal", banned: "Banned", suspended: "Suspended", living_legend: "Living Legend", not_legal: "Not legal", restricted: "Restricted" };
 const RARITY: Record<string, string> = { C: "Common", R: "Rare", S: "Super Rare", M: "Majestic", L: "Legendary", F: "Fabled", T: "Token", P: "Promo", B: "Basic", V: "Marvel", E: "Expansion Slot" };
 
 async function load(game: string, slug: string) {
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   let card: any = null, siblings: any[] = [];
   if (game === "fab") {
     const base = slug.replace(/-(red|yellow|blue)$/, "");

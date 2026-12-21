@@ -2,28 +2,27 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { gameConfig, cap } from "@/lib/games";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { prizeFor } from "@/lib/prize";
 import { money } from "@/lib/country";
 import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
 import { eventSummary } from "@/lib/eventSummary";
 import LinksPanel from "@/components/LinksPanel";
+import EventRounds, { ROUND_SELECT } from "@/components/EventRounds";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+// empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string; slug: string }>;
 
-const ROUND_SELECT =
-  "id, round, table_no, player_a, player_b, winner, result, " +
-  "pa:players!matches_player_a_fkey(slug, name), pb:players!matches_player_b_fkey(slug, name), " +
-  "ha:archetypes!matches_archetype_a_fkey(slug, name), hb:archetypes!matches_archetype_b_fkey(slug, name)";
 
 const cutLabel = (fromEnd: number) => ["Final", "Semis", "Quarters"][fromEnd] ?? "Top cut";
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
   const { data: e } = await supabase.from("events").select("id, game_id, name, tier, start_date, city, country, player_count, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).maybeSingle();
   if (!e) return { title: "Event" };
   const where = [e.city, e.country].filter(Boolean).join(", ");
@@ -33,10 +32,9 @@ export async function generateMetadata({ params }: { params: Params }) {
   return { title: e.name, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title: e.name, description } };
 }
 
-export default async function EventPage({ params, searchParams }: { params: Params; searchParams: Promise<{ round?: string }> }) {
+export default async function EventPage({ params }: { params: Params }) {
   const { game, slug } = await params;
-  const { round: roundParam } = await searchParams;
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
 
   const { data: event } = await supabase
     .from("events")
@@ -97,8 +95,8 @@ export default async function EventPage({ params, searchParams }: { params: Para
     ...Array.from({ length: swissMax }, (_, i) => ({ n: i + 1, label: `R${i + 1}` })),
     ...cutRounds.map((n, i) => ({ n, label: cutLabel(cutRounds.length - 1 - i) })),
   ];
-  const wanted = Number(roundParam);
-  const round = rounds.find((r) => r.n === wanted) ?? rounds[rounds.length - 1];
+  // last round server-side; EventRounds loads others (and old ?round= links) in the browser
+  const round = rounds[rounds.length - 1];
   const { data: pairings } = round
     ? await supabase.from("matches").select(ROUND_SELECT).eq("event_id", event.id).eq("round", round.n).is("deleted_at", null)
       .order("table_no", { ascending: true, nullsFirst: false }).order("id")
@@ -200,33 +198,7 @@ export default async function EventPage({ params, searchParams }: { params: Para
         {round && (
           <>
             <h2 id="rounds">Rounds</h2>
-            <nav className="chips rounds" aria-label="Round">
-              {rounds.map((r) => (
-                <Link key={r.n} href={`/${game}/events/${slug}?round=${r.n}#rounds`} scroll={false} className={r.n === round.n ? "chip on" : "chip"}>{r.label}</Link>
-              ))}
-            </nav>
-            <div className="table-wrap">
-              <table className="pairings">
-                <thead><tr><th>Player</th><th>Playing</th><th className="result">Result</th><th>Player</th><th>Playing</th></tr></thead>
-                <tbody>
-                  {[...(pairings ?? [])].sort((x: any, y: any) => Number(x.result === "bye" || !x.player_b) - Number(y.result === "bye" || !y.player_b)).map((m: any) => {
-                    const bye = m.result === "bye" || !m.player_b;
-                    const who = (p: any, id: string | null) => p ? <Link href={`/players/${p.slug}`}>{m.winner && m.winner === id ? <strong>{p.name}</strong> : p.name}</Link> : "-";
-                    const hero = (h: any) => h ? <Link href={`/${game}/archetypes/${h.slug}`}>{h.name}</Link> : "";
-                    const score = m.result === "a" ? "1-0" : m.result === "b" ? "0-1" : m.result === "draw" ? "Draw" : "-";
-                    return (
-                      <tr key={m.id}>
-                        <td>{who(m.pa, m.player_a)}</td>
-                        <td>{hero(m.ha)}</td>
-                        <td className="result">{bye ? "Bye" : m.pa && m.pb ? <Link href={`/players/${m.pa.slug}/vs/${m.pb.slug}`}>{score}</Link> : score}</td>
-                        <td>{bye ? <span className="meta">Bye</span> : who(m.pb, m.player_b)}</td>
-                        <td>{bye ? "" : hero(m.hb)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <EventRounds game={game} eventId={event.id} rounds={rounds} initialRound={round.n} initialPairings={pairings ?? []} />
           </>
         )}
 

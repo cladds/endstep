@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { parsePayouts } from "@/lib/prize";
+import { purgeEntity } from "@/lib/purge";
 import { EDITABLE, NUMERIC, TABLE, type EntityKind } from "@/lib/types";
 
 export async function submitRevision(kind: EntityKind, id: string, form: FormData) {
@@ -43,6 +44,8 @@ export async function submitRevision(kind: EntityKind, id: string, form: FormDat
     author_id: user.id, // overwritten server-side by trigger
   });
   if (error) throw new Error(error.message);
+  // autoconfirmed edits are live now; pending ones get purged when a moderator approves
+  await purgeEntity(supabase, kind, data);
 
   redirect(`/edit/${kind}/${entityId}?saved=1`);
 }

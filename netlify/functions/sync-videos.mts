@@ -2,7 +2,7 @@ import type { Config } from "@netlify/functions";
 import { createClient } from "@supabase/supabase-js";
 import { logged } from "../lib/sync-log.mts";
 
-// Hourly: read each channel's public YouTube feed (latest 15 uploads, no API key), upsert videos,
+// Every 6 hours (was hourly; cut to save Netlify credits): read each channel's public YouTube feed (latest 15 uploads, no API key), upsert videos,
 // and link event coverage to our event by name and date.
 const STOP = new Set(["day", "top", "flesh", "and", "blood", "the", "of", "fabtcg", "fleshandblood", "live", "stream", "round", "finals", "final", "swiss", "calling", "pro", "tour", "battle", "hardened", "showdown", "sunday", "championship", "championships", "national", "nationals", "world", "skirmish", "worlds"]);
 const words = (s: string) => new Set(s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w) && !/^\d+$/.test(w)));
@@ -67,4 +67,4 @@ export default async () => {
   });
 };
 
-export const config: Config = { schedule: "@hourly" };
+export const config: Config = { schedule: "15 */6 * * *" };

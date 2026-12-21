@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { gameConfig, cap } from "@/lib/games";
-import { supabaseServer } from "@/lib/supabase/server";
+import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 
+// reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
@@ -20,7 +21,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const q = sp.q?.trim() ?? "";
-  const supabase = await supabaseServer();
+  const supabase = supabasePublic();
 
   const [{ data: heroes }, { data: formats }] = await Promise.all([
     supabase.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("name"),

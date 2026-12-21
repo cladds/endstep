@@ -5,7 +5,7 @@ import { LIMITLESS_SITES, LIMITLESS_UA, country2, eventNaming, parseList, parseS
 import { slugify } from "../../lib/import/core.ts";
 import { logged } from "../lib/sync-log.mts";
 
-// Hourly: keep Pokémon events current from limitlesstcg.com (robots.txt allows crawling; honest UA,
+// Every 6 hours (was hourly; cut to save Netlify credits): keep Pokémon events current from limitlesstcg.com (robots.txt allows crawling; honest UA,
 // a few requests per run). Each run:
 //   1. refreshes upcoming events (new ones, changed dates, info links)
 //   2. imports standings for at most one finished event we don't have results for yet
@@ -177,4 +177,4 @@ export default async () => {
   });
 };
 
-export const config: Config = { schedule: "@hourly" };
+export const config: Config = { schedule: "0 */6 * * *" };
