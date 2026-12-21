@@ -10,6 +10,8 @@ export type GameConfig = {
   /** champion sections, biggest first */
   champions: { tier: string; label: string }[];
   intro: string;
+  /** legal and data credit lines the footer shows on this game's pages */
+  notices?: string[];
 };
 
 export const GAMES: Record<string, GameConfig> = {
@@ -32,6 +34,33 @@ export const GAMES: Record<string, GameConfig> = {
       { tier: "national", label: "National champions" }, { tier: "regional", label: "Regional champions" },
     ],
     intro: "Results from Regionals, Internationals and Worlds: who placed, which deck they played, and links to their lists.",
+  },
+  mtg: {
+    name: "Magic: The Gathering", unit: "archetype", units: "archetypes",
+    top: { label: "Worlds and Pro Tours", tiers: ["world_championship", "pro_tour"] },
+    major: { label: "Major events", tiers: ["world_championship", "pro_tour", "spotlight", "regional_championship"] },
+    champions: [
+      { tier: "world_championship", label: "World Champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
+      { tier: "spotlight", label: "Spotlight Series champions" }, { tier: "regional_championship", label: "Regional champions" },
+    ],
+    intro: "Results from Pro Tours, Worlds, Spotlight Series and Regional Championships: who placed, which archetype they played, and their decklists.",
+    notices: [
+      "Endstep is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
+      "Card data and images from Scryfall (scryfall.com). Card images are copyright Wizards of the Coast; Endstep is not produced by or endorsed by Scryfall.",
+    ],
+  },
+  ygo: {
+    name: "Yu-Gi-Oh! TCG", unit: "deck", units: "decks",
+    top: { label: "Worlds, WCQs and YCS", tiers: ["world_championship", "wcq", "ycs"] },
+    major: { label: "Major events", tiers: ["world_championship", "wcq", "ycs", "regional", "ots"] },
+    champions: [
+      { tier: "world_championship", label: "World Champions" }, { tier: "wcq", label: "WCQ champions" }, { tier: "ycs", label: "YCS champions" },
+    ],
+    intro: "Results from YCS, WCQs and Worlds in Advanced and Genesys: who placed, which deck they played, and their lists.",
+    notices: [
+      "Yu-Gi-Oh! is a trademark of Konami Digital Entertainment. Card names and text ©Studio Dice/SHUEISHA, TV TOKYO, KONAMI. Endstep is not produced by, endorsed by or affiliated with Konami.",
+      "Card data from YGOPRODeck (ygoprodeck.com).",
+    ],
   },
 };
 

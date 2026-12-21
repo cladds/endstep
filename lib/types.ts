@@ -1,6 +1,6 @@
 export type EntityKind =
   | "player" | "archetype" | "event" | "result" | "match"
-  | "team" | "team_member" | "article" | "link";
+  | "team" | "team_member" | "article" | "link" | "archetype_card";
 
 export const TABLE: Record<EntityKind, string> = {
   player: "players",
@@ -12,6 +12,7 @@ export const TABLE: Record<EntityKind, string> = {
   team_member: "team_members",
   article: "articles",
   link: "links",
+  archetype_card: "archetype_cards",
 };
 
 // fields the simple edit form exposes per kind

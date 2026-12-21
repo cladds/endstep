@@ -12,6 +12,7 @@
 const JOBS: Record<string, string> = {
   cards: "../../netlify/functions/sync-cards.mts",
   "pokemon-cards": "../../netlify/functions/sync-pokemon-cards.mts",
+  "op-cards": "../../netlify/functions/sync-op-cards.mts", // draft: no Netlify schedule, run here only
   "ygo-cards": "../../netlify/functions/sync-ygo-cards.mts", // draft: not in the GitHub Actions schedule yet
   "mtg-cards": "../../netlify/functions/sync-mtg-cards.mts", // not in the workflow yet
   limitless: "../../netlify/functions/sync-limitless.mts",
