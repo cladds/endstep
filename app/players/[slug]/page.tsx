@@ -13,7 +13,6 @@ import PlayerClaimBits, { ClaimPendingNote } from "@/components/PlayerClaimBits"
 import { badgesFor } from "@/lib/badges";
 import { matchesFor, rivals, side, record } from "@/lib/h2h";
 import { thisYear } from "@/lib/wrapped";
-import DidYouKnow from "@/components/DidYouKnow";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -126,7 +125,6 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 
-        <DidYouKnow scope="player" id={p.id} />
         {heroes.length > 0 && (
           <>
             <h2>Heroes played</h2>
