@@ -8,7 +8,6 @@ import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
-import DidYouKnow from "@/components/DidYouKnow";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -168,7 +167,6 @@ export default async function ArchetypePage({ params }: { params: Params }) {
           ))}
         </div>
         {a.body_md && <section className="panel"><ReactMarkdown>{a.body_md}</ReactMarkdown></section>}
-        <DidYouKnow scope="hero" id={a.id} />
         {trend.length > 1 && (
           <>
             <h2>Top 8s over time</h2>
