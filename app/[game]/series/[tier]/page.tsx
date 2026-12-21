@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { gameConfig, cap } from "@/lib/games";
 import { flag, countryName } from "@/lib/country";
 import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
+import { fmtDate, fmtNum } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -128,8 +129,7 @@ export default async function SeriesPage({ params }: { params: Params }) {
         <p className="kicker">{c.name}</p>
         <h1>{d.t.label}</h1>
         <p className="meta">
-          Every {label} with a recorded winner, newest first.
-          {pending > 0 && ` ${pending} more ${pending === 1 ? "edition has" : "editions have"} no winner recorded yet.`}{" "}
+          {pending > 0 && `${pending} ${pending === 1 ? "edition has" : "editions have"} no winner on record yet. `}
           <Link href={`/${game}/events?tier=${tier}`}>All {label} events</Link> · <Link href="/edit/result/new">Add a result</Link>
         </p>
 
@@ -144,7 +144,7 @@ export default async function SeriesPage({ params }: { params: Params }) {
         {upcoming.length > 0 && (
           <p className="upcoming-note">
             <strong>Next</strong> ·{" "}
-            {upcoming.map((e, i) => <span key={e.id}>{i > 0 && " · "}<Link href={`/${game}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{e.start_date}</span></span>)}
+            {upcoming.map((e, i) => <span key={e.id}>{i > 0 && " · "}<Link href={`/${game}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{fmtDate(e.start_date)}</span></span>)}
           </p>
         )}
 
@@ -158,19 +158,19 @@ export default async function SeriesPage({ params }: { params: Params }) {
                   const w = winnerOf.get(e.id);
                   return (
                     <tr key={e.id}>
-                      <td className="meta hide-sm">{e.start_date}</td>
+                      <td className="meta hide-sm">{fmtDate(e.start_date)}</td>
                       <td><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link>{e.formats?.label && <span className="meta"> · {e.formats.label}</span>}</td>
                       <td className="hide-sm">{e.city || e.country ? <>{flag(e.country)} {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>
                       <td><strong>{w.players ? <>{flag(w.players.country)} <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></> : "-"}</strong></td>
                       <td>{w.archetypes ? <Link href={`/${game}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link> : "-"}{w.has_deck && <> · <Link href={`/${game}/decks/${w.id}`}>List</Link></>}</td>
-                      <td className="num">{e.player_count ?? ""}</td>
+                      <td className="num">{fmtNum(e.player_count)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
-        ) : <p className="meta">No winners recorded yet.</p>}
+        ) : <p className="meta">No winners on record yet.</p>}
 
         {champs.length > 0 && (
           <>

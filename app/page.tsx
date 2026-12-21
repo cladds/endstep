@@ -3,6 +3,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 import { PREMIER } from "@/components/GameHub";
+import { fmtDate, fmtDay } from "@/lib/format";
 
 export const revalidate = 600;
 
@@ -51,15 +52,13 @@ export default async function Home() {
       .order("published_at", { ascending: false }).limit(4),
   ]);
   const name = new Map(list.map((g) => [g.id, g.id === "ptcg" ? "Pokémon" : g.name]));
-  const totalEvents = perGame.reduce((a, g) => a + g.events, 0);
 
   return (
     <>
       <section className="home-hero">
         <h1>Trading card game results</h1>
-        <p>Standings, decklists, prize money and player records from {n(totalEvents)} events. Every result links to where it was published.</p>
         <form action="/search" className="home-search">
-          <input name="q" placeholder="Search players, events, heroes and decks" aria-label="Search" />
+          <input name="q" placeholder="Player, event, hero or deck" aria-label="Search" />
           <button type="submit">Search</button>
         </form>
       </section>
@@ -93,7 +92,7 @@ export default async function Home() {
               <tbody>
                 {(winners ?? []).map((w: any, i) => (
                   <tr key={i}>
-                    <td className="meta hide-sm" style={{ whiteSpace: "nowrap" }}>{w.events.start_date}</td>
+                    <td className="meta hide-sm" style={{ whiteSpace: "nowrap" }}>{fmtDate(w.events.start_date)}</td>
                     <td><span className="tag game">{name.get(w.events.game_id)}</span> <Link href={`/${w.events.game_id}/events/${w.events.slug}`}>{w.events.name}</Link></td>
                     <td>{flag(w.players?.country)} {w.players ? <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link> : "Unknown"}</td>
                     <td>{w.archetypes ? <Link href={`/${w.events.game_id}/archetypes/${w.archetypes.slug}`}>{w.archetypes.name}</Link> : ""}</td>
@@ -125,7 +124,7 @@ export default async function Home() {
               <ul className="next-up">
                 {upcoming.map((e) => (
                   <li key={`${e.game_id}-${e.slug}`}>
-                    <span className="date">{new Date(e.start_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                    <span className="date">{fmtDay(e.start_date)}</span>
                     <span><Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{name.get(e.game_id)}</span></span>
                   </li>
                 ))}
@@ -134,7 +133,7 @@ export default async function Home() {
           )}
           <section className="panel">
             <h3>Missing a result?</h3>
-            <p>Sign in with Discord to add or fix one. Include a link to where it was published. Your first few edits are checked by a moderator.</p>
+            <p>Sign in with Discord to add or fix it. Link to where it was published. A moderator checks your first few edits.</p>
             <Link href="/login" className="btn">Sign in</Link>
           </section>
         </aside>

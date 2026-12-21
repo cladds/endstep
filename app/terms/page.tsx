@@ -7,7 +7,7 @@ export default function Terms() {
     <section style={{ maxWidth: 720 }}>
       <h1>Terms</h1>
       <p className="meta">Last updated 16 December 2026</p>
-      <p>Endstep is a free, unofficial fan wiki of trading card game results. Using it means you accept these terms.</p>
+      <p>Endstep is an unofficial fan wiki. Using it means you accept these terms.</p>
       <h2>The data</h2>
       <p>Results, placings and prize figures come from public sources and community edits. We check them, but they are
         provided as they are, without any guarantee. Every page links to its sources where we have them.</p>

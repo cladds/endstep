@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isStaff } from "@/lib/staff";
+import { fmtDate, fmtNum } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Site stats", robots: { index: false } };
@@ -80,10 +81,10 @@ export default async function Stats({ searchParams }: { searchParams: Promise<{ 
         {(health ?? []).map((h: any) => (
           <section key={h.check_name} className="panel">
             <h3>{h.check_name}</h3>
-            <p><strong style={{ fontSize: 28 }}>{h.n.toLocaleString()}</strong></p>
+            <p><strong style={{ fontSize: 28 }}>{fmtNum(h.n)}</strong></p>
             {Array.isArray(h.examples) && h.examples.length > 0 && (
               <ul>{h.examples.map((x: any, i: number) => (
-                <li key={i}>{typeof x === "string" ? x : <Link href={`/${x.game}/events/${x.slug}`}>{x.name}</Link>}{typeof x !== "string" && <span className="meta"> {x.date}</span>}</li>))}</ul>
+                <li key={i}>{typeof x === "string" ? x : <Link href={`/${x.game}/events/${x.slug}`}>{x.name}</Link>}{typeof x !== "string" && <span className="meta"> {fmtDate(x.date)}</span>}</li>))}</ul>
             )}
             {h.check_name === "Edits waiting for review" && h.n > 0 && <p><Link href="/moderation">Open the review queue &rarr;</Link></p>}
           </section>

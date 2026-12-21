@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage, cardHref } from "@/lib/cards";
+import { fmtNum } from "@/lib/format";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ type Search = { q?: string; set?: string; page?: string };
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const name = game === "fab" ? "Flesh and Blood" : game === "ptcg" ? "Pokémon TCG" : game;
-  return { title: `${name} cards`, description: `Every ${name} card with text, legality, printings, prices and how often it's played in tournament decklists.`, alternates: { canonical: `/${game}/cards` } };
+  return { title: `${name} cards`, description: `${name} card search: text, legality, printings, prices and how often each card shows up in tournament decklists.`, alternates: { canonical: `/${game}/cards` } };
 }
 
 function Grid({ game, cards, note }: { game: string; cards: any[]; note?: (c: any) => string | null }) {
@@ -68,12 +69,12 @@ export default async function Cards({ params, searchParams }: { params: Promise<
           {sets?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         <button type="submit">Search</button>
-        <Link href={`/${game}/sets`} className="meta">Browse sets &rarr;</Link>
+        <Link href={`/${game}/sets`} className="meta">All sets &rarr;</Link>
       </form>
 
       {filtering ? (
         <>
-          <p className="meta">{total.toLocaleString()} card{total === 1 ? "" : "s"}{q ? ` matching "${q}"` : ""}{set ? ` in ${sets?.find((s) => s.id === set)?.name ?? set}` : ""}.</p>
+          <p className="meta">{fmtNum(total)} card{total === 1 ? "" : "s"}{q ? ` matching "${q}"` : ""}{set ? ` in ${sets?.find((s) => s.id === set)?.name ?? set}` : ""}.</p>
           <Grid game={game} cards={list} />
           {total > PER && (
             <p className="pager">
@@ -86,11 +87,11 @@ export default async function Cards({ params, searchParams }: { params: Promise<
       ) : top.length ? (
         <>
           <h2>Most played, last 6 months</h2>
-          <p className="meta">Share of tournament decklists running the card, from the lists we hold.</p>
+          <p className="meta">Share of tournament decklists running each card, from the lists on Endstep.</p>
           <Grid game={game} cards={top} note={(c) => `${Math.round(c.share * 100)}% of decks`} />
         </>
       ) : (
-        <p className="meta">Search for a card, or <Link href={`/${game}/sets`}>browse by set</Link>.</p>
+        <p className="meta">Search by name, or <Link href={`/${game}/sets`}>browse by set</Link>.</p>
       )}
     </>
   );

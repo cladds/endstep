@@ -9,7 +9,7 @@ export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
-  return { title: `${c.name} ${c.units}`, description: `Every ${c.name} ${c.unit} with tournament results, top 8s and decklists.` };
+  return { title: `${c.name} ${c.units}`, description: `${c.name} ${c.units} with their tournament results, top 8s and decklists.` };
 }
 
 export default async function Archetypes({ params }: { params: Promise<{ game: string }> }) {

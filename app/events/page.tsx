@@ -3,12 +3,13 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName } from "@/lib/country";
 import { GAMES } from "@/lib/games";
 import { JsonLd, SITE, ldPlace } from "@/lib/seo";
+import { fmtDay } from "@/lib/format";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "TCG event calendar",
-  description: "Upcoming Flesh and Blood and Pokémon TCG tournaments in one calendar: Callings, Pro Tours, Regionals, Internationals and Worlds. Filter by game and country, or subscribe in your calendar app.",
+  title: "TCG tournament calendar",
+  description: "Upcoming Flesh and Blood and Pokémon TCG tournaments: Callings, Pro Tours, Regionals, Internationals and Worlds. Filter by game and country, or subscribe in your calendar app.",
   alternates: { canonical: "/events" },
 };
 
@@ -59,8 +60,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
       <p className="kicker">Calendar</p>
       <h1>Upcoming events</h1>
       <p className="meta">
-        {events.length} upcoming {events.length === 1 ? "event" : "events"}.{" "}
-        <a href={webcal(feed)}>Subscribe in your calendar</a> or <a href={feed}>download .ics</a>. The feed updates as events are added.
+        <a href={webcal(feed)}>Subscribe in your calendar app</a> or <a href={feed}>download the .ics</a>. New events show up in the feed as they&apos;re added.
       </p>
 
       <div className="filters">
@@ -93,7 +93,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
               return (
                 <li key={`${e.game_id}-${e.slug}`}>
                   <span className="when">
-                    <strong>{new Date(`${e.start_date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}</strong>
+                    <strong>{fmtDay(e.start_date)}</strong>
                     <span className="meta">{n === 0 ? "Today" : n === 1 ? "Tomorrow" : `in ${n} days`}</span>
                   </span>
                   <span className="what">
@@ -112,7 +112,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           </ul>
         </section>
       ))}
-      {!events.length && <p className="meta">No upcoming events match. Know of one? Add it, or tell us on Discord.</p>}
+      {!events.length && <p className="meta">No upcoming events match. Know of one? Add it or tell us on Discord.</p>}
     </>
   );
 }

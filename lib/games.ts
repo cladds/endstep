@@ -23,7 +23,7 @@ export const GAMES: Record<string, GameConfig> = {
       { tier: "world_championship", label: "World Champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
       { tier: "nationals", label: "National champions" }, { tier: "calling", label: "Calling champions" },
     ],
-    intro: "Results from Callings, Battle Hardened, Pro Tours, Nationals and Worlds: who placed, which hero they played, and their decklists.",
+    intro: "Callings, Battle Hardened, Pro Tours, Nationals and Worlds, back to 2019.",
   },
   ptcg: {
     name: "Pokémon TCG", unit: "deck", units: "decks",
@@ -33,7 +33,7 @@ export const GAMES: Record<string, GameConfig> = {
       { tier: "world_championship", label: "World Champions" }, { tier: "international", label: "International champions" },
       { tier: "national", label: "National champions" }, { tier: "regional", label: "Regional champions" },
     ],
-    intro: "Results from Regionals, Internationals and Worlds: who placed, which deck they played, and links to their lists.",
+    intro: "Regionals, Internationals and Worlds, with links to each decklist.",
   },
   mtg: {
     name: "Magic: The Gathering", unit: "archetype", units: "archetypes",
@@ -43,7 +43,7 @@ export const GAMES: Record<string, GameConfig> = {
       { tier: "world_championship", label: "World Champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
       { tier: "spotlight", label: "Spotlight Series champions" }, { tier: "regional_championship", label: "Regional champions" },
     ],
-    intro: "Results from Pro Tours, Worlds, Spotlight Series and Regional Championships: who placed, which archetype they played, and their decklists.",
+    intro: "Pro Tours, Worlds, Spotlight Series and Regional Championships.",
     notices: [
       "Endstep is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.",
       "Card data and images from Scryfall (scryfall.com). Card images are copyright Wizards of the Coast; Endstep is not produced by or endorsed by Scryfall.",
@@ -56,7 +56,7 @@ export const GAMES: Record<string, GameConfig> = {
     champions: [
       { tier: "world_championship", label: "World Champions" }, { tier: "wcq", label: "WCQ champions" }, { tier: "ycs", label: "YCS champions" },
     ],
-    intro: "Results from YCS, WCQs and Worlds in Advanced and Genesys: who placed, which deck they played, and their lists.",
+    intro: "YCS, WCQs and Worlds, in Advanced and Genesys.",
     notices: [
       "Yu-Gi-Oh! is a trademark of Konami Digital Entertainment. Card names and text ©Studio Dice/SHUEISHA, TV TOKYO, KONAMI. Endstep is not produced by, endorsed by or affiliated with Konami.",
       "Card data from YGOPRODeck (ygoprodeck.com).",

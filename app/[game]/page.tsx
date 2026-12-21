@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
   if (!data) return {};
   if (game === "fab") return {
     title: { absolute: "Flesh and Blood tournament results, decklists, meta and player earnings | Endstep" },
-    description: "Every Flesh and Blood Calling, Battle Hardened, Pro Tour, Nationals and World Championship: winners, top 8 decklists, hero meta, player earnings and coverage.",
+    description: "Flesh and Blood Callings, Battle Hardened, Pro Tours, Nationals and World Championships: winners, top 8 decklists, hero meta, player earnings and coverage.",
     alternates: { canonical: "/fab" },
   };
   return { title: `${data.name} tournament results, decklists and meta`, description: `${data.name} tournament standings, decklists, deck meta and player records, each linked to its source.`, alternates: { canonical: `/${game}` } };

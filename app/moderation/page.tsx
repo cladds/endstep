@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { isStaff } from "@/lib/staff";
 import { supabaseServer } from "@/lib/supabase/server";
 import { purgeEntity } from "@/lib/purge";
+import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Review queue", robots: { index: false } };
@@ -82,7 +83,7 @@ export default async function Moderation() {
             <strong>{c.profiles?.username}</strong> <span className="meta">(Discord ID {c.profiles?.discord_id ?? "unknown"})</span> claims{" "}
             <a href={`/players/${c.players?.slug}`} target="_blank">{c.players?.name}</a>
             {c.players?.gem_id && <span className="meta"> · GEM ID on file {c.players.gem_id}</span>}
-            <span className="meta"> · code {c.code} · {new Date(c.created_at).toLocaleDateString("en-GB")}</span>
+            <span className="meta"> · code {c.code} · {fmtDate(c.created_at)}</span>
           </p>
           <ul>
             {c.evidence?.social_url && <li>Profile: <a href={c.evidence.social_url} target="_blank" rel="noopener nofollow">{c.evidence.social_url}</a> <span className="tag">code {c.social}</span></li>}

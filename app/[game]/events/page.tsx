@@ -4,6 +4,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { flag } from "@/lib/country";
 import { JsonLd, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
+import { fmtDate, fmtDay, fmtNum } from "@/lib/format";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -14,8 +15,8 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
   const { game } = await params;
   const name = game === "fab" ? "Flesh and Blood" : game === "ptcg" ? "Pokémon TCG" : game;
   return {
-    title: `${name} events`,
-    description: `${name} tournament calendar and results: upcoming events with registration links, and past events with standings, top 8s and decklists.`,
+    title: `${name} tournament results and calendar`,
+    description: `Upcoming ${name} events with registration links, and past events with standings, top 8s and decklists.`,
     alternates: { canonical: `/${game}/events` },
   };
 }
@@ -63,7 +64,7 @@ export default async function Events({ params, searchParams }: { params: Promise
               const n = days(e.start_date);
               return (
                 <li key={e.slug}>
-                  <span className="when"><strong>{new Date(e.start_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</strong><span className="meta">{n <= 1 ? "Tomorrow" : `in ${n} days`}</span></span>
+                  <span className="when"><strong>{fmtDay(e.start_date)}</strong><span className="meta">{n <= 1 ? "Tomorrow" : `in ${n} days`}</span></span>
                   <span className="what">
                     <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link>
                     <span className="meta">{flag(e.country)} {[e.tiers?.label, e.formats?.label].filter(Boolean).join(" · ")}</span>
@@ -96,11 +97,11 @@ export default async function Events({ params, searchParams }: { params: Promise
           <tbody>
             {data?.map((e: any) => (
               <tr key={e.slug}>
-                <td className="meta">{e.start_date}</td>
+                <td className="meta">{fmtDate(e.start_date)}</td>
                 <td>{flag(e.country)} <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></td>
                 <td>{e.tiers?.label ?? e.tier}</td>
                 <td>{e.formats?.label ?? ""}</td>
-                <td className="num">{e.player_count ?? ""}</td>
+                <td className="num">{fmtNum(e.player_count)}</td>
               </tr>
             ))}
           </tbody>

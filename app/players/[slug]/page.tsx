@@ -13,6 +13,7 @@ import PlayerClaimBits, { ClaimPendingNote } from "@/components/PlayerClaimBits"
 import { badgesFor } from "@/lib/badges";
 import { matchesFor, rivals, side, record } from "@/lib/h2h";
 import { thisYear } from "@/lib/wrapped";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -103,7 +104,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
         <h1>{p.name}{p.claimed_by && <span className="verified" title="Verified: this player has claimed their profile" aria-label="Verified">✓</span>}</h1>
         <p className="meta">
           {p.real_name && `${p.real_name} · `}
-          {first ? `First recorded result ${first.events.start_date}` : "No results recorded yet"}
+          {first ? `First result on record: ${fmtDate(first.events.start_date)}` : "No results on record yet"}
           <PlayerClaimBits playerId={p.id} slug={p.slug} claimedBy={p.claimed_by} />
         </p>
         <ClaimPendingNote playerId={p.id} claimedBy={p.claimed_by} />
@@ -121,7 +122,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
             {badges.map((b) => <li key={b.id} className={`badge badge-${b.tone}`}>{b.label}{b.count && b.count > 1 ? <span className="badge-n">×{b.count}</span> : null}</li>)}
           </ul>
         )}
-        {playedThisYear && <p className="meta">Your {season} on Endstep: <Link href={`/players/${p.slug}/wrapped/${season}`}>{season} Wrapped</Link></p>}
+        {playedThisYear && <p className="meta">Their {season} in one page: <Link href={`/players/${p.slug}/wrapped/${season}`}>{season} Wrapped</Link></p>}
 
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 
@@ -157,7 +158,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
                   <tr key={r.id}>
                     <td><Link href={`/players/${r.slug}`}>{r.name}</Link></td>
                     <td>{r.w}-{r.l}{r.d ? `-${r.d}` : ""}</td>
-                    <td className="meta">{r.last}</td>
+                    <td className="meta">{fmtDate(r.last)}</td>
                     <td><Link href={`/players/${p.slug}/vs/${r.slug}`}>Head to head</Link></td>
                   </tr>
                 ))}</tbody>
@@ -171,7 +172,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
                   const s = mine[i];
                   return (
                     <tr key={m.id}>
-                      <td className="meta">{m.events.start_date}</td>
+                      <td className="meta">{fmtDate(m.events.start_date)}</td>
                       <td><Link href={`/${m.events.game_id}/events/${m.events.slug}`}>{m.events.name}</Link></td>
                       <td className="meta">{m.stage === "top_cut" ? "Top cut" : `R${m.round}`}</td>
                       <td>{s.opp ? <Link href={`/players/${p.slug}/vs/${s.opp.slug}`}>{s.opp.name}</Link> : "-"}</td>
@@ -192,7 +193,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
             <tbody>
               {results.map((r) => (
                 <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
-                  <td className="meta hide-sm">{r.events.start_date}</td>
+                  <td className="meta hide-sm">{fmtDate(r.events.start_date)}</td>
                   <td>
                     <Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link>
                     <br /><span className="meta">{r.events.tiers?.label ?? r.events.tier}{r.events.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>

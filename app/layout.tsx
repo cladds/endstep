@@ -2,12 +2,13 @@ import GameNotices from "@/components/GameNotices";
 import Analytics from "@/components/Analytics";
 import GameNav from "@/components/GameNav";
 import HeaderSearch from "@/components/HeaderSearch";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import HeaderAuth from "@/components/HeaderAuth";
 import Logo from "@/components/Logo";
 import MobileMenu from "@/components/MobileMenu";
+import ThemeToggle from "@/components/ThemeToggle";
 import { CONTACT_EMAIL, SOCIAL } from "@/lib/site";
 import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/500.css";
@@ -19,7 +20,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Endstep: the TCG results wiki", template: "%s | Endstep" },
-  description: "Endstep (endstep.wiki) is a free, community-edited wiki of trading card game tournament results: winners, top 8 decklists, hero and deck meta, player earnings and coverage. Flesh and Blood first, Pokémon next.",
+  description: "Trading card game tournament results: winners, top 8 decklists, hero and deck meta, player earnings and coverage. Flesh and Blood and Pokémon, edited by players.",
   applicationName: "Endstep",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki"),
   openGraph: { images: ["/og.png"], siteName: "Endstep", type: "website" },
@@ -29,6 +30,19 @@ export const metadata: Metadata = {
   verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
 
+// Both schemes: the browser bar matches the header (black in light, ink in dark).
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#111214" },
+    { media: "(prefers-color-scheme: dark)", color: "#070809" },
+  ],
+};
+
+// Runs before first paint: applies a stored light/dark choice. No stored choice = follow the
+// system via CSS. Pages are ISR, so this has to happen in the browser, not from a cookie.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // no cookies here: reading the session would make every page dynamic (a function run per view).
   // Signed-in bits (Sign in link, staff links) resolve in the browser instead.
@@ -36,8 +50,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* TCGplayer affiliate (Impact) site verification */}
         <meta name="impact-site-verification" {...({ value: "d5b39373-7b2a-4a80-a73c-7d8b697ce7da" } as object)} content="d5b39373-7b2a-4a80-a73c-7d8b697ce7da" />
       </head>
@@ -49,6 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <GameNav games={games ?? []} />
               <HeaderSearch />
               <HeaderAuth />
+              <ThemeToggle />
             </MobileMenu>
           </div>
         </header>

@@ -4,6 +4,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { flag } from "@/lib/country";
 import { matchesFor, side, record } from "@/lib/h2h";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const { slug, other } = await params;
   const d = await load(slug, other);
   if (!d) return { title: "Head to head" };
-  const title = `${d.a.name} vs ${d.b.name}`;
+  const title = `${d.a.name} vs ${d.b.name} head to head`;
   const description = d.matches.length
     ? `${d.a.name} and ${d.b.name} have played ${d.matches.length} tournament ${d.matches.length === 1 ? "match" : "matches"}. ${d.a.name} leads ${d.rec.text}.`.replace(/leads (\d+)-\1(-\d+)?\./, "They are level.")
     : `Head-to-head record between ${d.a.name} and ${d.b.name}.`;
@@ -61,7 +62,7 @@ export default async function VsPage({ params }: { params: Params }) {
             const s = side(m, a.id);
             return (
               <tr key={m.id}>
-                <td className="meta">{m.events.start_date}</td>
+                <td className="meta">{fmtDate(m.events.start_date)}</td>
                 <td><Link href={`/${m.events.game_id}/events/${m.events.slug}`}>{m.events.name}</Link></td>
                 <td className="meta">{m.stage === "top_cut" ? "Top cut" : `Round ${m.round}`}</td>
                 <td>{s.hero?.name}</td>
@@ -71,7 +72,7 @@ export default async function VsPage({ params }: { params: Params }) {
             );
           })}</tbody>
         </table></div>
-      ) : <p className="meta">No recorded matches between these players yet. We have round-by-round results for major Flesh and Blood events.</p>}
+      ) : <p className="meta">No matches on record between these two yet. Round-by-round data only covers major Flesh and Blood events.</p>}
     </>
   );
 }

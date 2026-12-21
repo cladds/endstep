@@ -5,7 +5,7 @@ export default function SignInPrompt({ action, next, feature }: { action: string
   return (
     <p className="signin-prompt">
       <Link href={`/login?next=${encodeURIComponent(next)}`} data-umami-event="signin-prompt" data-umami-event-feature={feature}>Sign in with Discord</Link>{" "}
-      to {action}. It takes 5 seconds and we never post for you.
+      to {action}. We never post for you.
     </p>
   );
 }

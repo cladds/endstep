@@ -11,6 +11,7 @@ import { eventSummary } from "@/lib/eventSummary";
 import LinksPanel from "@/components/LinksPanel";
 import EventRounds from "@/components/EventRounds";
 import { ROUND_SELECT } from "@/lib/round-select";
+import { fmtDate, fmtDateRange, fmtNum } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -29,8 +30,9 @@ export async function generateMetadata({ params }: { params: Params }) {
   const where = [e.city, e.country].filter(Boolean).join(", ");
   const { data: rs } = await supabase.from("results").select("placement, player_id, archetype_id, players(slug, name), archetypes(slug, name)").eq("event_id", e.id).is("deleted_at", null).lte("placement", 8);
   const sum = await eventSummary(supabase, e as any, (rs ?? []) as any[]);
-  const description = sum?.description ?? `Results, top 8, decklists and prize payouts for ${e.name}${e.start_date ? `, ${e.start_date}` : ""}${where ? ` in ${where}` : ""}.${e.player_count ? ` ${e.player_count} players.` : ""}`;
-  return { title: e.name, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title: e.name, description } };
+  const description = sum?.description ?? `Results, top 8, decklists and prize payouts for ${e.name}${e.start_date ? `, ${fmtDate(e.start_date)}` : ""}${where ? ` in ${where}` : ""}.${e.player_count ? ` ${fmtNum(e.player_count)} players.` : ""}`;
+  const title = `${e.name} results and decklists`;
+  return { title, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title, description } };
 }
 
 export default async function EventPage({ params }: { params: Params }) {
@@ -134,15 +136,15 @@ export default async function EventPage({ params }: { params: Params }) {
         <h1>{event.name}</h1>
         <p className="meta">
           <Link href={`/${game}/series/${event.tier}`} className="tag tier">{event.tiers?.label ?? event.tier}</Link> {event.format && <span className="tag format">{event.formats?.label ?? event.format}</span>}{" "}
-          {event.start_date} {[event.city, event.country].filter(Boolean).join(", ")}
-          {event.player_count ? ` · ${event.player_count} players` : ""}
+          {fmtDateRange(event.start_date, event.end_date)} {[event.city, event.country].filter(Boolean).join(", ")}
+          {event.player_count ? ` · ${fmtNum(event.player_count)} players` : ""}
           {event.is_verified ? " · checked against the official record" : ""}
         </p>
         {summary && <div className="event-summary">{summary.lines.map((l, i) => <p key={i}>{l}</p>)}</div>}
         {event.start_date && event.start_date > new Date().toISOString().slice(0, 10) && (
           <p className="upcoming-note">
-            <strong>Upcoming</strong> · starts in {Math.round((new Date(event.start_date).getTime() - Date.now()) / 864e5) + 1} days.
-            {event.info_url && <> <a href={event.info_url} target="_blank" rel="noopener">Official event info &rarr;</a></>}{" "}<a href={`/${game}/events/${event.slug}/event.ics`}>Add to calendar</a>. Results will appear here after the event.
+            <strong>Upcoming</strong> · starts in {((d) => `${d} ${d === 1 ? "day" : "days"}`)(Math.round((new Date(event.start_date).getTime() - Date.now()) / 864e5) + 1)}.
+            {event.info_url && <> <a href={event.info_url} target="_blank" rel="noopener">Official event info &rarr;</a></>}{" "}<a href={`/${game}/events/${event.slug}/event.ics`}>Add to calendar</a>. Results go up here after the event.
           </p>
         )}
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link> · <Link href={`/${game}/events/${slug}/upload`}>Upload a TCG+ CSV</Link></p>
@@ -210,8 +212,8 @@ export default async function EventPage({ params }: { params: Params }) {
           <aside className="infobox">
             <h3>{event.name}</h3>
             <dl>
-              {event.start_date && <div><dt>Date</dt><dd>{event.start_date}{event.end_date && event.end_date !== event.start_date ? ` to ${event.end_date}` : ""}</dd></div>}
-              {event.player_count && <div><dt>Players</dt><dd>{event.player_count}</dd></div>}
+              {event.start_date && <div><dt>Date</dt><dd>{fmtDateRange(event.start_date, event.end_date)}</dd></div>}
+              {event.player_count && <div><dt>Players</dt><dd>{fmtNum(event.player_count)}</dd></div>}
               {event.prize_pool && <div><dt>Prize pool</dt><dd>{money(Number(event.prize_pool))}</dd></div>}
             </dl>
             {topHeroes.length > 0 && (
@@ -227,7 +229,7 @@ export default async function EventPage({ params }: { params: Params }) {
         {(sideEvents.length > 0 || editions.length > 0) && (
           <aside className="panel">
             {sideEvents.length > 0 && (<><h3>Side events</h3><ul>{sideEvents.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></li>)}</ul></>)}
-            {editions.length > 0 && (<><h3>Other years</h3><ul>{editions.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{e.start_date}</span></li>)}</ul></>)}
+            {editions.length > 0 && (<><h3>Other years</h3><ul>{editions.map((e: any) => <li key={e.id}><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link> <span className="meta">{fmtDate(e.start_date)}</span></li>)}</ul></>)}
           </aside>
         )}
         {vods && vods.length > 0 && (

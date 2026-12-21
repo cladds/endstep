@@ -47,7 +47,7 @@ export default function SearchPicker({
         id={name}
         value={q}
         autoComplete="off"
-        placeholder={`Search ${source === "archetypes" ? "heroes" : source}`}
+        placeholder="Start typing a name"
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onChange={(e) => { setQ(e.target.value); setPicked(null); }}
@@ -56,7 +56,7 @@ export default function SearchPicker({
       {open && options.length > 0 && (
         <ul role="listbox" style={{
           position: "absolute", zIndex: 10, left: 0, right: 0, margin: 0, padding: 0, listStyle: "none",
-          background: "var(--white)", border: "1px solid var(--rule)", borderRadius: 6, maxHeight: 280, overflowY: "auto",
+          background: "var(--popover)", border: "1px solid var(--rule)", borderRadius: 6, maxHeight: 280, overflowY: "auto",
         }}>
           {options.map((o) => (
             <li key={o.id}>
@@ -65,7 +65,7 @@ export default function SearchPicker({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { setPicked(o); setQ(o.name); setOpen(false); }}
                 style={{
-                  width: "100%", textAlign: "left", background: "none", color: "var(--black)", borderRadius: 0,
+                  width: "100%", textAlign: "left", background: "none", color: "var(--fg)", borderRadius: 0,
                   padding: "8px 10px", fontFamily: "var(--body)", fontWeight: 500, textTransform: "none", letterSpacing: 0, fontSize: 15,
                 }}
               >

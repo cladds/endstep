@@ -66,12 +66,6 @@ export function safeMarketUrl(market: Market, raw: string): string | null {
   } catch { return null; }
 }
 
-// TCGplayer mass entry: the whole deck in one cart-building link.
-export function tcgplayerMassEntry(cards: { qty: number; name: string }[]): string {
-  const c = cards.map((x) => `${x.qty} ${x.name}`).join("||");
-  return `https://www.tcgplayer.com/massentry?productline=Flesh%20and%20Blood%20TCG&c=${encodeURIComponent(c)}`;
-}
-
 // "Annihilate the Armed (red)" -> "Annihilate the Armed (Red)", as marketplaces list them
 // Product names as TCGplayer writes them ("Feeding Frenzy (Red)"), for mass entry and copied lists.
 export function marketCardName(name: string): string {

@@ -4,6 +4,7 @@ import { cardImage } from "@/lib/cards";
 import { gameConfig } from "@/lib/games";
 import { placementLabel } from "@/lib/types";
 import { C, art } from "@/lib/og";
+import { fmtDate } from "@/lib/format";
 
 // "Levia, Shadowborn Abomination" -> "Levia" in the tight spots
 export const short = (n?: string | null) => (n ?? "").split(",")[0];
@@ -29,7 +30,7 @@ export async function eventTop8(game: string, slug: string, artWidth = 360) {
     game: c.name,
     name: (e?.name ?? "Event") as string,
     tier: ((e?.tiers as any)?.label ?? "Event") as string,
-    facts: [e?.start_date, [e?.city, e?.country].filter(Boolean).join(", ") || null, e?.player_count ? `${e.player_count.toLocaleString("en-GB")} players` : null].filter(Boolean).join("  ·  "),
+    facts: [fmtDate(e?.start_date), [e?.city, e?.country].filter(Boolean).join(", ") || null, e?.player_count ? `${e.player_count.toLocaleString("en-GB")} players` : null].filter(Boolean).join("  ·  "),
     upcoming: !top.length && !!e?.start_date && e.start_date >= today,
     top,
     winnerArt: winner ? await art(cardImage(winner.printings), artWidth) : null,

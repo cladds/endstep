@@ -8,6 +8,7 @@ import { JsonLd, SITE, crumbs } from "@/lib/seo";
 // leaderboard bar, mirrored in scripts/compute-ratings.ts and RatingBadge.tsx
 export { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
 import { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
+import { fmtDate } from "@/lib/format";
 const SHOWN = 100;
 const CHIPS = 16;
 
@@ -40,7 +41,7 @@ export async function ratingsMetadata(game: string, country?: string) {
   const where = country ? `${countryName(country)} ` : "";
   return {
     title: `${where}${c.name} ratings`,
-    description: `Endstep rating for ${where}${c.name} players: Glicko-2 from round-by-round results at sanctioned paper events.`,
+    description: `${where}${c.name} player ratings: Glicko-2, worked out from round-by-round results at sanctioned paper events.`,
     alternates: { canonical: `/${game}/ratings${country ? `/${country.toLowerCase()}` : ""}` },
   };
 }
@@ -103,7 +104,7 @@ export default async function RatingsBoard({ game, country }: { game: string; co
                 <td className="num meta">±{Math.round(r.rd)}</td>
                 <td className="num">{r.matches}</td>
                 <td className="num">{r.peak_rating != null ? Math.round(r.peak_rating) : ""}</td>
-                <td className="meta">{r.last_played}</td>
+                <td className="meta">{fmtDate(r.last_played)}</td>
               </tr>
             ))}
           </tbody>

@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const g = gameConfig(game);
   return {
     title: `${g.name} matchup chart`,
-    description: `${g.name} ${g.unit} matchup win rates from real tournament matches, not online play. Filter by format and period, with the number of matches behind every figure.`,
+    description: `${g.name} ${g.unit} matchup win rates from paper tournament matches, not online play. Filter by format and period, with the number of matches behind every figure.`,
     alternates: { canonical: `/${game}/matchups` },
   };
 }
@@ -87,8 +87,8 @@ export default async function Matchups({ params, searchParams }: { params: Param
       <p className="kicker">{g.name}</p>
       <h1>Matchup chart</h1>
       <p className="meta">
-        Win rates from round-by-round results at sanctioned paper events, not online play. Read across: the row {g.unit}&apos;s
-        win rate against the column. Mirrors and byes are left out, draws don&apos;t count either way. Cells under {MIN_N} matches are greyed out.
+        Sanctioned paper events only, no online play. Read across: the row {g.unit}&apos;s win rate against the column.
+        Mirrors and byes are left out and draws count for neither side. Grey cells have fewer than {MIN_N} matches.
       </p>
 
       {fmts.length > 0 && (
@@ -101,7 +101,7 @@ export default async function Matchups({ params, searchParams }: { params: Param
       </div></div>
 
       {error && <p className="meta">Matchup data is not available yet.</p>}
-      {!error && ids.length < 2 && <p className="meta">Not enough matches recorded for this format and period yet. Try a longer period.</p>}
+      {!error && ids.length < 2 && <p className="meta">Not enough matches on record for this format and period yet. Try a longer period.</p>}
       {ids.length >= 2 && (
         <div className="table-wrap">
           <table className="matchups">
@@ -138,7 +138,7 @@ export default async function Matchups({ params, searchParams }: { params: Param
           </table>
         </div>
       )}
-      <p className="meta">Small number under each figure: matches played. Source: official event coverage. Spotted a wrong result? Fix it on the event page.</p>
+      <p className="meta">Small number under each figure: matches played. Source: official event coverage. Wrong result? Fix it on the event page.</p>
     </>
   );
 }

@@ -4,6 +4,7 @@ import { EDITABLE, TABLE, type EntityKind } from "@/lib/types";
 import { submitRevision } from "./actions";
 import { formatPayouts } from "@/lib/prize";
 import SearchPicker, { type PickerSource } from "@/components/SearchPicker";
+import { fmtDate } from "@/lib/format";
 
 // id fields that get a search picker instead of a raw uuid box
 const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes", team_id: "teams" };
@@ -129,7 +130,7 @@ export default async function Edit({ params, searchParams }: { params: Params; s
           {history?.map((h: any) => (
             <li key={h.id}>
               <span className="tag">{h.status}</span> {h.summary ?? "(no summary)"}{" "}
-              <span className="meta">by {h.profiles?.username} {new Date(h.created_at).toLocaleDateString("en-GB")}</span>
+              <span className="meta">by {h.profiles?.username} {fmtDate(h.created_at)}</span>
             </li>
           ))}
         </ul>

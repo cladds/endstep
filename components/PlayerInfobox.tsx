@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { flag, countryName, region, money, yearsActive } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
+import { fmtDate } from "@/lib/format";
 
 type Team = { id: string; role: string; joined_on: string | null; left_on: string | null; teams: { slug: string; name: string } | null };
 type Hero = { id: string; slug: string; name: string; game_id: string; cards?: { printings?: any[] } | null };
@@ -13,7 +14,7 @@ export default function PlayerInfobox(props: {
   const rows: [string, React.ReactNode][] = [];
   const current = props.teams.find((t) => !t.left_on);
   if (props.realName) rows.push(["Name", props.realName]);
-  if (props.born) rows.push(["Born", props.born]);
+  if (props.born) rows.push(["Born", fmtDate(props.born)]);
   if (props.country) rows.push(["Nationality", <>{flag(props.country)} {countryName(props.country)}</>]);
   if (props.country) rows.push(["Region", region(props.country)]);
   if (props.status && props.status !== "active") rows.push(["Status", props.status[0].toUpperCase() + props.status.slice(1)]);
@@ -49,7 +50,7 @@ export default function PlayerInfobox(props: {
         <ul className="infobox-history">
           {props.teams.map((t) => (
             <li key={t.id}>
-              <span className="meta">{t.joined_on ?? "?"} - {t.left_on ?? "Present"}</span>
+              <span className="meta">{fmtDate(t.joined_on) || "?"} to {fmtDate(t.left_on) || "now"}</span>
               {t.teams && <Link href={`/teams/${t.teams.slug}`}>{t.teams.name}</Link>}
             </li>
           ))}

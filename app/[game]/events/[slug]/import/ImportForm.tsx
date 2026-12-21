@@ -32,7 +32,7 @@ export default function ImportForm({ preview, commit }: Props) {
         <section className="panel">
           <h2>Preview</h2>
           {state.errors.length > 0 && (
-            <ul style={{ color: "var(--red)" }}>
+            <ul style={{ color: "var(--accent)" }}>
               {state.errors.map((e) => <li key={e}>{e}</li>)}
             </ul>
           )}
@@ -51,7 +51,7 @@ export default function ImportForm({ preview, commit }: Props) {
                         </span>{" "}
                         {r.playerStatus !== "existing" && <span className="meta">{r.playerLabel}</span>}
                       </td>
-                      <td>{r.heroName ?? <span style={{ color: "var(--red)" }}>{r.hero}?</span>}</td>
+                      <td>{r.heroName ?? <span style={{ color: "var(--accent)" }}>{r.hero}?</span>}</td>
                       <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : "-"}</td>
                       <td>{r.decklist_url ? "yes" : ""}</td>
                     </tr>

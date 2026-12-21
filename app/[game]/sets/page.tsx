@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
+import { fmtDate } from "@/lib/format";
+import { gameConfig } from "@/lib/games";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  return { title: "Sets", description: "Every set with release date, card list and links.", alternates: { canonical: `/${game}/sets` } };
+  const name = gameConfig(game).name;
+  return { title: `${name} sets`, description: `${name} sets by release date, each with its full card list.`, alternates: { canonical: `/${game}/sets` } };
 }
 
 export default async function Sets({ params }: { params: Promise<{ game: string }> }) {
@@ -19,7 +22,7 @@ export default async function Sets({ params }: { params: Promise<{ game: string 
   return (
     <>
       <h1>Sets</h1>
-      <p className="meta">{sets?.length ?? 0} sets, newest first. <Link href={`/${game}/cards`}>Search cards &rarr;</Link></p>
+      <p className="meta"><Link href={`/${game}/cards`}>Search cards &rarr;</Link></p>
       {[...years.entries()].map(([y, list]) => (
         <section key={y}>
           <h2>{y}</h2>
@@ -29,7 +32,7 @@ export default async function Sets({ params }: { params: Promise<{ game: string 
                 <Link href={`/${game}/sets/${encodeURIComponent(s.id)}`}>
                   {s.logo_url ? <img src={s.logo_url} alt="" loading="lazy" /> : <span className="set-code">{s.id}</span>}
                   <strong>{s.name}</strong>
-                  <span className="meta">{[s.series, s.released_on, s.card_count ? `${s.card_count} cards` : null].filter(Boolean).join(" · ")}</span>
+                  <span className="meta">{[s.series, fmtDate(s.released_on), s.card_count ? `${s.card_count} cards` : null].filter(Boolean).join(" · ")}</span>
                 </Link>
               </li>
             ))}

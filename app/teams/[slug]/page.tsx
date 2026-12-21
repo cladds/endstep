@@ -6,6 +6,7 @@ import { flag, countryName } from "@/lib/country";
 import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -60,8 +61,8 @@ export default async function TeamPage({ params }: { params: Params }) {
             <tr key={m.id}>
               <td>{flag(m.players?.country)} <Link href={`/players/${m.players?.slug}`}>{m.players?.name}</Link></td>
               <td>{ROLE[m.role] ?? m.role}</td>
-              <td className="meta">{m.joined_on ?? ""}</td>
-              {showLeft && <td className="meta">{m.left_on}</td>}
+              <td className="meta">{fmtDate(m.joined_on)}</td>
+              {showLeft && <td className="meta">{fmtDate(m.left_on)}</td>}
             </tr>
           ))}
         </tbody>
@@ -103,7 +104,7 @@ export default async function TeamPage({ params }: { params: Params }) {
                 <tbody>
                   {during.slice(0, 50).map((r: any) => (
                     <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
-                      <td className="meta">{r.events.start_date}</td>
+                      <td className="meta">{fmtDate(r.events.start_date)}</td>
                       <td><Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link></td>
                       <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                       <td><Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link></td>
@@ -123,8 +124,8 @@ export default async function TeamPage({ params }: { params: Params }) {
           <dl>
             {t.short_name && <div><dt>Tag</dt><dd>{t.short_name}</dd></div>}
             {t.country && <div><dt>Location</dt><dd>{flag(t.country)} {countryName(t.country)}</dd></div>}
-            {t.founded_on && <div><dt>Founded</dt><dd>{t.founded_on}</dd></div>}
-            {t.disbanded_on && <div><dt>Disbanded</dt><dd>{t.disbanded_on}</dd></div>}
+            {t.founded_on && <div><dt>Founded</dt><dd>{fmtDate(t.founded_on)}</dd></div>}
+            {t.disbanded_on && <div><dt>Disbanded</dt><dd>{fmtDate(t.disbanded_on)}</dd></div>}
           </dl>
         </aside>
         <LinksPanel kind="team" id={t.id} />

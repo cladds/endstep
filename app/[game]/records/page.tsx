@@ -5,6 +5,7 @@ import { gameConfig, cap } from "@/lib/games";
 import { flag, money } from "@/lib/country";
 import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
+import { fmtDate, fmtNum } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -117,14 +118,14 @@ export default async function Records({ params }: { params: Params }) {
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Records", `/${game}/records`]])} />
       <p className="kicker">{c.name}</p>
       <h1>Records</h1>
-      <p className="meta">All time, from {results.length.toLocaleString()} recorded results at {events.length.toLocaleString()} events. Records only count what is on Endstep. <Link href={`/${game}/champions`}>Roll of Honour</Link></p>
+      <p className="meta">All time, from {fmtNum(results.length)} results at {fmtNum(events.length)} events on Endstep. A missing event can change a record. <Link href={`/${game}/champions`}>Roll of Honour</Link></p>
 
       {board("Most major wins", majorNote, boards.majorWins, (p) => p.majorWins, "Wins")}
       {board("Most major top 8s", majorNote, boards.majorTops, (p) => p.majorTops, "Top 8s")}
       {board("Highest career winnings", "From published prize payouts. Approximate, in USD.", boards.winnings, (p) => money(p.winnings), "Winnings")}
       {board("Most event wins", "Any tier.", boards.wins, (p) => p.wins, "Wins")}
       {board(`Most ${c.units} won with`, `Different ${c.units} with at least one event win.`, boards.heroes, (p) => p.heroes.size, cap(c.units))}
-      {board("Most events played", "Results recorded at any tier.", boards.events, (p) => p.events, "Events")}
+      {board("Most events played", "Any tier.", boards.events, (p) => p.events, "Events")}
 
       {biggest.length > 0 && (
         <section>
@@ -138,8 +139,8 @@ export default async function Records({ params }: { params: Params }) {
                     <td className="num">{i + 1}</td>
                     <td>{flag(e.country)} <Link href={`/${game}/events/${e.slug}`}>{e.name}</Link></td>
                     <td><Link href={`/${game}/series/${e.tier}`}>{e.tiers?.label ?? e.tier}</Link></td>
-                    <td className="meta">{e.start_date}</td>
-                    <td className="num">{e.player_count}</td>
+                    <td className="meta">{fmtDate(e.start_date)}</td>
+                    <td className="num">{fmtNum(e.player_count)}</td>
                   </tr>
                 ))}
               </tbody>

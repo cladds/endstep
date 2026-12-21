@@ -59,7 +59,7 @@ export default function UploadForm({ unit, preview, commit }: Props) {
       {state && (
         <section className="panel">
           <h2>Preview</h2>
-          {state.errors.length > 0 && <ul style={{ color: "var(--red)" }}>{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
+          {state.errors.length > 0 && <ul style={{ color: "var(--accent)" }}>{state.errors.map((e) => <li key={e}>{e}</li>)}</ul>}
           {state.warnings.length > 0 && (
             <details open={state.warnings.length <= 8}>
               <summary>{state.warnings.length} note{state.warnings.length === 1 ? "" : "s"}</summary>
@@ -94,7 +94,7 @@ export default function UploadForm({ unit, preview, commit }: Props) {
                           </span>{" "}
                           {r.playerStatus !== "existing" && <span className="meta">{r.playerLabel}</span>}
                         </td>
-                        <td>{r.archetypeName ?? (r.archetype ? <span style={{ color: "var(--red)" }}>{r.archetype}?</span> : "")}</td>
+                        <td>{r.archetypeName ?? (r.archetype ? <span style={{ color: "var(--accent)" }}>{r.archetype}?</span> : "")}</td>
                         <td>{r.wins != null ? `${r.wins}-${r.losses ?? "?"}${r.draws ? `-${r.draws}` : ""}` : "-"}</td>
                         <td>{r.points ?? ""}</td>
                         <td>{r.deck_url ? "yes" : ""}</td>

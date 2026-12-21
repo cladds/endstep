@@ -5,6 +5,7 @@ import { placementLabel } from "@/lib/types";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { validYear, wrappedFor } from "@/lib/wrapped";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -47,7 +48,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
       <p className="meta"><Link href={`/players/${p.slug}`}>Back to {p.name}&apos;s profile</Link></p>
 
       {!w.events ? (
-        <p>No results recorded for {p.name} in {year} yet.</p>
+        <p>No results on record for {p.name} in {year} yet.</p>
       ) : (
         <>
           <p className="wrapped-lead">
@@ -133,7 +134,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
             <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>{w.unit === "hero" ? "Hero" : "Deck"}</th></tr></thead>
             <tbody>{w.results.map((r) => (
               <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
-                <td className="meta">{r.events.start_date}</td>
+                <td className="meta">{fmtDate(r.events.start_date)}</td>
                 <td>{evLink(r.events)}</td>
                 <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                 <td>{r.archetypes?.name}</td>

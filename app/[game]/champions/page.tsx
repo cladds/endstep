@@ -3,6 +3,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { flag } from "@/lib/country";
 import { gameConfig, cap } from "@/lib/games";
 import { JsonLd, crumbs } from "@/lib/seo";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -10,7 +11,7 @@ export const generateStaticParams = async () => [];
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
-  return { title: `${c.name} champions`, description: `Every ${c.name} ${c.champions.map((s) => s.label.replace(/ champions?$/i, "")).join(", ")} champion, with the ${c.unit} they won with.` };
+  return { title: `${c.name} champions`, description: `${c.name} ${c.champions.map((s) => s.label.replace(/ champions?$/i, "")).join(", ")} champions and the ${c.unit} each one won with.` };
 }
 
 export default async function Champions({ params }: { params: Promise<{ game: string }> }) {
@@ -45,7 +46,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
     <>
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Champions", `/${game}/champions`]])} />
       <h1>Roll of Honour</h1>
-      <p className="meta">Winners of the biggest Flesh and Blood events. Missing a champion? <Link href="/edit/result/new">Add the result</Link>.</p>
+      <p className="meta">Missing a champion? <Link href="/edit/result/new">Add the result</Link>.</p>
       <nav className="chips">{SECTIONS.map((s) => <a key={s.tier} href={`#${s.tier}`} className="chip">{s.label}</a>)}</nav>
       {SECTIONS.map((s) => {
         const list = rows.filter((e) => e.event.tier === s.tier);
@@ -59,7 +60,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
                   <tbody>
                     {list.map(({ event, winner, runnerUp }) => (
                       <tr key={event.id} className={s.tier === "world_championship" ? "row-win" : undefined}>
-                        <td className="meta">{event.start_date}</td>
+                        <td className="meta">{fmtDate(event.start_date)}</td>
                         <td><Link href={`/${game}/events/${event.slug}`}>{event.name}</Link></td>
                         <td><strong>{person(winner)}</strong></td>
                         <td>{winner.archetypes && <Link href={`/${game}/archetypes/${winner.archetypes.slug}`}>{winner.archetypes.name}</Link>}</td>
@@ -70,7 +71,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
                   </tbody>
                 </table>
               </div>
-            ) : <p className="meta">None recorded yet.</p>}
+            ) : <p className="meta">None on record yet.</p>}
           </section>
         );
       })}

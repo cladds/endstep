@@ -1,5 +1,6 @@
 import { newsGameName } from "@/lib/news-sources";
 import type { NewsItem } from "@/lib/news";
+import { fmtDate } from "@/lib/format";
 
 // Headlines that link out. Title, source, date and the feed's own short snippet; nothing rehosted.
 // Needs app/news/news.css (imported by the news pages; import it too wherever this is reused).
@@ -14,7 +15,7 @@ export default function NewsList({ items, showGame = true }: { items: NewsItem[]
             <a href={x.url} target="_blank" rel="noopener" className="news-title">{x.title}</a>
             <span className="meta">
               {x.news_sources?.name ?? "Unknown"}{x.news_sources?.is_official ? " (official)" : ""}
-              {" · "}<time dateTime={x.published_at}>{x.published_at.slice(0, 10)}</time>
+              {" · "}<time dateTime={x.published_at}>{fmtDate(x.published_at)}</time>
               {game ? <> · {game}</> : null}
             </span>
             {x.snippet ? <p className="news-snippet">{x.snippet}</p> : null}

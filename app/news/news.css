@@ -2,8 +2,8 @@
 .news-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 0; max-width: 820px; }
 .news-list li { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .news-list li:first-child { border-top: 1px solid var(--rule); }
-.news-title { font-weight: 600; font-size: 17px; color: var(--black); }
-.news-title:hover { color: var(--red); }
+.news-title { font-weight: 600; font-size: 17px; color: var(--fg); }
+.news-title:hover { color: var(--accent); }
 .news-list .meta { font-size: 13px; }
 .news-snippet { margin: 4px 0 0; color: var(--slate); font-size: 15px; }
 .news-foot { margin-top: 16px; }

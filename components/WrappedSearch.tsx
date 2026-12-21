@@ -26,7 +26,7 @@ export default function WrappedSearch({ year }: { year: number }) {
 
   return (
     <form className="wrapped-search" role="search" onSubmit={(e) => { e.preventDefault(); const h = hits[Math.max(active, 0)]; if (h) go(h); }}>
-      <input value={q} placeholder="Find a player" aria-label="Find a player" autoComplete="off" autoFocus
+      <input value={q} placeholder="Player name" aria-label="Player name" autoComplete="off" autoFocus
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }

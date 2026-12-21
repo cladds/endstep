@@ -3,13 +3,14 @@ import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
+import { fmtNum } from "@/lib/format";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
-  return { title: `${c.name} meta`, description: `Which ${c.name} ${c.units} are making top 8s and winning events, by format and event tier.` };
+  return { title: `${c.name} meta: top ${c.units} by format`, description: `Which ${c.name} ${c.units} are making top 8s and winning events, by format and event tier.` };
 }
 
 const PERIODS: Record<string, { label: string; days: number }> = {
@@ -94,7 +95,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
     <>
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Meta", `/${game}/meta`]])} />
       <h1>Meta</h1>
-      <p className="meta">Share of top 8 finishes by {c.unit}. {rows.length.toLocaleString()} top 8 results and {winsTotal} event wins in this view.</p>
+      <p className="meta">From {fmtNum(rows.length)} top 8s and {fmtNum(winsTotal)} wins.</p>
 
       <div className="filters">
         <span>Format</span>
@@ -138,7 +139,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
                     <td className="num">{wins ? <span className="win-count">{wins}</span> : 0}</td>
                     {hasMatches && (() => {
                       const t = wr.get(hero.id); const n = t ? t.w + t.l : 0;
-                      return <td className="num" title={n ? `${t!.w}-${t!.l} in ${n} matches, ±${ci(t!.w, n).toFixed(1)} points` : "No matches recorded"} style={n < 30 ? { color: "#9AA0A8" } : undefined}>
+                      return <td className="num" title={n ? `${t!.w}-${t!.l} in ${n} matches, ±${ci(t!.w, n).toFixed(1)} points` : "No matches on record"} style={n < 30 ? { color: "var(--mu-low)" } : undefined}>
                         {n ? <>{((100 * t!.w) / n).toFixed(1)}%<br /><span className="meta" style={{ fontSize: 11 }}>{n}</span></> : "-"}
                       </td>;
                     })()}

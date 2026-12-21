@@ -4,12 +4,15 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { cardImage, cardHref } from "@/lib/cards";
 import { flag } from "@/lib/country";
-import { tcgplayerMassEntry, marketCardName, searchName } from "@/lib/affiliate";
-import CopyList from "@/components/CopyList";
+import { searchName } from "@/lib/affiliate";
+import BuyDeck from "@/components/BuyDeck";
+import { deckPrice, priceKey, PRICE_SOURCE, type BuySection } from "@/lib/buy";
+import { enrichForBuy, loadPrices } from "@/lib/buy-data";
 import DeckReactions from "@/components/DeckReactions";
 import DeckViewer, { type ViewSection } from "@/components/DeckViewer";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -37,7 +40,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const { r } = await load(id);
   if (!r) return { title: "Decklist" };
   return {
-    title: `${r.players?.name} - ${r.archetypes?.name ?? "Deck"} - ${r.events?.name}`,
+    title: `${r.archetypes?.name ?? "Deck"} decklist by ${r.players?.name}, ${r.events?.name}`,
     description: `${placementLabel(r.placement, r.placement_label)} at ${r.events?.name} with ${r.archetypes?.name}. Full decklist with card prices on TCGplayer.`,
     alternates: { canonical: `/${r.events?.game_id ?? "fab"}/decks/${id}` },
     openGraph: cardImage(r.archetypes?.cards?.printings) ? { images: [cardImage(r.archetypes?.cards?.printings)!] } : undefined,
@@ -62,8 +65,10 @@ export default async function DeckPage({ params }: { params: Params }) {
 
   const all = deck.flatMap((s) => s.cards);
   const mainCount = deck.filter((s) => !/hero|weapon|equipment/i.test(s.section)).reduce((n, s) => n + s.cards.reduce((m, c) => m + c.qty, 0), 0);
-  const text = deck.map((s) => `${s.section}\n${s.cards.map((c) => `${c.qty} ${marketCardName(c.name)}`).join("\n")}`).join("\n\n");
-  const mass = tcgplayerMassEntry(all.map((c) => ({ qty: c.qty, name: marketCardName(c.name) })));
+  // buy box: names as TCGplayer lists them (MTG front faces, FaB single-pitch cards without a colour)
+  const buyDeck: BuySection[] = deck.length ? await enrichForBuy(supabase, game, deck) : [];
+  const priceKeys = PRICE_SOURCE[game] ? [...new Set(all.map((c) => priceKey(game, c)).filter(Boolean))] as string[] : [];
+  const price = priceKeys.length ? deckPrice(game, buyDeck, await loadPrices(supabase, game, priceKeys)) : null;
   const heroImg = cardImage(r.archetypes?.cards?.printings);
   const from = `/${game}/decks/${id}`;
 
@@ -100,7 +105,7 @@ export default async function DeckPage({ params }: { params: Params }) {
   const curve = tally((c) => (c.cost && /^\d+$/.test(c.cost) ? (Number(c.cost) >= 4 ? "4+" : c.cost) : null)).sort((a, b) => a[0].localeCompare(b[0]));
   const curveMax = Math.max(1, ...curve.map((x) => x[1]));
 
-  const deckName = `${r.players?.name} - ${r.archetypes?.name ?? "Deck"} - ${r.events?.name}`;
+  const deckName = `${r.archetypes?.name ?? "Deck"} by ${r.players?.name}, ${r.events?.name}`;
   return (
     <div className="grid">
       <JsonLd data={{
@@ -120,7 +125,7 @@ export default async function DeckPage({ params }: { params: Params }) {
         <p className="meta">
           {flag(r.players?.country)} <Link href={`/players/${r.players?.slug}`}>{r.players?.name}</Link>
           {" · "}<Link href={`/${game}/events/${r.events?.slug}`}>{r.events?.name}</Link>
-          {" · "}{r.events?.start_date}
+          {" · "}{fmtDate(r.events?.start_date)}
           {r.decklist_url && <> · <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Official list</a></>}
         </p>
 
@@ -131,14 +136,15 @@ export default async function DeckPage({ params }: { params: Params }) {
           </>
         ) : (
           <p className="meta">
-            We don't have this card list yet.{" "}
-            {r.decklist_url && <a href={r.decklist_url} target="_blank" rel="noopener nofollow">See it on the official site.</a>}
+            No card list for this deck yet.{" "}
+            {r.decklist_url && <a href={r.decklist_url} target="_blank" rel="noopener nofollow">The official list is here.</a>}
           </p>
         )}
       </div>
 
       <div>
         {heroImg && <img src={heroImg} alt={r.archetypes?.name} className="deck-hero" />}
+        {deck.length > 0 && <BuyDeck game={game} deck={buyDeck} from={from} price={price} />}
         {main.length > 0 && game === "fab" && (
           <aside className="panel deck-stats">
             <h3>Breakdown</h3>
@@ -159,16 +165,6 @@ export default async function DeckPage({ params }: { params: Params }) {
           </aside>
         )}
         <DeckReactions resultId={r.id} path={`/${game}/decks/${r.id}`} />
-        {deck.length > 0 && (
-          <aside className="panel buy-box">
-            <h3>Build this deck</h3>
-            <p><a className="btn" data-umami-event="buy-deck" data-umami-event-market="tcgplayer" href={`/go?m=tcgplayer&u=${encodeURIComponent(mass)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank">Buy the deck on TCGplayer</a></p>
-            <p><CopyList text={text} /></p>
-            <p className="meta" style={{ fontSize: 13 }}>
-              Paste the copied list into a Cardmarket wants list. Endstep may earn a commission from marketplace links. <Link href="/disclosure">Affiliate links</Link>
-            </p>
-          </aside>
-        )}
       </div>
     </div>
   );

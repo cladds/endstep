@@ -21,7 +21,7 @@ export default async function WrappedLanding() {
     <div>
       <p className="kicker">Season recap</p>
       <h1>Endstep Wrapped {YEAR}</h1>
-      <p>Your year on the circuit: events played, top 8s, wins, match record and the player you couldn&apos;t beat. Find your name.</p>
+      <p>Your year on the circuit, down to the player you couldn&apos;t beat. Find your name.</p>
       <WrappedSearch year={YEAR} />
 
       {top.length > 0 && (

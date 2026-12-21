@@ -2,10 +2,11 @@ import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
+import { fmtDate } from "@/lib/format";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Players" };
+export const metadata = { title: "TCG players: wins, top 8s and results", description: "Flesh and Blood and Pokémon players ranked by wins, top 8s or results, filterable by country." };
 
 const PER_PAGE = 50;
 const SORTS = {
@@ -56,10 +57,10 @@ export default async function Players({ searchParams }: { searchParams: Promise<
   return (
     <>
       <h1>Players</h1>
-      <p className="meta">{(count ?? 0).toLocaleString()} players with a recorded result. <Link href="/edit/player/new">Add a player</Link></p>
+      <p className="meta"><Link href="/edit/player/new">Add a player</Link></p>
 
       <form className="filters">
-        <input name="q" defaultValue={q} placeholder="Search players" aria-label="Search players" />
+        <input name="q" defaultValue={q} placeholder="Player name" aria-label="Player name" />
         <select name="country" defaultValue={country} aria-label="Country">
           <option value="">All countries</option>
           {countries.map((c) => <option key={c} value={c}>{flag(c)} {countryName(c)}</option>)}
@@ -102,7 +103,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
                   <td className="num">{p.top8s}</td>
                   <td className="num">{p.results}</td>
                   {showWinnings && <td className="num">{money(p.winnings)}</td>}
-                  <td className="meta">{p.last_played ?? ""}</td>
+                  <td className="meta">{fmtDate(p.last_played)}</td>
                 </tr>
               );
             })}

@@ -36,7 +36,7 @@ export default async function Image({ params }: { params: Promise<{ game: string
         <div style={{ display: "flex", flex: 1, gap: 40 }}>
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
             <div style={{ display: "flex", fontFamily: "Display", fontSize: (a?.name.length ?? 0) > 22 ? 68 : 92, lineHeight: 1, textTransform: "uppercase" }}>{fit(a?.name ?? "", 40)}</div>
-            <div style={{ display: "flex", fontSize: 26, color: C.off, marginTop: 14 }}>{`Last 90 days, ${(all.count ?? 0).toLocaleString("en-GB")} top 8 finishes counted`}</div>
+            <div style={{ display: "flex", fontSize: 26, color: C.off, marginTop: 14 }}>{`Last 90 days, out of ${(all.count ?? 0).toLocaleString("en-GB")} top 8s`}</div>
             <div style={{ display: "flex", gap: 14, marginTop: "auto" }}>
               {stats.map(([label, v], i) => (
                 <div key={label} style={{ display: "flex", flexDirection: "column", background: i === 2 ? C.red : C.rule, borderRadius: 14, padding: "16px 22px", minWidth: 170 }}>

@@ -8,6 +8,7 @@ import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const { data: a } = await supabase.from("archetypes").select("name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
   const c = gameConfig(game);
   if (!a) return { title: cap(c.unit) };
-  const description = `${a.name} in competitive ${c.name}: recent wins, top 8 finishes, best players and results over time.`;
+  const description = `${a.name} in ${c.name}: recent wins, top 8s, best pilots, matchups and decklists.`;
   return { title: `${a.name} decks and results`, description, alternates: { canonical: `/${game}/archetypes/${slug}` }, openGraph: { title: a.name, description } };
 }
 
@@ -68,6 +69,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   all.sort((x, y) => (y.events.start_date ?? "").localeCompare(x.events.start_date ?? ""));
   const results = all.filter((r) => r.placement != null && r.placement <= 8).slice(0, 100);
   const wins = all.filter((r) => r.placement === 1).slice(0, 8);
+  const lastWinList = all.find((r) => r.placement === 1 && r.has_deck);
 
   // community reactions across this hero's decklists
   const deckRows = all.filter((r) => r.has_deck);
@@ -251,7 +253,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
             <tbody>
               {results.map((r: any) => (
                 <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
-                  <td className="meta">{r.events.start_date}</td>
+                  <td className="meta">{fmtDate(r.events.start_date)}</td>
                   <td><Link href={`/${game}/events/${r.events.slug}`}>{r.events.name}</Link><br /><span className="meta">{r.events.tiers?.label}</span></td>
                   <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                   <td>{r.players && <>{flag(r.players.country)} <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></>}</td>
@@ -261,11 +263,20 @@ export default async function ArchetypePage({ params }: { params: Params }) {
             </tbody>
           </table>
         </div>
-        {!results.length && <p className="meta">No top 8 finishes recorded yet.</p>}
+        {!results.length && <p className="meta">No top 8s on record yet.</p>}
       </div>
       <div>
         {cardImage(a.cards?.printings) && (
           <img className="hero-art" src={cardImage(a.cards.printings)!} alt={a.name} />
+        )}
+        {lastWinList && (
+          <aside className="panel buy-box">
+            <h4>Latest winning list</h4>
+            <p className="meta">{lastWinList.players?.name}, {lastWinList.events.name}</p>
+            <p><a className="btn" href={`/go?m=tcgplayer&deck=${lastWinList.id}&from=${encodeURIComponent(`/${game}/archetypes/${slug}`)}`} rel="sponsored nofollow noopener" target="_blank"
+              data-umami-event="buy-deck" data-umami-event-market="tcgplayer" data-umami-event-placement="archetype">Buy it on TCGplayer</a></p>
+            <p className="meta buy-note"><Link href={`/${game}/decks/${lastWinList.id}`}>See the list</Link> · <Link href="/disclosure">Affiliate links</Link></p>
+          </aside>
         )}
         {topPilots.length > 0 && (
           <aside className="infobox">

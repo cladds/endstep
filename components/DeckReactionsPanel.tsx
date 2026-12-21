@@ -54,7 +54,7 @@ export default function DeckReactionsPanel({ resultId, path, initial }: { result
       <h3>What players think</h3>
       <p>
         {votes ? <><strong>{Math.round((100 * ups) / votes)}% liked</strong> <span className="meta">· {votes} {votes === 1 ? "vote" : "votes"}</span></> : <span className="meta">No votes yet.</span>}
-        {label.length > 0 && <><br />Community says: <strong>{label.join(", ")}</strong></>}
+        {label.length > 0 && <><br />Players tagged it: <strong>{label.join(", ")}</strong></>}
       </p>
       {user ? (
         <div className="react-row">

@@ -3,6 +3,7 @@ import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { GAMES, gameConfig } from "@/lib/games";
+import { fmtDate, fmtDay } from "@/lib/format";
 
 // Premier tiers per game: these feed "latest champion" on the game hub and homepage.
 export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entries(GAMES).map(([id, c]) => [id, c.major.tiers]));
@@ -83,7 +84,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
         <h1>{name}</h1>
         <p>{gameConfig(GAME).intro || `Tournament results with the ${label.toLowerCase()} each player brought.`}</p>
         <form action="/search" className="home-search">
-          <input name="q" placeholder={`Search a player, ${label.toLowerCase()} or event`} aria-label="Search" />
+          <input name="q" placeholder={`Player, ${label.toLowerCase()} or event`} aria-label="Search" />
           <button type="submit">Search</button>
         </form>
       </section>
@@ -107,13 +108,13 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
               <span className="label">Latest champion · {latest.events.tiers?.label ?? "Event"}</span>
               <span className="champion-name">{latest.players?.name ?? "Unknown"}</span>
               <span className="champion-hero">{latest.archetypes?.name ?? `${label} unknown`}</span>
-              <span className="meta">{latest.events.name} · {latest.events.start_date}</span>
+              <span className="meta">{latest.events.name} · {fmtDate(latest.events.start_date)}</span>
             </Link>
           ) : (
             <section className="champion-card empty">
               <span className="label">Latest champion</span>
               <span className="champion-name">No winners yet</span>
-              <span className="meta">The most recent event winner shows up here once results are in.</span>
+              <span className="meta">The latest major winner shows here once results are in.</span>
             </section>
           )}
 
@@ -152,7 +153,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
                 <tbody>
                   {(events.data as any[]).map((e) => (
                     <tr key={e.slug}>
-                      <td>{e.start_date ?? "-"}</td>
+                      <td>{fmtDate(e.start_date) || "-"}</td>
                       <td><Link href={`/${GAME}/events/${e.slug}`}>{e.name}</Link></td>
                       <td><span className="tag tier">{e.tiers?.label ?? e.tier}</span></td>
                       <td>{[e.city, e.country].filter(Boolean).join(", ")}</td>
@@ -174,7 +175,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
               <ul className="next-up">
                 {nextUp.map((e) => (
                   <li key={e.slug}>
-                    <span className="date">{new Date(e.start_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                    <span className="date">{fmtDay(e.start_date)}</span>
                     <span><Link href={`/${GAME}/events/${e.slug}`}>{e.name}</Link>{e.venue && <span className="meta"> · {e.venue}</span>}</span>
                   </li>
                 ))}
@@ -187,13 +188,13 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
             {metaGroups.length ? (
               <MetaTabs game={GAME} groups={metaGroups} />
             ) : (
-              <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>Browse all {nHeroes.count ?? 0} {plural}</Link>.</p>
+              <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>All {nHeroes.count ?? 0} {plural}</Link>.</p>
             )}
           </section>
 
           <section className="panel">
             <h3>Missing a result?</h3>
-            <p>Sign in with Discord to add or fix one. Include a link to where it was published. Your first few edits are checked by a moderator.</p>
+            <p>Sign in with Discord to add or fix it. Link to where it was published. A moderator checks your first few edits.</p>
             <Link href="/login" className="btn">Sign in</Link>
           </section>
         </aside>

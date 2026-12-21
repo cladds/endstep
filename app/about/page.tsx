@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
+import { fmtNum } from "@/lib/format";
 
 export const revalidate = 3600;
 export const metadata = {
   title: "About Endstep",
-  description: "What Endstep (endstep.wiki) is: a free, community-edited wiki of trading card game tournament results, decklists, meta and player earnings.",
+  description: "Endstep (endstep.wiki) is a free wiki of trading card game tournament results, decklists, meta and player earnings, edited by players.",
   alternates: { canonical: "/about" },
 };
 
@@ -13,7 +14,7 @@ export default async function About() {
   const count = (t: string) => supabase.from(t).select("*", { count: "exact", head: true }).is("deleted_at", null);
   const [e, r, p, d] = await Promise.all([count("events"), count("results"), count("players"),
     supabase.from("results").select("*", { count: "exact", head: true }).is("deleted_at", null).not("deck", "is", null)]);
-  const n = (x: { count: number | null }) => (x.count ?? 0).toLocaleString();
+  const n = (x: { count: number | null }) => fmtNum(x.count ?? 0);
   return (
     <article className="prose" style={{ maxWidth: 760 }}>
       <h1>About Endstep</h1>
@@ -26,7 +27,7 @@ export default async function About() {
       <ul>
         <li><Link href="/fab/events">Events</Link>: {n(e)} tournaments with standings, top cuts, prize payouts and coverage.</li>
         <li><Link href="/players">Players</Link>: {n(p)} player pages with results, earnings, teams and head-to-head history.</li>
-        <li><Link href="/fab/decks">Decklists</Link>: {n(d)} full decklists, with links to buy the cards.</li>
+        <li><Link href="/fab/decks">Decklists</Link>: {n(d)} full decklists.</li>
         <li><Link href="/fab/meta">Meta</Link>: which heroes and decks are making top 8s and winning, by format and period.</li>
         <li><Link href="/fab/watch">Watch</Link>: official coverage and VODs, linked to the events they cover.</li>
       </ul>

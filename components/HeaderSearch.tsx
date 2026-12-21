@@ -36,7 +36,7 @@ export default function HeaderSearch() {
   return (
     <form ref={box} className="header-search" role="search" action="/search"
       onSubmit={(e) => { e.preventDefault(); if (active >= 0 && hits[active]) go(hits[active].url); else if (q.trim()) go(`/search?q=${encodeURIComponent(q.trim())}`); }}>
-      <input name="q" value={q} placeholder="Search players, heroes, events" aria-label="Search" autoComplete="off"
+      <input name="q" value={q} placeholder="Player, hero or event" aria-label="Search" autoComplete="off"
         onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)); }

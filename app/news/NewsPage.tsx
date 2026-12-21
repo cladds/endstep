@@ -15,7 +15,7 @@ export default function NewsPage({ items, game, title }: { items: NewsItem[]; ga
         itemListElement: items.slice(0, 30).map((x, i) => ({ "@type": "ListItem", position: i + 1, url: x.url, name: x.title })),
       }} />
       <h1>{title}</h1>
-      <p className="meta">Headlines from publishers and TCG sites. Every link goes to the original.</p>
+      <p className="meta">Links go to the publisher&apos;s site.</p>
       <nav className="chips" aria-label="Filter by game">
         <Link href="/news" className={`chip${game ? "" : " on"}`}>All</Link>
         {NEWS_GAMES.map((g) => <Link key={g.id} href={`/news/${g.id}`} className={`chip${g.id === game ? " on" : ""}`}>{g.name}</Link>)}

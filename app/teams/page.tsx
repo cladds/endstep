@@ -3,7 +3,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName } from "@/lib/country";
 
 export const revalidate = 900;
-export const metadata = { title: "Teams" };
+export const metadata = { title: "TCG teams and testing groups", description: "Rosters for TCG teams and testing groups, and the top 8s their players made while on the team." };
 
 export default async function Teams() {
   const supabase = supabasePublic();
@@ -16,7 +16,7 @@ export default async function Teams() {
   return (
     <>
       <h1>Teams</h1>
-      <p className="meta">Teams, testing groups and sponsored squads. <Link href="/edit/team/new">Add a team</Link></p>
+      <p className="meta"><Link href="/edit/team/new">Add a team</Link></p>
       {teams?.length ? (
         <div className="team-grid">
           {teams.map((t: any) => {

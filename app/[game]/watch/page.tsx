@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import WatchPlayer, { VideoLink } from "@/components/WatchPlayer";
 import { supabasePublic } from "@/lib/supabase/public";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 1800;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
-export const metadata = { title: "Watch", description: "Official event coverage, streams and VODs, linked to results and decklists." };
+export const metadata = { title: "Coverage and VODs", description: "Official event coverage, streams and VODs, linked to the results and decklists from each event." };
 
 type Video = { id: string; title: string; published_at: string; kind: string; thumbnail_url: string | null; events: { slug: string; name: string } | null; video_channels: { name: string; is_official: boolean } | null };
 
@@ -25,14 +26,13 @@ export default async function Watch({ params }: { params: Promise<{ game: string
     <VideoLink key={x.id} id={x.id} className="video-card">
       <img src={x.thumbnail_url ?? `https://i.ytimg.com/vi/${x.id}/hqdefault.jpg`} alt="" loading="lazy" />
       <span className="video-title">{x.title}</span>
-      <span className="meta">{x.published_at.slice(0, 10)}{x.video_channels?.is_official ? " · Official" : x.video_channels ? ` · ${x.video_channels.name}` : ""}</span>
+      <span className="meta">{fmtDate(x.published_at)}{x.video_channels?.is_official ? " · Official" : x.video_channels ? ` · ${x.video_channels.name}` : ""}</span>
     </VideoLink>
   );
 
   return (
     <>
       <h1>Watch</h1>
-      <p className="meta">Official coverage and videos. Coverage links to the event's standings and decklists.</p>
 
       <Suspense fallback={null}>
         <WatchPlayer game={game} videos={videos.map((x) => ({ id: x.id, title: x.title, event: x.events }))} />

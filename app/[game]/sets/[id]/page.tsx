@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardHref } from "@/lib/cards";
+import { fmtDate } from "@/lib/format";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const { game, id } = await params;
   const { set } = await load(game, id);
   if (!set) return { title: "Set" };
-  return { title: `${set.name} card list`, description: `Full ${set.name} card list${set.released_on ? `, released ${set.released_on}` : ""}, with card pages and prices.`, alternates: { canonical: `/${game}/sets/${encodeURIComponent(set.id)}` } };
+  return { title: `${set.name} card list`, description: `Full ${set.name} card list${set.released_on ? `, released ${fmtDate(set.released_on)}` : ""}, with card pages and prices.`, alternates: { canonical: `/${game}/sets/${encodeURIComponent(set.id)}` } };
 }
 
 export default async function SetPage({ params }: { params: Params }) {
@@ -39,7 +40,7 @@ export default async function SetPage({ params }: { params: Params }) {
 
   return (
     <>
-      <p className="kicker">{[set.series, set.released_on && `Released ${set.released_on}`].filter(Boolean).join(" · ")}</p>
+      <p className="kicker">{[set.series, set.released_on && `Released ${fmtDate(set.released_on)}`].filter(Boolean).join(" · ")}</p>
       <h1>{set.name}</h1>
       <p className="meta">
         {tiles.length} cards. {set.url && <a href={set.url} target="_blank" rel="noopener">Official gallery</a>}{" "}
