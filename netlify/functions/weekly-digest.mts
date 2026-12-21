@@ -1,10 +1,12 @@
-import type { Config } from "@netlify/functions";
 import { createClient } from "@supabase/supabase-js";
 import { logged } from "../lib/sync-log.mts";
 
 // Mondays: a staff digest posted to Discord. What came in this week, which jobs failed, what needs a
 // human. Does nothing until DISCORD_DIGEST_WEBHOOK is set (Discord channel > Integrations > Webhooks).
-export default async () => {
+// Runs from GitHub Actions (scripts/sync/run.ts calls this with no request). Netlify no longer
+// schedules it, so refuse web requests: otherwise anyone could start a sync by URL.
+export default async (req?: Request) => {
+  if (req) return new Response("Not found", { status: 404 });
   const hook = process.env.DISCORD_DIGEST_WEBHOOK;
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   return logged(supabase, "weekly-digest", async () => {
@@ -44,4 +46,3 @@ export default async () => {
   });
 };
 
-export const config: Config = { schedule: "0 8 * * 1" };

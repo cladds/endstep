@@ -1,4 +1,3 @@
-import type { Config } from "@netlify/functions";
 import { createClient } from "@supabase/supabase-js";
 import { logged } from "../lib/sync-log.mts";
 
@@ -27,7 +26,10 @@ function legality(c: Raw) {
 const num = (v: unknown) => (v === "" || v == null ? null : Number(v));
 const str = (v: unknown) => (v === "" || v == null ? null : String(v));
 
-export default async () => {
+// Runs from GitHub Actions (scripts/sync/run.ts calls this with no request). Netlify no longer
+// schedules it, so refuse web requests: otherwise anyone could start a sync by URL.
+export default async (req?: Request) => {
+  if (req) return new Response("Not found", { status: 404 });
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -98,4 +100,3 @@ export default async () => {
   });
 };
 
-export const config: Config = { schedule: "@daily" };

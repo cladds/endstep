@@ -10,9 +10,7 @@ on:
     - cron: "5 */6 * * *"   # limitless + magic.gg + videos, then rebuild what pages read (summaries, matchups, facts)
     - cron: "0 8 * * 1"     # weekly digest, Monday 08:00 UTC
     - cron: "35 */3 * * *"  # news headlines
-    # results-announce: uncomment once the DISCORD_RESULTS_WEBHOOK secret exists (and the
-    # event_announcements migration is applied), along with its line under "Pick jobs"
-    # - cron: "20 */2 * * *"  # results-announce: "X won Y" posts to Discord
+    - cron: "20 */2 * * *"  # results-announce: "X won Y" posts to Discord (live games only)
   workflow_dispatch:
     inputs:
       jobs:
@@ -55,7 +53,7 @@ jobs:
             "5 */6 * * *") jobs="limitless sync-magicgg videos refresh-summaries refresh-matchups refresh-facts" ;;
             "0 8 * * 1")   jobs="digest" ;;
             "35 */3 * * *") jobs="news" ;;
-            # "20 */2 * * *") jobs="results-announce" ;;
+            "20 */2 * * *") jobs="results-announce" ;;
             "")            jobs="$INPUT" ;;
             *) echo "unknown schedule: $SCHEDULE"; exit 1 ;;
           esac

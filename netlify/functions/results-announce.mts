@@ -91,15 +91,19 @@ export default async (req?: Request) => {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? (dryRun ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY : undefined);
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key!, { auth: { persistSession: false } });
   const hook = process.env.DISCORD_RESULTS_WEBHOOK;
+  // live games only: hidden previews (Magic for now) must not be announced in public
+  const { data: active } = await db.from("games").select("id").eq("is_active", true);
+  const games = (active ?? []).map((g) => g.id as string);
+  if (!games.length) return new Response("no active games");
 
   if (dryRun) {
-    const res = await announce({ db, dryRun: true });
+    const res = await announce({ db, dryRun: true, games });
     console.log(JSON.stringify(res.map((r) => r.payload), null, 2));
     return new Response(`dry run: ${res.length} events would be posted`);
   }
   return logged(db, "results-announce", async () => {
     if (!hook) return { summary: "skipped: DISCORD_RESULTS_WEBHOOK not set" };
-    const res = await announce({ db, hook });
+    const res = await announce({ db, hook, games });
     const posted = res.filter((r) => r.posted), failed = res.filter((r) => r.error);
     if (failed.length && !posted.length) throw new Error(failed.map((r) => `${r.event.slug}: ${r.error}`).join("; ").slice(0, 400));
     return {
