@@ -61,8 +61,9 @@ function tierOf(t: string): string | null {
   if (/national/.test(x)) return "nationals";
   if (/battle[- ]hardened/.test(x)) return "battle_hardened";
   if (/showdown/.test(x)) return "showdown";
-  if (/calling/.test(x)) return "calling";
+  // before "calling": "Calling Portland: Friday 5K" is a side event, not the Calling itself
   if (/premiere|\d+k\b|\b\d{3}\b/.test(x)) return "other";
+  if (/calling/.test(x)) return "calling";
   return null;
 }
 const TIER_RANK = ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown", "proquest", "skirmish", "other"];
@@ -99,7 +100,8 @@ async function main() {
   const resolved = new Map<string, string>(); // normalised name|country -> player id chosen this run
   const fabEventIds = new Set((await api<{ id: string }>("events?select=id&game_id=eq.fab")).map((e) => e.id));
   const fabPlayers = new Set(results.filter((r) => fabEventIds.has(r.event_id)).map((r) => r.player_id));
-  const pSlugs = new Set(players.map((p) => p.slug));
+  // deleted (merged) players keep their slug, and slugs are unique across all rows
+  const pSlugs = new Set([...players.map((p) => p.slug), ...(await api<{ slug: string }>("players?select=slug&deleted_at=not.is.null")).map((p) => p.slug)]);
   const eSlugs = new Set((await api<{ slug: string }>("events?select=slug&game_id=eq.fab")).map((e) => e.slug));
 
   const report = { new_events: 0, coverage_pages: 0, mapped: 0, unmapped: [] as string[], new_players: 0, new_results: 0, updated_results: 0,
