@@ -14,6 +14,7 @@ const ANON = "sb_publishable_ARDQX-ekKG9WHZ-_L9CdFw_BYDN74Tp"; // public key, re
 const TAU = 0.5;
 // leaderboard bar, mirrored in components/RatingsBoard.tsx and RatingBadge.tsx
 import { MIN_MATCHES, MAX_RD } from "../lib/ratings-bar.ts";
+import { cutoffDate } from "../lib/ratings-trend.ts";
 
 const game = process.argv[2] ?? "fab";
 const out = process.argv[3] ?? "/Users/spencerfagan/.claude/jobs/7118a75c/tmp/ratings";
@@ -74,6 +75,11 @@ const players = new Map<string, P>();
 const history: { player: string; event: string; rating: number; rd: number; on: string }[] = [];
 let predicted = 0, decided = 0, logLoss = 0;
 
+// leaderboard as it stood 30 days ago (rank_30d_ago, see migration 20261223160000): state after the
+// last event on or before the cutoff, with RD grown up to that period
+const cutoff = cutoffDate();
+let snapshot: { at: number; players: Map<string, P> } | null = null;
+
 /** Rating going into period k, with RD grown for every period sat out. */
 const current = (id: string, k: number): P => {
   const p = players.get(id);
@@ -82,6 +88,7 @@ const current = (id: string, k: number): P => {
 };
 
 periods.forEach(({ ev, ms }, k) => {
+  if (!snapshot && ev.start_date! > cutoff) snapshot = { at: k - 1, players: new Map(players) };
   const ids = new Set(ms.flatMap((m) => [m.player_a, m.player_b!]));
   const pre = new Map([...ids].map((id) => [id, current(id, k)]));
   const games = new Map<string, Game[]>();
@@ -119,6 +126,12 @@ periods.forEach(({ ev, ms }, k) => {
 const K = periods.length;
 const final = [...players.entries()].map(([id, p]) => ({ id, ...p, ...idle(p, K - 1 - p.last) }));
 const board = final.filter((p) => p.matches >= MIN_MATCHES && p.rd <= MAX_RD).sort((a, b) => b.rating - a.rating);
+const snap = (snapshot ?? { at: K - 1, players }) as { at: number; players: Map<string, P> };
+const rankThen = new Map(
+  [...snap.players.entries()].map(([id, p]) => ({ id, ...p, ...idle(p, Math.max(0, snap.at - p.last)) }))
+    .filter((p) => p.matches >= MIN_MATCHES && p.rd <= MAX_RD)
+    .sort((a, b) => b.rating - a.rating)
+    .map((p, i) => [p.id, i + 1] as const));
 
 // SQL
 mkdirSync(out, { recursive: true });
@@ -129,13 +142,13 @@ const CHUNK = 1000;
 const stamp = new Date().toISOString();
 
 const ratingRows = final.map((p) =>
-  `(${q(game)}, ${q(p.id)}, ${n2(p.rating)}, ${n2(p.rd)}, ${p.vol.toFixed(6)}, ${p.matches}, ${q(p.lastEvent)}, ${q(p.lastPlayed)}, ${n2(p.peak)}, ${q(p.peakOn)}, ${q(stamp)})`);
+  `(${q(game)}, ${q(p.id)}, ${n2(p.rating)}, ${n2(p.rd)}, ${p.vol.toFixed(6)}, ${p.matches}, ${q(p.lastEvent)}, ${q(p.lastPlayed)}, ${n2(p.peak)}, ${q(p.peakOn)}, ${rankThen.get(p.id) ?? "null"}, ${q(stamp)})`);
 const ratingSql: string[] = [];
 for (let i = 0; i < ratingRows.length; i += CHUNK) ratingSql.push(
-  `insert into player_ratings (game_id, player_id, rating, rd, volatility, matches, last_event_id, last_played, peak_rating, peak_on, updated_at) values\n` +
+  `insert into player_ratings (game_id, player_id, rating, rd, volatility, matches, last_event_id, last_played, peak_rating, peak_on, rank_30d_ago, updated_at) values\n` +
   ratingRows.slice(i, i + CHUNK).join(",\n") +
   `\non conflict (game_id, player_id) do update set rating = excluded.rating, rd = excluded.rd, volatility = excluded.volatility, matches = excluded.matches,` +
-  ` last_event_id = excluded.last_event_id, last_played = excluded.last_played, peak_rating = excluded.peak_rating, peak_on = excluded.peak_on, updated_at = excluded.updated_at;`);
+  ` last_event_id = excluded.last_event_id, last_played = excluded.last_played, peak_rating = excluded.peak_rating, peak_on = excluded.peak_on, rank_30d_ago = excluded.rank_30d_ago, updated_at = excluded.updated_at;`);
 writeFileSync(join(out, `01-player_ratings-${game}.sql`),
   `begin;\n${head}${ratingSql.join("\n")}\n-- players no longer rated (merged or deleted matches)\ndelete from player_ratings where game_id = ${q(game)} and updated_at < ${q(stamp)};\ncommit;\n`);
 
@@ -175,6 +188,7 @@ const stats = (xs: number[]) => {
 };
 const rated = final.length, enough = final.filter((p) => p.matches >= MIN_MATCHES).length;
 console.log(`\nSanity`);
+console.log(`  listed ${cutoff} (rank_30d_ago) ${rankThen.size.toLocaleString()}  moved ${board.filter((p, i) => rankThen.get(p.id) !== i + 1).length.toLocaleString()} of the board`);
 console.log(`  rating periods (events)     ${K}  (${periods[0]?.ev.start_date} to ${periods.at(-1)?.ev.start_date})`);
 console.log(`  matches rated               ${(matches.length - byes - undated - broken).toLocaleString()}  draws ${draws}, byes skipped ${byes}, undated ${undated}, broken ${broken}`);
 console.log(`  players rated               ${rated.toLocaleString()}  with ${MIN_MATCHES}+ matches ${enough.toLocaleString()}  listed ${board.length.toLocaleString()}`);

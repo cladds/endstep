@@ -1,16 +1,18 @@
 import Link from "next/link";
 import DidYouKnow from "@/components/DidYouKnow";
-import { unitFor } from "@/lib/games";
+import { unitFor, gameConfig } from "@/lib/games";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
-import { flag, countryName, money } from "@/lib/country";
-import { cardImage } from "@/lib/cards";
+import { countryName, money } from "@/lib/country";
 import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import LinksPanel from "@/components/LinksPanel";
 import PlayerInfobox from "@/components/PlayerInfobox";
+import PlayerHeader from "@/components/PlayerHeader";
+import { safe } from "@/lib/summary";
+import { sparkSeries } from "@/lib/ratings-trend";
 import PlayerClaimBits, { ClaimPendingNote } from "@/components/PlayerClaimBits";
 import { badgesFor } from "@/lib/badges";
 import { matchesFor, rivals, side, record } from "@/lib/h2h";
@@ -86,6 +88,18 @@ export default async function PlayerPage({ params }: { params: Params }) {
   const rivalList = rivals(matches, p.id).slice(0, 10);
   const heroes = [...heroMap.values()].sort((a, b) => b.n - a.n || b.wins - a.wins);
 
+  // rating trend: one indexed read (rating_history by player_id); the game with the most rated events wins
+  type Hist = { game_id: string; rating: number; played_on: string | null };
+  const hist = await safe(async () =>
+    (await supabase.from("rating_history").select("game_id, rating, played_on").eq("player_id", p.id).order("played_on")).data as Hist[] | null,
+    null, "rating history");
+  const histBy = new Map<string, Hist[]>();
+  for (const h of hist ?? []) histBy.set(h.game_id, [...(histBy.get(h.game_id) ?? []), h]);
+  const ratingGame = [...histBy.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
+  const trend = ratingGame ? sparkSeries(histBy.get(ratingGame)!) : [];
+  const majorWins = results.filter((r) => r.placement === 1 && gameConfig(r.events.game_id).major.tiers.includes(r.events.tier));
+  const currentTeam = (teamRows ?? []).find((t: any) => !t.left_on)?.teams as { slug: string; name: string } | null | undefined;
+
   const ld = (
     <JsonLd data={{
       "@context": "https://schema.org", "@type": "ProfilePage", url: `${SITE}/players/${p.slug}`,
@@ -104,13 +118,13 @@ export default async function PlayerPage({ params }: { params: Params }) {
       {ld}
       {ldCrumbs}
       <div>
-        <p className="kicker">{flag(p.country)} {countryName(p.country) || "Player"}</p>
-        <h1>{p.name}{p.claimed_by && <span className="verified" title="Verified: this player has claimed their profile" aria-label="Verified">✓</span>}</h1>
-        <p className="meta">
-          {p.real_name && `${p.real_name} · `}
-          {first ? `First result on record: ${fmtDate(first.events.start_date)}` : "No results on record yet"}
-          <PlayerClaimBits playerId={p.id} slug={p.slug} claimedBy={p.claimed_by} />
-        </p>
+        <PlayerHeader player={p} team={currentTeam ?? null} ratingGame={ratingGame} trend={trend}
+          results={results} majorWins={majorWins} heroes={heroes.slice(0, 4)} heroLabel={`Top ${unitFor(unitGames, true).toLowerCase()}`}
+          meta={<>
+            {p.real_name && `${p.real_name} · `}
+            {first ? `First result on record: ${fmtDate(first.events.start_date)}` : "No results on record yet"}
+            <PlayerClaimBits playerId={p.id} slug={p.slug} claimedBy={p.claimed_by} />
+          </>} />
         <ClaimPendingNote playerId={p.id} claimedBy={p.claimed_by} />
 
         <div className="stats">
@@ -131,24 +145,6 @@ export default async function PlayerPage({ params }: { params: Params }) {
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 
         <DidYouKnow scope="player" id={p.id} />
-
-        {heroes.length > 0 && (
-          <>
-            <h2>{unitFor(unitGames, true)} played</h2>
-            <div className="hero-gallery">
-              {heroes.slice(0, 6).map(({ hero, n, wins, tops }) => {
-                const img = cardImage(hero.cards?.printings);
-                return (
-                  <Link key={hero.id} href={`/${hero.game_id}/archetypes/${hero.slug}`} className="hero-card">
-                    {img && <img src={img} alt="" loading="lazy" />}
-                    <span>{hero.name}</span>
-                    <span className="meta">{n} {n === 1 ? "result" : "results"}{tops ? ` · ${tops} top 8` : ""}{wins ? ` · ${wins} ${wins === 1 ? "win" : "wins"}` : ""}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </>
-        )}
 
         {matches.length > 0 && (
           <>
@@ -192,7 +188,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
           </>
         )}
 
-        <h2>Results</h2>
+        <h2 id="results">Results</h2>
         <div className="table-wrap">
           <table>
             <thead><tr><th className="hide-sm">Date</th><th>Event</th><th>Place</th><th>{unitFor(unitGames)}</th><th>Record</th><th>Deck</th></tr></thead>
@@ -216,9 +212,9 @@ export default async function PlayerPage({ params }: { params: Params }) {
         {!results.length && <p className="meta">No results yet.</p>}
       </div>
       <div>
-        <PlayerInfobox playerId={p.id} photo={p.photo_url} born={p.born_on} status={p.status} teams={(teamRows ?? []) as any}
+        <PlayerInfobox playerId={p.id} born={p.born_on} status={p.status} teams={(teamRows ?? []) as any}
           name={p.name} realName={p.real_name} country={p.country} aliases={aliases}
-          years={years} winnings={winnings} signature={heroes.slice(0, 3).map((h) => h.hero)} />
+          years={years} winnings={winnings} />
         <LinksPanel kind="player" id={p.id} />
       </div>
     </div>
