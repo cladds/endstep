@@ -3,10 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-export const ROUND_SELECT =
-  "id, round, table_no, player_a, player_b, winner, result, " +
-  "pa:players!matches_player_a_fkey(slug, name), pb:players!matches_player_b_fkey(slug, name), " +
-  "ha:archetypes!matches_archetype_a_fkey(slug, name), hb:archetypes!matches_archetype_b_fkey(slug, name)";
+import { ROUND_SELECT } from "@/lib/round-select";
 
 type Round = { n: number; label: string };
 

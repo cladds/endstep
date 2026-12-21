@@ -9,7 +9,8 @@ import { money } from "@/lib/country";
 import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
 import { eventSummary } from "@/lib/eventSummary";
 import LinksPanel from "@/components/LinksPanel";
-import EventRounds, { ROUND_SELECT } from "@/components/EventRounds";
+import EventRounds from "@/components/EventRounds";
+import { ROUND_SELECT } from "@/lib/round-select";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
