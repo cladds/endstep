@@ -10,12 +10,13 @@ import { gameConfig, cap } from "@/lib/games";
 // id fields that get a search picker instead of a raw uuid box
 const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes", team_id: "teams" };
 
-const DATES = new Set(["start_date", "end_date", "born_on", "founded_on", "disbanded_on", "joined_on", "left_on"]);
+const DATES = new Set(["start_date", "end_date", "born_on", "founded_on", "disbanded_on", "joined_on", "left_on", "announced_on", "effective_on"]);
 
 // fixed choices, value then label
 const CHOICES: Record<string, [string, string][]> = {
   status: [["active", "Active"], ["inactive", "Inactive"], ["retired", "Retired"], ["deceased", "Deceased"]],
   role: [["player", "Player"], ["captain", "Captain"], ["coach", "Coach"], ["manager", "Manager"], ["content", "Content creator"], ["other", "Other"]],
+  change: [["ban", "Ban"], ["unban", "Unban"], ["suspend", "Suspension"], ["release", "Set release"], ["rotation", "Rotation"]],
   kind: [["x", "X / Twitter"], ["twitch", "Twitch"], ["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["discord", "Discord"], ["website", "Website"], ["fabrary", "Fabrary"], ["talishar", "Talishar"], ["official", "Official coverage"], ["vod", "VOD"], ["fabtcgmeta", "fabtcgmeta"], ["other", "Other"]],
 };
 
@@ -32,7 +33,11 @@ const LABELS: Record<string, string> = {
   photo_url: "Photo link (image URL)", short_name: "Short name or tag", logo_url: "Logo link (image URL)",
   prize_pool: "Prize pool (USD)", prize_payouts: "Payouts by place (e.g. 1:10000, 2:4000, 3-4:2500, 5-8:1250)",
   founded_on: "Founded", disbanded_on: "Disbanded", team_id: "Team", role: "Role", joined_on: "Joined", left_on: "Left",
+  announced_on: "Announced", effective_on: "Takes effect",
+  cards: "Cards, one per line: name or card id. A Flesh and Blood name with no pitch, e.g. Snatch, covers every pitch; Snatch (red) picks one.",
 };
+// format_change reuses some field names with other meanings
+const CHANGE_LABELS: Record<string, string> = { kind: "Change", format: "Format (blank for every format)", url: "Announcement link", title: "Title, e.g. Banned and suspended update" };
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +91,13 @@ export default async function Edit({ params, searchParams }: { params: Params; s
     format: formats ?? [],
   };
 
+  // format change cards are stored as ids; show names, with the pitch where a FaB card has one
+  const PITCH = ["", " (red)", " (yellow)", " (blue)"];
+  const ids: string[] = Array.isArray(row.cards) ? row.cards : [];
+  const { data: named } = ids.length ? await supabase.from("cards").select("id, name, pitch").eq("game_id", gameId).in("id", ids) : { data: [] };
+  const nameOf = new Map((named ?? []).map((c) => [c.id, `${c.name}${PITCH[c.pitch ?? 0] ?? ""}`]));
+  const cardLines = ids.map((i) => nameOf.get(i) ?? i).join("\n");
+
   const action = submitRevision.bind(null, kind as EntityKind, id);
 
   return (
@@ -95,12 +107,18 @@ export default async function Edit({ params, searchParams }: { params: Params; s
         {saved && <p className="tag">Saved. With 10 accepted edits it's live now. Otherwise a moderator will check it first.</p>}
         {fields.map((f) => (
           <div key={f}>
-            <label htmlFor={f}>{f === "archetype_id" ? cap(gameConfig(gameId).unit) : LABELS[f] ?? f.replace(/_/g, " ")}</label>
+            <label htmlFor={f}>{f === "archetype_id" ? cap(gameConfig(gameId).unit) : (kind === "format_change" && CHANGE_LABELS[f]) || LABELS[f] || f.replace(/_/g, " ")}</label>
             {f === "body_md" ? (
               <textarea id={f} name={f} rows={12} defaultValue={row[f] ?? ""} />
+            ) : f === "cards" ? (
+              <textarea id={f} name={f} rows={6} defaultValue={cardLines} />
+            ) : kind === "format_change" && f === "kind" ? (
+              <select id={f} name={f} defaultValue={row[f] ?? "ban"}>
+                {CHOICES.change.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
             ) : PICKERS[f] ? (
               <SearchPicker name={f} source={PICKERS[f]} gameId={gameId} initial={initial[f]} />
-            ) : SELECTS[f] && (kind === "event" || f === "game_id") ? (
+            ) : SELECTS[f] && (kind === "event" || kind === "format_change" || f === "game_id") ? (
               <select id={f} name={f} defaultValue={row[f] ?? ""}>
                 {f !== "game_id" && <option value="">-</option>}
                 {SELECTS[f].map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}

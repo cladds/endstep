@@ -1,6 +1,6 @@
 export type EntityKind =
   | "player" | "archetype" | "event" | "result" | "match"
-  | "team" | "team_member" | "article" | "link" | "archetype_card";
+  | "team" | "team_member" | "article" | "link" | "archetype_card" | "format_change";
 
 export const TABLE: Record<EntityKind, string> = {
   player: "players",
@@ -13,6 +13,7 @@ export const TABLE: Record<EntityKind, string> = {
   article: "articles",
   link: "links",
   archetype_card: "archetype_cards",
+  format_change: "format_changes",
 };
 
 // fields the simple edit form exposes per kind
@@ -31,6 +32,7 @@ export const EDITABLE: Partial<Record<EntityKind, string[]>> = {
     "wins", "losses", "draws", "decklist_url",
   ],
   link: ["entity_kind", "entity_id", "kind", "url", "label"],
+  format_change: ["game_id", "format", "kind", "title", "announced_on", "effective_on", "url", "cards"],
 };
 
 export const NUMERIC = new Set(["prize_pool", "player_count", "placement", "wins", "losses", "draws"]);

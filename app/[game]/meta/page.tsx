@@ -3,9 +3,13 @@ import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
-import { fmtNum } from "@/lib/format";
+import { fmtDate, fmtNum } from "@/lib/format";
 import { ColorPips } from "@/components/Mana";
+import MetaTrend, { type ArchInfo } from "@/components/MetaTrend";
 import { cachedArchetypeShare, safe, type ShareRow } from "@/lib/summary";
+import { buildTrend, minSample, pickMetric, unitFor, type DailyRow } from "@/lib/meta-series";
+import { cachedDailyRows, cachedFormatChanges, type FormatChange } from "@/lib/meta-trend";
+import { faqBest, faqCount, faqJsonLd, faqMajors, faqMethod, faqMostPlayed, listJoin, type FaqItem } from "@/lib/meta-faq";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -49,8 +53,28 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   // top 8s per archetype, precomputed per day (archetype_daily) and cached; a failed read shows an empty table
   const share = (from: string | null, to: string | null) =>
     safe(() => cachedArchetypeShare(game, { since: from, until: to, format, tiers: TIER_SETS[tierKey].tiers }), [] as ShareRow[], "meta");
-  const [allRows, allPrev] = await Promise.all([share(since, null), since ? share(prevSince, since) : Promise.resolve([] as ShareRow[])]);
-  const heroIds = [...new Set([...allRows, ...allPrev].filter((r) => r.archetype_id && r.top8s > 0).map((r) => r.archetype_id!))];
+  const today = new Date().toISOString().slice(0, 10);
+  const year = Number(today.slice(0, 4));
+  // trend rows (archetype_daily, this format and tiers) and this year's major wins (every format), for the chart and FAQ
+  const [allRows, allPrev, daily, yearRows, { data: tierRows }] = await Promise.all([
+    share(since, null), since ? share(prevSince, since) : Promise.resolve([] as ShareRow[]),
+    safe(() => cachedDailyRows(game, format, since, TIER_SETS[tierKey].tiers), [] as DailyRow[], "meta trend"),
+    safe(() => cachedArchetypeShare(game, { since: `${year}-01-01`, tiers: c.major.tiers }), [] as ShareRow[], "meta majors"),
+    supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"),
+  ]);
+  const unit = unitFor(days);
+  const metric = pickMetric(daily);
+  const trend0 = buildTrend(daily, { since, until: today, unit, metric, min: minSample(metric) });
+  const sumBy = (rs: ShareRow[], k: "results" | "wins") => {
+    const m = new Map<string, number>();
+    for (const r of rs) if (r.archetype_id && r[k]) m.set(r.archetype_id, (m.get(r.archetype_id) ?? 0) + r[k]);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const played = sumBy(allRows, "results"), majorWins = sumBy(yearRows, "wins");
+  const heroIds = [...new Set([
+    ...[...allRows, ...allPrev].filter((r) => r.archetype_id && r.top8s > 0).map((r) => r.archetype_id!),
+    ...trend0.series.slice(0, 16).map((s) => s.id), ...played.slice(0, 6).map(([id]) => id), ...majorWins.slice(0, 6).map(([id]) => id),
+  ])];
   const { data: heroRows } = heroIds.length
     ? await supabase.from("archetypes").select(`id, slug, name, cards(printings)${game === "mtg" ? ", format, attributes" : ""}`).in("id", heroIds)
     : { data: [] };
@@ -61,6 +85,14 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
     return !!h && r.top8s > 0 && (!h.format || h.format === format);
   };
   const rows = allRows.filter(inFormat), prev = allPrev.filter(inFormat);
+  // the chart: Magic rows for another format's archetypes (a Pro Tour's draft decks) are left out
+  const trend = game === "mtg"
+    ? buildTrend(daily.filter((r) => { const h = r.archetype_id ? heroById.get(r.archetype_id) : null; return !h?.format || h.format === format; }), { since, until: today, unit, metric, min: minSample(metric) })
+    : trend0;
+  const info = new Map<string, ArchInfo>([...heroById.values()].map((h) => [h.id, { name: h.name, slug: h.slug, img: cardImage(h.cards?.printings) }]));
+  const changes = trend.keys.length > 1
+    ? await safe(() => cachedFormatChanges(game, format, trend.keys[0], today), [] as FormatChange[], "format changes")
+    : [];
   const top8Count = (rs: ShareRow[]) => rs.reduce((n, r) => n + r.top8s, 0);
 
   const tally = (rs: ShareRow[]) => {
@@ -88,6 +120,27 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const list = [...now.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins);
   const max = list[0]?.top8 ?? 1;
   const winsTotal = rows.reduce((n, r) => n + r.wins, 0);
+  // FAQ, from the same numbers as the table and chart
+  const fLabel = (allFormats ?? []).find((f) => f.id === format)?.label ?? format;
+  const tierPhrase = tierKey === "top" ? TIER_SETS[tierKey].label : TIER_SETS[tierKey].label.toLowerCase();
+  const first = since ?? daily[0]?.day ?? null;
+  const range = first ? `${fmtDate(first)} to ${fmtDate(today)}` : `the start of our records to ${fmtDate(today)}`;
+  const nameOf = (id: string) => heroById.get(id)?.name;
+  const bestWr = [...wr.entries()].filter(([id, t]) => t.w + t.l >= 30 && heroById.has(id))
+    .map(([id, t]) => ({ name: nameOf(id)!, pct: (100 * t.w) / (t.w + t.l), n: t.w + t.l })).sort((a, b) => b.pct - a.pct)[0] ?? null;
+  const resultsTotal = allRows.filter((r) => r.archetype_id).reduce((n, r) => n + r.results, 0);
+  const allPlacings = resultsTotal > 1.5 * top8s;
+  const majorTiers = (tierRows ?? []).filter((t) => c.major.tiers.includes(t.id)).map((t) => t.label);
+  const faq = [
+    faqBest({ game: c.name, units: c.units, format: fLabel, tiers: tierPhrase, range, top8s, rows: list.map((t) => ({ name: t.hero.name, top8: t.top8, wins: t.wins })), winRate: bestWr }),
+    faqMostPlayed({ unit: c.unit, format: fLabel, range, total: allPlacings ? resultsTotal : top8s, allPlacings,
+      rows: (allPlacings ? played.filter(([id]) => nameOf(id)).map(([id, n]) => ({ name: nameOf(id)!, n })) : list.map((t) => ({ name: t.hero.name, n: t.top8 }))) }),
+    faqMajors({ unit: c.unit, year, tiers: `${listJoin(majorTiers.length ? majorTiers : [c.major.label])}${majorTiers.length ? " events" : ""}`,
+      events: yearRows.reduce((n, r) => n + r.wins, 0), rows: majorWins.filter(([id]) => nameOf(id)).map(([id, w]) => ({ name: nameOf(id)!, wins: w })) }),
+    faqCount({ units: c.units, format: fLabel, tiers: tierPhrase, range, inTop8: now.size, inResults: new Set(allRows.filter((r) => r.archetype_id && r.results > 0).map((r) => r.archetype_id)).size, allPlacings }),
+    faqMethod({ unit: c.unit, asOf: fmtDate(today) }),
+  ].filter((x): x is FaqItem => !!x);
+
   const href = (over: Partial<Search>) => {
     const u = new URLSearchParams({ format, period, tiers: tierKey, ...over } as Record<string, string>);
     return `/${game}/meta?${u}`;
@@ -96,6 +149,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   return (
     <>
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Meta", `/${game}/meta`]])} />
+      {faq.length > 1 && <JsonLd data={faqJsonLd(faq)} />}
       <h1>Meta</h1>
       <p className="meta">From {fmtNum(top8s)} top 8s and {fmtNum(winsTotal)} wins.</p>
 
@@ -119,6 +173,29 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
           {Object.entries(TIER_SETS).map(([k, t]) => <Link key={k} href={href({ tiers: k })} className={k === tierKey ? "chip on" : "chip"}>{t.label}</Link>)}
         </div>
       </div>
+
+      {trend.keys.length > 1 && trend.total > 0 && (
+        <section className="mt-section">
+          <h2>Share of {trend.metric === "results" ? "results" : "top 8s"}, by {unit}</h2>
+          <MetaTrend game={game} trend={trend} info={info} changes={changes} unitWord={c.unit}
+            label={`${fLabel} share of ${trend.metric === "results" ? "results" : "top 8s"} by ${unit}, ${PERIODS[period].label.toLowerCase()}`} />
+          <p className="meta mt-caption">
+            {fmtNum(trend.total)} {trend.metric === "results" ? "recorded results" : "top 8 finishes"} in {fLabel} at {tierPhrase}.
+            {" "}Points need at least {minSample(trend.metric)} {trend.metric === "results" ? "results" : "top 8s"}; lines join the {unit === "day" ? "days" : unit === "week" ? "weeks" : "months"} that have them. Change compares the latest point with the first.
+          </p>
+          {changes.length > 0 && (
+            <ul className="mt-changes">
+              {changes.map((x) => (
+                <li key={x.id}>
+                  <span className="meta">{fmtDate(x.effective_on)}</span> <span className={`mt-kind k-${x.kind}`}>{x.kind === "release" ? "New set" : x.kind === "suspend" ? "Suspended" : cap(x.kind)}</span>{" "}
+                  {x.url ? <a href={x.url} target="_blank" rel="noopener">{x.title}</a> : x.title}
+                  {x.cards.length > 0 && <span className="meta">: {x.cards.slice(0, 6).map((k) => k.name).join(", ")}{x.cards.length > 6 ? ` and ${x.cards.length - 6} more` : ""}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {list.length ? (
         <div className="table-wrap">
@@ -156,6 +233,18 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
         <p className="meta">No top 8 results in this view yet. Try a longer period or all events.</p>
       )}
       {since && <p className="meta">Change compares share of top 8s with the {PERIODS[period].label.toLowerCase().replace("last ", "previous ")}.</p>}
+
+      {faq.length > 1 && (
+        <section className="faq">
+          <h2>Questions</h2>
+          {faq.map((x) => (
+            <details key={x.q}>
+              <summary>{x.q}</summary>
+              <p>{x.a}</p>
+            </details>
+          ))}
+        </section>
+      )}
     </>
   );
 }

@@ -16,6 +16,7 @@ export async function purgeEntity(supabase: SupabaseClient, kind: string, d: Rec
     if (kind === "team" && d.slug) paths.push(`/teams/${d.slug}`);
     if (kind === "archetype" && d.slug && d.game_id) paths.push(`/${d.game_id}/archetypes/${d.slug}`);
     if (kind === "event" && d.slug && d.game_id) paths.push(`/${d.game_id}/events/${d.slug}`);
+    if (kind === "format_change" && d.game_id) paths.push(`/${d.game_id}/meta`, `/${d.game_id}`);
     if ((kind === "result" || kind === "match") && d.event_id) await eventPath(d.event_id);
     if (kind === "result" && d.id && d.event_id) {
       const { data: e } = await supabase.from("events").select("game_id").eq("id", d.event_id).maybeSingle();
