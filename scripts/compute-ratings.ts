@@ -51,8 +51,8 @@ async function all<T>(path: string): Promise<T[]> {
 
 const t0 = Date.now();
 const matches = await all<M>(
-  `matches?select=event_id,player_a,player_b,result,events!inner(start_date)` +
-  `&events.game_id=eq.${game}&events.deleted_at=is.null&deleted_at=is.null&order=id`);
+  `matches?select=event_id,player_a,player_b,result,events!inner(start_date,is_online)` +
+  `&events.game_id=eq.${game}&events.is_online=is.false&events.deleted_at=is.null&deleted_at=is.null&order=id`);
 console.log(`${matches.length.toLocaleString()} matches fetched in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
 // group into events, oldest first; byes and broken rows left out

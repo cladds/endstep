@@ -1,6 +1,7 @@
 import RatingsBoard, { ratingsMetadata } from "@/components/RatingsBoard";
 
 export const revalidate = 3600;
+export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string }>;
 

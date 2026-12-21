@@ -1,27 +1,36 @@
 // Limitless (play.limitlesstcg.com) tournament API: tournaments run on the Limitless platform.
 // No key needed; limit is 50 requests per 5 minutes, so we wait 6.5s between calls and obey
 // the ratelimit header. Raw responses are cached in .scrape/limitless/ so reruns cost nothing.
+// Optional LIMITLESS_API_KEY (sent as X-Access-Key, never logged): the gap then follows the
+// ratelimit-policy header (window / quota) instead of the anonymous 6.5s.
 //
 //   node --experimental-strip-types scripts/import/sources/limitless.ts list [--min-players 64] [--pages 4]
 //   node --experimental-strip-types scripts/import/sources/limitless.ts fetch <tournament-id>...
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { LIMITLESS_UA } from "../../../lib/import/limitless.ts";
 
 const BASE = "https://play.limitlesstcg.com/api";
 const CACHE = ".scrape/limitless";
-const UA = "endstep-wiki/1.0 (+https://endstep.wiki)";
+const KEY = process.env.LIMITLESS_API_KEY || "";
 mkdirSync(CACHE, { recursive: true });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-let last = 0;
-async function get<T>(path: string, cacheAs?: string): Promise<T> {
+let last = 0, gap = 6500;
+export const stats = { requests: 0, cached: 0 };
+export async function get<T>(path: string, cacheAs?: string): Promise<T> {
   const file = cacheAs ? `${CACHE}/${cacheAs}.json` : null;
-  if (file && existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
-  const wait = last + 6500 - Date.now();
+  if (file && existsSync(file)) { stats.cached++; return JSON.parse(readFileSync(file, "utf8")); }
+  const wait = last + gap - Date.now();
   if (wait > 0) await sleep(wait);
   last = Date.now();
-  const r = await fetch(`${BASE}${path}`, { headers: { "user-agent": UA } });
+  stats.requests++;
+  const r = await fetch(`${BASE}${path}`, { headers: { "user-agent": LIMITLESS_UA, ...(KEY ? { "x-access-key": KEY } : {}) } });
   const remaining = Number(r.headers.get("ratelimit")?.match(/r=(\d+)/)?.[1] ?? 99);
-  if (r.status === 429 || remaining < 2) await sleep(300000);
+  // "50-in-5min"; q=50; w=300 -> one call per w/q seconds, plus 8% slack
+  const q = Number(r.headers.get("ratelimit-policy")?.match(/q=(\d+)/)?.[1]), w = Number(r.headers.get("ratelimit-policy")?.match(/w=(\d+)/)?.[1]);
+  if (KEY && q && w) gap = Math.ceil((w / q) * 1080);
+  if (r.status === 429 || remaining < 2) await sleep(Number(r.headers.get("ratelimit")?.match(/t=(\d+)/)?.[1] ?? 300) * 1000 + 1000);
+  if (r.status === 429) return get<T>(path, cacheAs);
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
   const data = (await r.json()) as T;
   if (file) writeFileSync(file, JSON.stringify(data));
