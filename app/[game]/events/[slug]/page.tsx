@@ -145,7 +145,7 @@ export default async function EventPage({ params }: { params: Params }) {
             {event.info_url && <> <a href={event.info_url} target="_blank" rel="noopener">Official event info &rarr;</a></>}{" "}<a href={`/${game}/events/${event.slug}/event.ics`}>Add to calendar</a>. Results will appear here after the event.
           </p>
         )}
-        <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link></p>
+        <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link> · <Link href={`/${game}/events/${slug}/upload`}>Upload a TCG+ CSV</Link></p>
 
         <h2>Standings</h2>
         {(results ?? []).some((r: any) => r.placement != null && r.placement <= 8) && <p className="meta">Share the top 8: <a href={`/${game}/events/${event.slug}/top8.png`} download>image</a></p>}

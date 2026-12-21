@@ -50,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .eq("placement", 1).is("deleted_at", null).eq("events.game_id", t.game_id).eq("events.tier", t.id);
     return count ? [`/${t.game_id}/series/${t.id}`] : [];
   }))).flat();
-  const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/players", "/teams", "/events", "/about"]
+  const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/players", "/teams", "/events", "/about", "/news", "/news/fab", "/news/ptcg", "/fab/ratings"]
     .map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.8 }));
   const portals = [...series, ...games.map((g) => `/${g}/records`)].map((p) => ({ url: `${SITE}${p}`, changeFrequency: "weekly" as const, priority: 0.7 }));
   return [

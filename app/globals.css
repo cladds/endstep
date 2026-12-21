@@ -503,3 +503,6 @@ button.react.on { background: var(--champion); border-color: var(--black); }
   td .hero-chip { min-width: 150px; }
   .wrapped-search { max-width: none; }
 }
+
+/* Publisher notices per game, in the footer */
+.game-notice { font-size: 12px; color: var(--slate); margin: 4px 0; }

@@ -1,3 +1,4 @@
+import GameNotices from "@/components/GameNotices";
 import Analytics from "@/components/Analytics";
 import GameNav from "@/components/GameNav";
 import HeaderSearch from "@/components/HeaderSearch";
@@ -23,6 +24,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki"),
   openGraph: { images: ["/og.png"], siteName: "Endstep", type: "website" },
   twitter: { card: "summary_large_image" },
+  alternates: { types: { "application/rss+xml": [{ url: "/news/feed.xml", title: "Endstep TCG news" }] } },
   // Google Search Console: set GOOGLE_SITE_VERIFICATION to the content value Google gives you
   verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
@@ -67,11 +69,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Flesh and Blood&trade; is a trademark of Legend Story Studios&reg;. Pok&eacute;mon is a trademark of Nintendo, Creatures and GAME FREAK.
             Card names and images are &copy; their respective owners. Results are added and checked by players.
           </p>
+          <GameNotices />
           <p className="footer-links">
             <a href="/disclosure">Affiliate links</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <a href="/events">Event calendar</a>
+            <a href="/news">News</a>
             <a href="/about">About</a>
             <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
             <a href="https://github.com/cladds/endstep">Source code</a>
