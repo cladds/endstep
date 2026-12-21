@@ -1,0 +1,28 @@
+# After each push to main, wait for Netlify's deploy of that commit, then visit the main pages so
+# visitors don't wait for cold renders (each deploy starts with an empty page cache).
+name: warm
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/warm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/warm/warm.mjs "${{ github.sha }}"
