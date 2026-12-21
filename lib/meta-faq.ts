@@ -25,10 +25,10 @@ export function faqBest(i: {
   const rows = i.rows.filter((r) => r.top8 > 0).slice(0, 3);
   if (!rows.length || !i.top8s) return null;
   const [lead, ...rest] = rows;
-  let a = `Going by ${i.format} top 8s at ${i.tiers} from ${i.range}: ${lead.name} with ${num(lead.top8)} of ${num(i.top8s)} (${pct(lead.top8, i.top8s)})`;
+  let a = `${lead.name}, with ${num(lead.top8)} of ${num(i.top8s)} ${i.format} top 8s at ${i.tiers} from ${i.range} (${pct(lead.top8, i.top8s)})`;
   if (lead.wins) a += ` and ${plural(lead.wins, "win", "wins")}`;
-  if (rest.length) a += `, then ${listJoin(rest.map((r) => `${r.name} with ${num(r.top8)} (${pct(r.top8, i.top8s)})`))}`;
   a += ".";
+  if (rest.length) a += ` Then ${listJoin(rest.map((r) => `${r.name} with ${num(r.top8)} (${pct(r.top8, i.top8s)})`))}.`;
   if (i.winRate) a += ` Of the ${i.units} with at least ${i.minMatches ?? 30} paper matches in that time, ${i.winRate.name} has the best win rate: ${i.winRate.pct.toFixed(1)}% over ${num(i.winRate.n)} matches.`;
   return { q: `What are the best ${i.game} ${i.units} right now?`, a };
 }
@@ -64,7 +64,7 @@ export function faqMajors(i: { unit: string; year: number; tiers: string; rows: 
     : `${top[0].name}, with ${w} won in ${i.year}.`;
   const next = rows.slice(top.length, top.length + 2);
   if (next.length) a += ` Next ${next.length > 1 ? "are" : "is"} ${listJoin(next.map((r) => `${r.name} with ${num(r.wins)}`))}.`;
-  a += ` Counted over ${plural(i.events, "major win", "major wins")} on record in ${i.year}, every format. Majors here means ${i.tiers}.`;
+  a += ` Out of ${plural(i.events, "major win", "major wins")} on record in ${i.year}, all formats. Majors are ${i.tiers}.`;
   return { q, a };
 }
 
@@ -80,10 +80,10 @@ export function faqCount(i: { units: string; format: string; tiers: string; rang
 export function faqMethod(i: { unit: string; asOf: string; hours?: number }): FaqItem {
   const a = [
     "From the tournament results on Endstep, each linked to where it was published.",
-    `A ${i.unit}'s share is its top 8 finishes divided by all top 8 finishes in the same format, dates and event tiers. Change compares that share with the period before.`,
-    "The trend chart uses every recorded placing when full standings make up most of the period, and top 8s otherwise.",
-    "Win rates count paper tournament matches only. Online events, mirror matches and draws are left out.",
-    `The numbers refresh every ${i.hours ?? 6} hours. These answers are as of ${i.asOf}.`,
+    `A ${i.unit}'s share is its top 8 finishes divided by all top 8 finishes in the same format, dates and event tiers. Change is that share against the period before.`,
+    "The trend chart uses all recorded placings when full standings cover most of the period, and top 8s otherwise.",
+    "Win rates count paper tournament matches only, without online events, mirrors or draws.",
+    `Numbers refresh every ${i.hours ?? 6} hours. These answers are as of ${i.asOf}.`,
   ].join(" ");
   return { q: "How is this calculated?", a };
 }

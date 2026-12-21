@@ -140,7 +140,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
             {badges.map((b) => <li key={b.id} className={`badge badge-${b.tone}`}>{b.label}{b.count && b.count > 1 ? <span className="badge-n">×{b.count}</span> : null}</li>)}
           </ul>
         )}
-        {playedThisYear && <p className="meta">Their {season} in one page: <Link href={`/players/${p.slug}/wrapped/${season}`}>{season} Wrapped</Link></p>}
+        {playedThisYear && <p className="meta"><Link href={`/players/${p.slug}/wrapped/${season}`}>{season} Wrapped</Link></p>}
 
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 
@@ -167,7 +167,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
               </table></div>
             )}
             <details className="panel">
-              <summary>Every match ({matches.length})</summary>
+              <summary>All matches ({matches.length})</summary>
               <div className="table-wrap"><table>
                 <thead><tr><th>Date</th><th>Event</th><th>Round</th><th>Opponent</th><th>Their {unitFor(unitGames).toLowerCase()}</th><th></th></tr></thead>
                 <tbody>{matches.map((m, i) => {

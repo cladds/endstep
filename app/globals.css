@@ -242,6 +242,7 @@ td.down { color: var(--accent); font-weight: 600; }
 .by-hero .dr-main .meta a { color: var(--fg); font-weight: 600; }
 .dr-view { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 14px; letter-spacing: 0.04em; }
 .dr-actions { display: flex; gap: 12px; align-items: center; }
+.dr-ext { margin-left: 3px; font-size: 0.85em; color: var(--slate); }
 .dr-buy { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 14px; letter-spacing: 0.04em; background: var(--red); color: var(--white); padding: 2px 8px; border-radius: 4px; }
 .dr-buy:hover { text-decoration: none; filter: brightness(0.95); }
 .deck-more summary { cursor: pointer; padding: 8px 4px; font-weight: 600; color: var(--accent); list-style: none; }
@@ -1157,6 +1158,7 @@ td .hero-chip, td .hero-face + span { font-weight: 600; }
 .deck-rows li { grid-template-columns: 64px 32px minmax(0, 1fr) auto auto; min-height: 44px; }
 .deck-rows.by-hero li { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .deck-rows .hero-face, .deck-hero-head .hero-face { display: block; border-radius: 2px; background: var(--table); }
+.deck-rows .hero-face-empty, .deck-hero-head .hero-face-empty { display: grid; }
 .hero-card .hf-tile { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; transition: transform 0.15s ease-out; }
 .hero-card:hover .hf-tile { transform: translateY(-2px); }
 .hero-card .hf-tile.hero-face-empty { display: grid; font-size: 48px !important; }

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUser, isStaffRole } from "@/components/useUser";
+import { gameConfig } from "@/lib/games";
 
 export type NavGame = { id: string; name: string; archetype_label: string; is_active: boolean };
 
@@ -20,10 +21,12 @@ export default function GameNav({ games }: { games: NavGame[] }) {
   // main row: the six things people come for; everything else is grouped under More
   const links: [string, string][] = [
     [`/${g}/events`, "Events"], [`/${g}/meta`, "Meta"], [`/${g}/decks`, "Decks"],
-    [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"], [`/${g}/ratings`, "Ratings"],
+    [`/${g}/archetypes`, plural(current?.archetype_label ?? "Hero")], ["/players", "Players"],
+    // ratings and matchups need round-by-round matches (FaB has them; Pokémon doesn't yet)
+    ...(gameConfig(g).matches ? ([[`/${g}/ratings`, "Ratings"]] as [string, string][]) : []),
   ];
   const groups: [string, [string, string][]][] = [
-    ["Stats", [[`/${g}/matchups`, "Matchups"], [`/${g}/records`, "Records"], [`/${g}/champions`, "Champions"], [`/${g}/facts`, "Facts"]]],
+    ["Stats", [...(gameConfig(g).matches ? ([[`/${g}/matchups`, "Matchups"]] as [string, string][]) : []), [`/${g}/records`, "Records"], [`/${g}/champions`, "Champions"], [`/${g}/facts`, "Facts"]]],
     ["Browse", [[`/${g}/cards`, "Cards"], [`/${g}/sets`, "Sets"], ["/teams", "Teams"], ["/events", "Calendar"]]],
     ["Follow", [[`/${g}/watch`, "Watch"], [`/news/${g}`, "News"]]],
     ...(staff ? ([["Staff", [["/moderation", "Review queue"], ["/stats", "Site stats"]]]] as [string, [string, string][]][]) : []),

@@ -130,7 +130,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
             )}
           </div>
 
-          <h2>Every event</h2>
+          <h2>Events</h2>
           <div className="table-wrap"><table>
             <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>{w.unit[0].toUpperCase() + w.unit.slice(1)}</th></tr></thead>
             <tbody>{w.results.map((r) => (
@@ -143,7 +143,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
             ))}</tbody>
           </table></div>
 
-          <h2>Share it</h2>
+          <h2>Share</h2>
           <p><a href={card} target="_blank" rel="noopener">Download your {year} card</a> <span className="meta">1080 × 1350, sized for Instagram.</span></p>
           <a href={card} target="_blank" rel="noopener"><img className="wrapped-card" src={card} alt={`${p.name}'s ${year} on Endstep`} width={360} height={450} /></a>
         </>

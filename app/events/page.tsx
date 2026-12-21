@@ -10,7 +10,7 @@ import Flag from "@/components/Flag";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "TCG tournament calendar",
-  description: "Upcoming Flesh and Blood and Pokémon TCG tournaments: Callings, Pro Tours, Regionals, Internationals and Worlds. Filter by game and country, or subscribe in your calendar app.",
+  description: "Upcoming Flesh and Blood and Pokémon TCG tournaments: Callings, Pro Tours, Regionals, Internationals and Worlds, by game and country, with a calendar feed.",
   alternates: { canonical: "/events" },
 };
 

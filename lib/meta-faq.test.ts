@@ -20,7 +20,7 @@ test("best: top three by top 8s, with sample size and dates", () => {
     rows: [{ name: "Kayo", top8: 14, wins: 3 }, { name: "Fang", top8: 12, wins: 0 }, { name: "Arakni", top8: 9, wins: 1 }, { name: "Dash", top8: 2, wins: 0 }],
   })!;
   assert.equal(f.q, "What are the best Flesh and Blood heroes right now?");
-  assert.equal(f.a, "Going by Classic Constructed top 8s at major events from 22 Sep to 21 Dec 2026: Kayo with 14 of 86 (16.3%) and 3 wins, then Fang with 12 (14.0%) and Arakni with 9 (10.5%).");
+  assert.equal(f.a, "Kayo, with 14 of 86 Classic Constructed top 8s at major events from 22 Sep to 21 Dec 2026 (16.3%) and 3 wins. Then Fang with 12 (14.0%) and Arakni with 9 (10.5%).");
   assert.ok(!f.a.includes("—"));
 });
 
@@ -29,7 +29,7 @@ test("best: win rate sentence only when given, and null with no top 8s", () => {
     game: "Flesh and Blood", units: "heroes", format: "Classic Constructed", tiers: "major events", range, top8s: 8,
     rows: [{ name: "Kayo", top8: 8, wins: 1 }], winRate: { name: "Fang", pct: 56.14, n: 210 },
   })!;
-  assert.match(f.a, /Kayo with 8 of 8 \(100\.0%\) and 1 win\./);
+  assert.match(f.a, /^Kayo, with 8 of 8 Classic Constructed top 8s at major events from 22 Sep to 21 Dec 2026 \(100\.0%\) and 1 win\./);
   assert.match(f.a, /at least 30 paper matches in that time, Fang has the best win rate: 56\.1% over 210 matches\.$/);
   assert.equal(faqBest({ game: "x", units: "decks", format: "Standard", tiers: "all events", range, top8s: 0, rows: [] }), null);
 });
@@ -46,9 +46,9 @@ test("most played: every placing or top 8s, ties named together", () => {
 test("majors: leader, next two, what counts", () => {
   const f = faqMajors({ unit: "hero", year: 2026, tiers: "World Championship, Pro Tour and Calling events", events: 40, rows: [{ name: "Kayo", wins: 7 }, { name: "Fang", wins: 5 }, { name: "Arakni", wins: 4 }, { name: "Dash", wins: 1 }] })!;
   assert.equal(f.q, "Which hero has won the most majors this year?");
-  assert.equal(f.a, "Kayo, with 7 majors won in 2026. Next are Fang with 5 and Arakni with 4. Counted over 40 major wins on record in 2026, every format. Majors here means World Championship, Pro Tour and Calling events.");
+  assert.equal(f.a, "Kayo, with 7 majors won in 2026. Next are Fang with 5 and Arakni with 4. Out of 40 major wins on record in 2026, all formats. Majors are World Championship, Pro Tour and Calling events.");
   const tie = faqMajors({ unit: "deck", year: 2026, tiers: "Regionals", events: 2, rows: [{ name: "A", wins: 1 }, { name: "B", wins: 1 }] })!;
-  assert.match(tie.a, /^A and B, with 1 major each in 2026\. Counted over 2 major wins/);
+  assert.match(tie.a, /^A and B, with 1 major each in 2026\. Out of 2 major wins/);
   assert.equal(faqMajors({ unit: "deck", year: 2026, tiers: "x", events: 0, rows: [] }), null);
 });
 

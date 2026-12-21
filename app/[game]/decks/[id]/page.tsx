@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   if (!r) return { title: "Decklist" };
   return {
     title: `${r.archetypes?.name ?? "Deck"} decklist by ${r.players?.name}, ${r.events?.name}`,
-    description: `${placementLabel(r.placement, r.placement_label)} at ${r.events?.name} with ${r.archetypes?.name}. Full decklist with card prices on TCGplayer.`,
+    description: `${placementLabel(r.placement, r.placement_label)} at ${r.events?.name} with ${r.archetypes?.name}. Full decklist and card prices.`,
     alternates: { canonical: `/${r.events?.game_id ?? "fab"}/decks/${id}` },
     openGraph: cardImage(r.archetypes?.cards?.printings) ? { images: [cardImage(r.archetypes?.cards?.printings)!] } : undefined,
   };

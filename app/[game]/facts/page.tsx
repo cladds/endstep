@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const c = gameConfig(game);
   return {
     title: `${c.name} facts`,
-    description: `${c.name} records and oddities worked out from tournament results on Endstep: most wins, longest streaks, biggest fields and lopsided matchups, each linked to the results behind it.`,
+    description: `${c.name} records from tournament results: most wins, longest streaks, biggest fields and lopsided matchups, each linked to the results behind it.`,
     alternates: { canonical: `/${game}/facts` },
   };
 }
@@ -41,7 +41,7 @@ export default async function Facts({ params }: { params: Params }) {
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Facts", `/${game}/facts`]])} />
       <p className="kicker">{c.name}</p>
       <h1>Facts</h1>
-      <p className="meta">Worked out from the results on Endstep and refreshed after imports. A missing event can change a fact: <Link href="/about">help fill the gaps</Link>.</p>
+      <p className="meta">A missing event can change a fact. <Link href="/about">Help fill the gaps</Link>.</p>
 
       {today && (
         <div className="dyk">
@@ -50,7 +50,7 @@ export default async function Facts({ params }: { params: Params }) {
         </div>
       )}
 
-      {facts.length === 0 && <p>Not enough results yet to say anything interesting.</p>}
+      {facts.length === 0 && <p>Not enough results yet.</p>}
       {order.map((cat) => (
         <section key={cat} className="facts-group">
           <h2>{cat}</h2>

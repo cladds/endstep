@@ -85,7 +85,8 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
   const stats = [
     ["Events", summary?.events],
     ["Results", summary?.results],
-    ["Decklists", summary?.decklists],
+    // games whose lists live elsewhere (Pokémon links to Limitless) have none stored: show players instead of a 0
+    summary?.decklists ? ["Decklists", summary.decklists] : ["Players", (summary as any)?.players],
     [cap(gameConfig(GAME).units), summary?.archetypes],
   ] as const;
 
@@ -93,7 +94,6 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
     <>
       <section className="home-hero">
         <h1>{name}</h1>
-        <p>{gameConfig(GAME).intro || `Tournament results with the ${label.toLowerCase()} each player brought.`}</p>
         <form action="/search" className="home-search">
           <input name="q" placeholder={`Player, ${gameConfig(GAME).unit} or event`} aria-label="Search" />
           <button type="submit">Search</button>

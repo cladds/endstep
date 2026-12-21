@@ -95,7 +95,6 @@ export default async function Cards({ params, searchParams }: { params: Promise<
       ) : top.length ? (
         <>
           <h2>Most played, last 6 months</h2>
-          <p className="meta">Share of tournament decklists running each card, from the lists on Endstep.</p>
           <Grid game={game} cards={top} note={(c) => `${Math.round(c.share * 100)}% of decks`} />
         </>
       ) : (

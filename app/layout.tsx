@@ -71,7 +71,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         <Suspense fallback={null}>
-          <Ticker games={(games ?? []).map((g) => g.id)} active={(games ?? []).filter((g) => g.is_active).map((g) => g.id)} />
+          {/* live games only: hidden previews must not appear in the page source */}
+          <Ticker games={(games ?? []).filter((g) => g.is_active).map((g) => g.id)} active={(games ?? []).filter((g) => g.is_active).map((g) => g.id)} />
         </Suspense>
         <main>{children}</main>
         <footer>

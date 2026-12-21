@@ -181,7 +181,6 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
             label={`${fLabel} share of ${trend.metric === "results" ? "results" : "top 8s"} by ${unit}, ${PERIODS[period].label.toLowerCase()}`} />
           <p className="meta mt-caption">
             {fmtNum(trend.total)} {trend.metric === "results" ? "recorded results" : "top 8 finishes"} in {fLabel} at {tierPhrase}.
-            {" "}Points need at least {minSample(trend.metric)} {trend.metric === "results" ? "results" : "top 8s"}; lines join the {unit === "day" ? "days" : unit === "week" ? "weeks" : "months"} that have them. Change compares the latest point with the first.
           </p>
           {changes.length > 0 && (
             <ul className="mt-changes">
@@ -232,7 +231,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
       ) : (
         <p className="meta">No top 8 results in this view yet. Try a longer period or all events.</p>
       )}
-      {since && <p className="meta">Change compares share of top 8s with the {PERIODS[period].label.toLowerCase().replace("last ", "previous ")}.</p>}
+      {since && <p className="meta">Change is against the {PERIODS[period].label.toLowerCase().replace("last ", "previous ")}.</p>}
 
       {faq.length > 1 && (
         <section className="faq">

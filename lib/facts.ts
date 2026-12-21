@@ -487,7 +487,7 @@ function gameDrafts(d: GameData): Draft[] {
   const wonMajor = new Set(majorWins.map((r) => r.player_id));
   for (const r of majorRes) if (r.placement === 2 && !wonMajor.has(r.player_id)) bump(seconds, r.player_id);
   held("most-finals-no-win", "most-finals-no-win", P, 1, seconds, 3,
-    (n, k) => `${n} has finished second at ${k} major events and is still looking for a first major win.`,
+    (n, k) => `${n} has finished second at ${k} major events without winning one.`,
     (n, k) => `${n} have each finished second at ${k} major events without winning one.`,
     (p) => `/players/${p.slug}`, `/${game}/records`);
 

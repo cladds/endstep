@@ -212,8 +212,8 @@ export default async function RatingsBoard({ game, country }: { game: string; co
         </table>
       </div>
       <p className="meta rk-note">
-        Glicko-2 over round-by-round results at paper events, one rating period per event. Listed: {MIN_MATCHES}+ matches and ±{MAX_RD} or less.
-        {" "}{view.length.toLocaleString()} {cc ? `of ${rows.length.toLocaleString()} ` : ""}players listed.
+        Glicko-2, updated after each paper event. Listed with {MIN_MATCHES}+ matches and ±{MAX_RD} or less:
+        {" "}{view.length.toLocaleString()} {cc ? `of ${rows.length.toLocaleString()} ` : ""}players.
       </p>
 
       {tiles.length > 1 && (

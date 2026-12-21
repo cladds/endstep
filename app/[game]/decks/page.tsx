@@ -6,13 +6,14 @@ import HeroFace from "@/components/HeroFace";
 import Flag from "@/components/Flag";
 import { fmtDate, fmtNum } from "@/lib/format";
 import AutoSubmitForm from "@/components/AutoSubmitForm";
+import LinkedDecks from "./LinkedDecks";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const c = gameConfig(game);
-  return { title: `${c.name} decklists`, description: `Winning and top 8 decklists from ${c.name} events, with buy links.` };
+  return { title: `${c.name} decklists`, description: c.listsOn ? `Top 8 decklists from ${c.name} events, linked to ${c.listsOn}.` : `Winning and top 8 decklists from ${c.name} events, with buy links.` };
 }
 
 const EVENTS_PER_PAGE = 10;
@@ -27,6 +28,8 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   const { game } = await params;
   const sp = await searchParams;
   const c = gameConfig(game);
+  // lists stored elsewhere (we keep only the link): a lighter events-first view that links out
+  if (c.listsOn) return <LinkedDecks game={game} sp={sp} host={c.listsOn} />;
   const page = Math.max(1, Number(sp.page) || 1);
   const q = sp.q?.trim().replace(/[%_,()]/g, "") ?? "";
   const byHero = sp.view === "hero";

@@ -142,7 +142,7 @@ export default async function Records({ params }: { params: Params }) {
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Records", `/${game}/records`]])} />
       <p className="kicker">{c.name}</p>
       <h1>Records</h1>
-      <p className="meta">All time, from {fmtNum(resultCount)} results at {fmtNum(events.length)} events on Endstep. A missing event can change a record. <Link href={`/${game}/champions`}>Roll of Honour</Link></p>
+      <p className="meta">All time: {fmtNum(resultCount)} results at {fmtNum(events.length)} events. A missing event can change a record. <Link href={`/${game}/champions`}>Roll of honour</Link></p>
 
       {board("Most major wins", majorNote, boards.majorWins, (p) => p.majorWins, "Wins")}
       {board("Most major top 8s", majorNote, boards.majorTops, (p) => p.majorTops, "Top 8s")}

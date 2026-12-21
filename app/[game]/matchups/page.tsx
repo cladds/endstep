@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const g = gameConfig(game);
   return {
     title: `${g.name} matchup chart`,
-    description: `${g.name} ${g.unit} matchup win rates from paper tournament matches, not online play. Filter by format and period, with the number of matches behind every figure.`,
+    description: `${g.name} ${g.unit} matchup win rates from paper tournament matches, by format and period, with the match count for each figure.`,
     alternates: { canonical: `/${game}/matchups` },
   };
 }
@@ -88,8 +88,8 @@ export default async function Matchups({ params, searchParams }: { params: Param
       <p className="kicker">{g.name}</p>
       <h1>Matchup chart</h1>
       <p className="meta">
-        Sanctioned paper events only, no online play. Read across: the row {g.unit}&apos;s win rate against the column.
-        Mirrors and byes are left out and draws count for neither side. Grey cells have fewer than {MIN_N} matches.
+        Sanctioned paper events only. Each cell is the row {g.unit}&apos;s win rate against the column.
+        Mirrors and byes left out, draws count for neither side. Grey cells: under {MIN_N} matches.
       </p>
 
       {fmts.length > 0 && (

@@ -47,7 +47,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   return (
     <>
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Champions", `/${game}/champions`]])} />
-      <h1>Roll of Honour</h1>
+      <h1>Roll of honour</h1>
       <p className="meta">Missing a champion? <Link href="/edit/result/new">Add the result</Link>.</p>
       <nav className="chips">{SECTIONS.map((s) => <a key={s.tier} href={`#${s.tier}`} className="chip">{s.label}</a>)}</nav>
       {SECTIONS.map((s) => {

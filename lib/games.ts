@@ -10,8 +10,12 @@ export type GameConfig = {
   /** champion sections, biggest first */
   champions: { tier: string; label: string }[];
   intro: string;
+  /** decklists live on this site and we store only the link (results.decklist_url) */
+  listsOn?: string;
   /** legal and data credit lines the footer shows on this game's pages */
   notices?: string[];
+  /** round-by-round match data exists, so ratings and matchups have something to show */
+  matches?: boolean;
 };
 
 export const GAMES: Record<string, GameConfig> = {
@@ -20,27 +24,29 @@ export const GAMES: Record<string, GameConfig> = {
     top: { label: "Worlds, Pro Tours and Callings", tiers: ["world_championship", "pro_tour", "calling"] },
     major: { label: "Major events", tiers: ["world_championship", "pro_tour", "nationals", "calling", "battle_hardened", "showdown"] },
     champions: [
-      { tier: "world_championship", label: "World Champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
+      { tier: "world_championship", label: "World champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
       { tier: "nationals", label: "National champions" }, { tier: "calling", label: "Calling champions" },
     ],
     intro: "Callings, Battle Hardened, Pro Tours, Nationals and Worlds, back to 2019.",
+    matches: true,
   },
   ptcg: {
     name: "Pokémon TCG", unit: "deck", units: "decks",
     top: { label: "Worlds, Internationals and Nationals", tiers: ["world_championship", "international", "national"] },
     major: { label: "Major events", tiers: ["world_championship", "international", "national", "regional", "special_event"] },
     champions: [
-      { tier: "world_championship", label: "World Champions" }, { tier: "international", label: "International champions" },
+      { tier: "world_championship", label: "World champions" }, { tier: "international", label: "International champions" },
       { tier: "national", label: "National champions" }, { tier: "regional", label: "Regional champions" },
     ],
-    intro: "Regionals, Internationals and Worlds, with links to each decklist.",
+    intro: "Regionals, Internationals and Worlds.",
+    listsOn: "Limitless",
   },
   mtg: {
     name: "Magic: The Gathering", unit: "archetype", units: "archetypes",
     top: { label: "Worlds and Pro Tours", tiers: ["world_championship", "pro_tour"] },
     major: { label: "Major events", tiers: ["world_championship", "pro_tour", "spotlight", "regional_championship"] },
     champions: [
-      { tier: "world_championship", label: "World Champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
+      { tier: "world_championship", label: "World champions" }, { tier: "pro_tour", label: "Pro Tour champions" },
       { tier: "spotlight", label: "Spotlight Series champions" }, { tier: "regional_championship", label: "Regional champions" },
     ],
     intro: "Pro Tours, Worlds, Spotlight Series and Regional Championships.",
@@ -54,7 +60,7 @@ export const GAMES: Record<string, GameConfig> = {
     top: { label: "Worlds, WCQs and YCS", tiers: ["world_championship", "wcq", "ycs"] },
     major: { label: "Major events", tiers: ["world_championship", "wcq", "ycs", "regional", "ots"] },
     champions: [
-      { tier: "world_championship", label: "World Champions" }, { tier: "wcq", label: "WCQ champions" }, { tier: "ycs", label: "YCS champions" },
+      { tier: "world_championship", label: "World champions" }, { tier: "wcq", label: "WCQ champions" }, { tier: "ycs", label: "YCS champions" },
     ],
     intro: "YCS, WCQs and Worlds, in Advanced and Genesys.",
     notices: [
@@ -68,7 +74,7 @@ const FALLBACK: GameConfig = {
   name: "", unit: "deck", units: "decks",
   top: { label: "World Championships", tiers: ["world_championship"] },
   major: { label: "Major events", tiers: ["world_championship"] },
-  champions: [{ tier: "world_championship", label: "World Champions" }],
+  champions: [{ tier: "world_championship", label: "World champions" }],
   intro: "",
 };
 

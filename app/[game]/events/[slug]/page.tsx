@@ -240,7 +240,7 @@ export default async function EventPage({ params }: { params: Params }) {
         {fieldRows.length > 0 && (
           <>
             <h2>Field breakdown</h2>
-            <p className="meta">{withHero.length} players with a known {gameConfig(game).unit}. Conversion is top 8 share over field share, shown from 4 players.</p>
+            <p className="meta">{withHero.length} players with a known {gameConfig(game).unit}. Conversion: top 8 share divided by field share.</p>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>Playing</th><th className="num">Players</th><th className="num">Field</th><th className="num">Top 8</th><th className="num">Top 8 share</th><th className="num">Conversion</th><th>Best finish</th></tr></thead>

@@ -104,7 +104,7 @@ export default async function Edit({ params, searchParams }: { params: Params; s
     <div className="grid">
       <form action={action} className="panel">
         <h1>{id === "new" ? `New ${kind}` : `Edit ${kind}`}</h1>
-        {saved && <p className="tag">Saved. With 10 accepted edits it's live now. Otherwise a moderator will check it first.</p>}
+        {saved && <p className="tag">Saved. If you have 10 accepted edits it's live now. If not, a moderator checks it first.</p>}
         {fields.map((f) => (
           <div key={f}>
             <label htmlFor={f}>{f === "archetype_id" ? cap(gameConfig(gameId).unit) : (kind === "format_change" && CHANGE_LABELS[f]) || LABELS[f] || f.replace(/_/g, " ")}</label>

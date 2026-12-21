@@ -13,10 +13,10 @@ export default async function DidYouKnow({ scope, id, game, count = 2, skip = []
   const facts = pickDaily(all, Math.min(Math.max(count, 1), 3), `${scope}:${id}`);
   if (!facts.length) return null;
   return (
-    <aside className="dyk" aria-label="Did you know">
+    <aside className="dyk" aria-label="Facts">
       <div className="dyk-head">
-        <span className="label">Did you know</span>
-        {scope === "game" && game && <Link className="meta" href={`/${game}/facts`}>More facts</Link>}
+        <span className="label">Facts</span>
+        {scope === "game" && game && <Link className="meta" href={`/${game}/facts`}>All facts</Link>}
       </div>
       <ul className="dyk-list">
         {facts.map((f) => <li key={f.key}><Link href={f.href}>{f.text}</Link></li>)}

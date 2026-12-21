@@ -17,7 +17,7 @@ type Params = Promise<{ game: string; tier: string }>;
 
 // public read only, so the page can be cached without cookies
 const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-// "The Calling" -> "Calling", for "Every Calling winner"
+// "The Calling" -> "Calling", for "Calling winners"
 const short = (label: string) => label.replace(/^The /, "");
 
 // metadata and page share one load per render
@@ -51,8 +51,8 @@ export async function generateMetadata({ params }: { params: Params }) {
   const n = d.events.filter((e) => won.has(e.id) && !/\(/.test(e.name) && e.start_date && e.start_date <= today).length;
   const label = short(d.t.label);
   return {
-    title: { absolute: `Every ${label} winner | ${c.name} | Endstep` },
-    description: `${n} ${c.name} ${label} ${n === 1 ? "edition" : "editions"} with results: every winner, the ${c.unit} they played, player counts, and the players, ${c.units} and countries with the most titles.`,
+    title: { absolute: `${label} winners | ${c.name} | Endstep` },
+    description: `${n} ${c.name} ${label} ${n === 1 ? "edition" : "editions"} with results: winners, the ${c.unit} each played, player counts, and the players, ${c.units} and countries with the most titles.`,
     alternates: { canonical: `/${game}/series/${tier}` },
     robots: n ? undefined : { index: false },
   };
@@ -106,7 +106,7 @@ export default async function SeriesPage({ params }: { params: Params }) {
   return (
     <div className="grid">
       <JsonLd data={{
-        "@context": "https://schema.org", "@type": "CollectionPage", name: `Every ${label} winner`, url: `${SITE}${path}`,
+        "@context": "https://schema.org", "@type": "CollectionPage", name: `${label} winners`, url: `${SITE}${path}`,
         about: { "@type": "SportsEvent", name: `${c.name} ${d.t.label}`, sport: c.name },
         mainEntity: {
           "@type": "ItemList", name: `${d.t.label} editions`, numberOfItems: editions.length,
@@ -192,7 +192,7 @@ export default async function SeriesPage({ params }: { params: Params }) {
         <aside className="panel">
           <h3>More</h3>
           <ul>
-            <li><Link href={`/${game}/champions`}>Roll of Honour</Link></li>
+            <li><Link href={`/${game}/champions`}>Roll of honour</Link></li>
             <li><Link href={`/${game}/records`}>Records</Link></li>
           </ul>
         </aside>
