@@ -4,7 +4,7 @@ import GameNav from "@/components/GameNav";
 import HeaderSearch from "@/components/HeaderSearch";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { supabasePublic } from "@/lib/supabase/public";
+import { gamesList, safe } from "@/lib/summary";
 import HeaderAuth from "@/components/HeaderAuth";
 import Logo from "@/components/Logo";
 import MobileMenu from "@/components/MobileMenu";
@@ -46,8 +46,8 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t=
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // no cookies here: reading the session would make every page dynamic (a function run per view).
   // Signed-in bits (Sign in link, staff links) resolve in the browser instead.
-  const supabase = supabasePublic();
-  const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
+  // cached: every render of every page needs it
+  const games = await safe(gamesList, [], "games list");
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -62,7 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" aria-label="Endstep home"><Logo size={40} /></Link>
             <MobileMenu>
               <GameNav games={games ?? []} />
-              <HeaderSearch />
+              <HeaderSearch hidden={(games ?? []).filter((g) => !g.is_active).map((g) => g.id)} />
               <HeaderAuth />
               <ThemeToggle />
             </MobileMenu>

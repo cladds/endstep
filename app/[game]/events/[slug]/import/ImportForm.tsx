@@ -6,6 +6,8 @@ import type { PreviewState } from "./actions";
 type Props = {
   preview: (prev: PreviewState, form: FormData) => Promise<PreviewState>;
   commit: (form: FormData) => Promise<void>;
+  /** what the third column holds in this game: "Hero", "Deck", "Archetype" */
+  unit?: string;
 };
 
 const EXAMPLE = `Place,Player,Hero,Record,Decklist,Country
@@ -13,7 +15,7 @@ const EXAMPLE = `Place,Player,Hero,Record,Decklist,Country
 2,Ana Cruz,"Bravo, Showstopper",7-2,,ES
 3-4,Sam Lee,Kano,7-2,,US`;
 
-export default function ImportForm({ preview, commit }: Props) {
+export default function ImportForm({ preview, commit, unit = "Hero" }: Props) {
   const [state, action, pending] = useActionState(preview, null);
 
   return (
@@ -39,7 +41,7 @@ export default function ImportForm({ preview, commit }: Props) {
           {state.rows.length > 0 && (
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Place</th><th>Player</th><th>Match</th><th>Hero</th><th>Record</th><th>List</th></tr></thead>
+                <thead><tr><th>Place</th><th>Player</th><th>Match</th><th>{unit}</th><th>Record</th><th>List</th></tr></thead>
                 <tbody>
                   {state.rows.map((r) => (
                     <tr key={r.line}>

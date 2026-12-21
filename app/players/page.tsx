@@ -3,6 +3,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { flag, countryName, money } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { fmtDate } from "@/lib/format";
+import { unitFor } from "@/lib/games";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export default async function Players({ searchParams }: { searchParams: Promise<
         <table className="players-table">
           <thead>
             <tr>
-              <th className="num">#</th><th>Player</th><th>Main hero</th>
+              <th className="num">#</th><th>Player</th><th>Main {unitFor((heroes ?? []).map((h: any) => h.game_id)).toLowerCase()}</th>
               <th className="num">Wins</th><th className="num">Top 8s</th><th className="num">Results</th>
               {showWinnings && <th className="num">Winnings</th>}
               <th>Last played</th>

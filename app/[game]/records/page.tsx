@@ -6,6 +6,7 @@ import { flag, money } from "@/lib/country";
 import { prizeFor } from "@/lib/prize";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate, fmtNum } from "@/lib/format";
+import { gameRecords, gameStats, safe, type RecordBoard } from "@/lib/summary";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -29,7 +30,48 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 type Ev = { id: string; slug: string; name: string; start_date: string | null; tier: string; player_count: number | null; country: string | null; prize_payouts: any; tiers: { label: string } | null };
 type Res = { player_id: string; event_id: string; placement: number | null; prize_usd: number | null; archetype_id: string | null };
-type P = { id: string; events: number; wins: number; majorWins: number; majorTops: number; winnings: number; heroes: Set<string> };
+type P = { id: string; events: number; wins: number; majorWins: number; majorTops: number; winnings: number; heroes: number };
+type Boards = Record<"majorWins" | "majorTops" | "winnings" | "events" | "wins" | "heroes", P[]>;
+
+// Old path, while the player summaries aren't there: every result for the game, paged, tallied here.
+async function liveBoards(supabase: ReturnType<typeof db>, game: string, ev: Map<string, Ev>, majorTiers: string[]): Promise<{ boards: Boards; results: number }> {
+  const base = () => supabase.from("results").select("player_id, event_id, placement, prize_usd, archetype_id, events!inner(game_id, deleted_at)", { count: "exact" })
+    .is("deleted_at", null).eq("events.game_id", game).is("events.deleted_at", null).order("id");
+  const first = await base().range(0, 999);
+  const total = first.count ?? 0;
+  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => base().range((i + 1) * 1000, (i + 2) * 1000 - 1)));
+  const results = [first, ...rest].flatMap((r) => (r.data ?? []) as unknown as Res[]);
+
+  const major = new Set(majorTiers);
+  const per = new Map<string, P & { won: Set<string> }>();
+  for (const r of results) {
+    const e = ev.get(r.event_id);
+    if (!e) continue;
+    const p = per.get(r.player_id) ?? { id: r.player_id, events: 0, wins: 0, majorWins: 0, majorTops: 0, winnings: 0, heroes: 0, won: new Set<string>() };
+    p.events++;
+    if (r.placement === 1) { p.wins++; if (r.archetype_id) p.won.add(r.archetype_id); }
+    if (major.has(e.tier)) {
+      if (r.placement === 1) p.majorWins++;
+      if (r.placement != null && r.placement <= 8) p.majorTops++;
+    }
+    p.winnings += prizeFor(r.prize_usd, r.placement, e.prize_payouts);
+    p.heroes = p.won.size;
+    per.set(r.player_id, p);
+  }
+  const all = [...per.values()];
+  const rank = (key: (p: P) => number) => all.filter((p) => key(p) > 0).sort((a, b) => key(b) - key(a)).slice(0, N);
+  return {
+    results: results.length,
+    boards: {
+      majorWins: rank((p) => p.majorWins),
+      majorTops: rank((p) => p.majorTops),
+      winnings: rank((p) => p.winnings),
+      events: rank((p) => p.events),
+      wins: rank((p) => p.wins),
+      heroes: rank((p) => (p.heroes > 1 ? p.heroes : 0)),
+    },
+  };
+}
 
 export default async function Records({ params }: { params: Params }) {
   const { game } = await params;
@@ -48,39 +90,20 @@ export default async function Records({ params }: { params: Params }) {
   }
   const ev = new Map(events.map((e) => [e.id, e]));
 
-  // every result for the game, fetched in parallel pages
-  const base = () => supabase.from("results").select("player_id, event_id, placement, prize_usd, archetype_id, events!inner(game_id, deleted_at)", { count: "exact" })
-    .is("deleted_at", null).eq("events.game_id", game).is("events.deleted_at", null).order("id");
-  const first = await base().range(0, 999);
-  const total = first.count ?? 0;
-  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => base().range((i + 1) * 1000, (i + 2) * 1000 - 1)));
-  const results = [first, ...rest].flatMap((r) => (r.data ?? []) as unknown as Res[]);
-
-  const major = new Set(c.major.tiers);
-  const per = new Map<string, P>();
-  for (const r of results) {
-    const e = ev.get(r.event_id);
-    if (!e) continue;
-    const p = per.get(r.player_id) ?? { id: r.player_id, events: 0, wins: 0, majorWins: 0, majorTops: 0, winnings: 0, heroes: new Set<string>() };
-    p.events++;
-    if (r.placement === 1) { p.wins++; if (r.archetype_id) p.heroes.add(r.archetype_id); }
-    if (major.has(e.tier)) {
-      if (r.placement === 1) p.majorWins++;
-      if (r.placement != null && r.placement <= 8) p.majorTops++;
-    }
-    p.winnings += prizeFor(r.prize_usd, r.placement, e.prize_payouts);
-    per.set(r.player_id, p);
+  // boards from the precomputed player summaries (one small read); the live tally only before they exist
+  const empty: Boards = { majorWins: [], majorTops: [], winnings: [], events: [], wins: [], heroes: [] };
+  const rec = await safe(() => gameRecords(supabase, game, c.major.tiers, N), null, "records");
+  let boards: Boards = empty, resultCount = 0;
+  if (rec) {
+    const zero = { events: 0, wins: 0, majorWins: 0, majorTops: 0, winnings: 0, heroes: 0 };
+    const pick = (b: RecordBoard, key: keyof typeof zero): P[] => (rec.get(b) ?? []).map((x) => ({ id: x.player_id, ...zero, [key]: x.value }));
+    boards = { majorWins: pick("major_wins", "majorWins"), majorTops: pick("major_tops", "majorTops"), winnings: pick("winnings", "winnings"),
+      events: pick("events", "events"), wins: pick("wins", "wins"), heroes: pick("archetypes", "heroes") };
+    resultCount = (await safe(() => gameStats(supabase, game), null, "game stats"))?.results ?? 0;
+  } else {
+    const live = await safe(() => liveBoards(supabase, game, ev, c.major.tiers), null, "records live");
+    if (live) { boards = live.boards; resultCount = live.results; }
   }
-  const all = [...per.values()];
-  const rank = (key: (p: P) => number) => all.filter((p) => key(p) > 0).sort((a, b) => key(b) - key(a)).slice(0, N);
-  const boards = {
-    majorWins: rank((p) => p.majorWins),
-    majorTops: rank((p) => p.majorTops),
-    winnings: rank((p) => p.winnings),
-    events: rank((p) => p.events),
-    wins: rank((p) => p.wins),
-    heroes: rank((p) => (p.heroes.size > 1 ? p.heroes.size : 0)),
-  };
   const ids = [...new Set(Object.values(boards).flat().map((p) => p.id))];
   const { data: ps } = ids.length ? await supabase.from("players").select("id, slug, name, country").in("id", ids) : { data: [] };
   const who = new Map((ps ?? []).map((p) => [p.id, p]));
@@ -118,13 +141,13 @@ export default async function Records({ params }: { params: Params }) {
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Records", `/${game}/records`]])} />
       <p className="kicker">{c.name}</p>
       <h1>Records</h1>
-      <p className="meta">All time, from {fmtNum(results.length)} results at {fmtNum(events.length)} events on Endstep. A missing event can change a record. <Link href={`/${game}/champions`}>Roll of Honour</Link></p>
+      <p className="meta">All time, from {fmtNum(resultCount)} results at {fmtNum(events.length)} events on Endstep. A missing event can change a record. <Link href={`/${game}/champions`}>Roll of Honour</Link></p>
 
       {board("Most major wins", majorNote, boards.majorWins, (p) => p.majorWins, "Wins")}
       {board("Most major top 8s", majorNote, boards.majorTops, (p) => p.majorTops, "Top 8s")}
       {board("Highest career winnings", "From published prize payouts. Approximate, in USD.", boards.winnings, (p) => money(p.winnings), "Winnings")}
       {board("Most event wins", "Any tier.", boards.wins, (p) => p.wins, "Wins")}
-      {board(`Most ${c.units} won with`, `Different ${c.units} with at least one event win.`, boards.heroes, (p) => p.heroes.size, cap(c.units))}
+      {board(`Most ${c.units} won with`, `Different ${c.units} with at least one event win.`, boards.heroes, (p) => p.heroes, cap(c.units))}
       {board("Most events played", "Any tier.", boards.events, (p) => p.events, "Events")}
 
       {biggest.length > 0 && (

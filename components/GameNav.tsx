@@ -5,7 +5,7 @@ import { useUser, isStaffRole } from "@/components/useUser";
 
 export type NavGame = { id: string; name: string; archetype_label: string; is_active: boolean };
 
-const SHORT: Record<string, string> = { fab: "Flesh and Blood", ptcg: "Pokémon" };
+const SHORT: Record<string, string> = { fab: "Flesh and Blood", ptcg: "Pokémon", mtg: "Magic" };
 const plural = (label: string) => (label === "Hero" ? "Heroes" : label === "Leader" ? "Leaders" : label === "Deck" ? "Archetypes" : `${label}s`);
 
 // Game switcher plus the per-game nav. The current game comes from the first URL segment;
@@ -32,11 +32,12 @@ export default function GameNav({ games }: { games: NavGame[] }) {
       <details className="game-switch">
         <summary aria-label="Switch game">{SHORT[g] ?? current?.name}</summary>
         <ul>
-          {games.map((x) => (
+          {/* games not launched yet stay off the list (hidden preview by URL) unless you're on one */}
+          {games.filter((x) => x.is_active || x.id === g).map((x) => (
             <li key={x.id}>
               <Link href={`/${x.id}`} className={x.id === g ? "on" : undefined}
                 onClick={(e) => (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open")}>
-                {x.name}{!x.is_active && <span className="soon">Coming soon</span>}
+                {x.name}{!x.is_active && <span className="soon">Preview</span>}
               </Link>
             </li>
           ))}

@@ -4,6 +4,7 @@ import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 import { PREMIER } from "@/components/GameHub";
 import { fmtDate, fmtDay } from "@/lib/format";
+import { gameStats, gamesList, latestWinners, safe } from "@/lib/summary";
 
 export const revalidate = 600;
 
@@ -19,33 +20,24 @@ const n = (x: number | null | undefined) => (x ?? 0).toLocaleString("en-GB");
 export default async function Home() {
   const supabase = supabasePublic();
   const today = new Date().toISOString().slice(0, 10);
-  const { data: games } = await supabase.from("games").select("id, name, archetype_label, is_active").order("is_active", { ascending: false }).order("name");
-  const list = games ?? [];
+  const list = await safe(gamesList, [], "games list");
   const withData = new Set<string>();
 
   const perGame = await Promise.all(list.map(async (g) => {
-    const [ev, res, champ] = await Promise.all([
-      supabase.from("events").select("*", { count: "exact", head: true }).eq("game_id", g.id).is("deleted_at", null),
-      supabase.from("results").select("id, events!inner(game_id)", { count: "exact", head: true }).eq("events.game_id", g.id).is("deleted_at", null),
-      supabase.from("results")
-        .select("players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tier, deleted_at)")
-        .eq("placement", 1).eq("events.game_id", g.id).is("deleted_at", null).is("events.deleted_at", null)
-        .in("events.tier", PREMIER[g.id] ?? ["world_championship"]).lte("events.start_date", today)
-        .order("events(start_date)", { ascending: false }).limit(1).maybeSingle(),
-    ]);
-    // hidden games (still being checked) show as coming soon here, though their pages work by URL
+    // hidden games (still being checked) aren't listed here, though their pages work by URL
     if (!g.is_active) return { ...g, events: 0, results: 0, champ: null };
-    if ((ev.count ?? 0) > 0) withData.add(g.id);
-    return { ...g, events: ev.count ?? 0, results: res.count ?? 0, champ: champ.data as any };
+    // counts precomputed (game_stats); champion read events-first. Either failing leaves the tile up.
+    const [stats, champ] = await Promise.all([
+      safe(() => gameStats(supabase, g.id), null, "game stats"),
+      safe(() => latestWinners(supabase, [g.id], PREMIER[g.id] ?? ["world_championship"], { until: today, limit: 1, art: true }), [], "home champion"),
+    ]);
+    if ((stats?.events ?? 0) > 0) withData.add(g.id);
+    return { ...g, events: stats?.events ?? 0, results: stats?.results ?? 0, champ: (champ[0] ?? null) as any };
   }));
 
   const live = list.filter((g) => withData.has(g.id)).map((g) => g.id);
-  const [{ data: winners }, { data: upcoming }, { data: videos }] = await Promise.all([
-    supabase.from("results")
-      .select("players(slug, name, country), archetypes(slug, name), events!inner(slug, name, start_date, game_id, tier, player_count, deleted_at)")
-      .eq("placement", 1).in("events.game_id", live).is("deleted_at", null).is("events.deleted_at", null)
-      .in("events.tier", [...new Set(Object.values(PREMIER).flat())]).lte("events.start_date", today)
-      .order("events(start_date)", { ascending: false }).limit(10),
+  const [winners, { data: upcoming }, { data: videos }] = await Promise.all([
+    safe(() => latestWinners(supabase, live, [...new Set(Object.values(PREMIER).flat())], { until: today, limit: 10 }), [], "home winners"),
     supabase.from("events").select("slug, name, start_date, game_id, country, info_url")
       .in("game_id", live).is("deleted_at", null).gt("start_date", today).order("start_date").limit(8),
     supabase.from("videos").select("id, title, thumbnail_url, game_id, published_at").eq("kind", "coverage").is("deleted_at", null)
@@ -64,7 +56,8 @@ export default async function Home() {
       </section>
 
       <ul className="game-tiles">
-        {perGame.map((g) => (
+        {/* games not launched yet aren't linked from here: their pages work by URL as a hidden preview */}
+        {perGame.filter((g) => g.is_active).map((g) => (
           <li key={g.id}>
             <Link href={`/${g.id}`} className={g.events ? "game-tile" : "game-tile soon"}>
               <span className="game-name">{g.name}</span>

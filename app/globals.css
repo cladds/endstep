@@ -629,6 +629,70 @@ button.react.on { background: var(--champion); color: var(--black); border-color
   .site-menu .theme-toggle .tt-text { display: inline; }
 }
 
+/* MTG: mana pips, colour identity, decklist groups, and Scryfall image rules (no cropping,
+   no scaling that clips the artist and copyright line). Pages under /mtg are wrapped in .game-mtg. */
+:root {
+  --mana-w: #EFE3BC; --mana-w-fg: #111214;
+  --mana-u: #2F6FD6; --mana-u-fg: #FFFFFF;
+  --mana-b: #2B2C30; --mana-b-fg: #FFFFFF;
+  --mana-r: #E5262E; --mana-r-fg: #FFFFFF;
+  --mana-g: #1F8A4C; --mana-g-fg: #FFFFFF;
+  --mana-c: #CBCFD6; --mana-c-fg: #111214;
+  --mana-edge: transparent;
+}
+:root[data-theme="dark"] { --mana-b: #000000; --mana-c: #5B6170; --mana-c-fg: #FFFFFF; --mana-edge: #3A3D44; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --mana-b: #000000; --mana-c: #5B6170; --mana-c-fg: #FFFFFF; --mana-edge: #3A3D44; }
+}
+.game-wrap { display: contents; }
+.ms { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em; margin: 0 1px; border-radius: 50%;
+  overflow: hidden; vertical-align: -0.2em; font-family: var(--display); font-weight: 800; font-style: normal; font-size: 0.95em; line-height: 1;
+  background: var(--mana-c); color: var(--mana-c-fg); box-shadow: 0 0 0 1px var(--mana-edge); }
+.ms-w { background: var(--mana-w); color: var(--mana-w-fg); }
+.ms-u { background: var(--mana-u); color: var(--mana-u-fg); }
+.ms-b { background: var(--mana-b); color: var(--mana-b-fg); }
+.ms-r { background: var(--mana-r); color: var(--mana-r-fg); }
+.ms-g { background: var(--mana-g); color: var(--mana-g-fg); }
+.ms-w.ms-color, .ms-w.ms-phyrexian, .ms-dot.ms-w, .ms-hybrid { box-shadow: 0 0 0 1px var(--rule); }
+.ms-phyrexian { font-family: var(--body); font-weight: 600; }
+.ms-hybrid { background: none; }
+.ms-half { position: absolute; top: 0; bottom: 0; width: 50%; }
+.ms-half:first-child { left: 0; } .ms-half:nth-child(2) { right: 0; }
+.ms-half-generic { background: var(--mana-c); }
+.ms-l { position: relative; font-size: 0.8em; color: var(--mana-c-fg); margin-right: 45%; }
+.ms-tap, .ms-untap { background: var(--fg); color: var(--bg); }
+.ms svg { width: 76%; height: 76%; }
+.mana-cost { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 1px; white-space: nowrap; }
+.mana-sep { margin: 0 4px; color: var(--slate); }
+.color-pips { display: inline-flex; gap: 2px; vertical-align: -0.1em; margin-left: 6px; }
+.ms-dot { width: 0.8em; height: 0.8em; margin: 0; font-size: 1em; }
+.mtg-text p { margin: 0 0 8px; } .mtg-text p:last-child { margin: 0; }
+.mtg-text i { color: var(--slate); }
+.mtg-text hr { border: 0; border-top: 1px solid var(--rule); margin: 10px 0; }
+.mtg-face { margin: 0 0 16px; }
+.mtg-face h3 { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 6px; }
+.mtg-face .kicker { margin: 0 0 6px; }
+
+/* archetype index: format chips then one table per format */
+.fmt-section { scroll-margin-top: 90px; }
+
+.arch-rows .color-pips { margin-left: 0; margin-right: 8px; }
+
+/* deck page: type groups with counts, curve with every bucket */
+.deck-viewer h2.zone { margin-top: 24px; }
+.deck-viewer h3.type-group { margin: 14px 0 6px; font-size: 18px; }
+.deck-viewer .deck-list .mana-cost { margin-left: 8px; font-size: 13px; }
+.mtg-curve .curve-bar { background: var(--accent); }
+.mtg-curve .curve-bar.zero { background: transparent; }
+.deck-colors { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-family: var(--display); font-weight: 700; text-transform: uppercase; }
+.deck-colors .color-pips { font-size: 20px; margin: 0; }
+
+/* Scryfall image guidelines: show the whole card, never crop or scale past the frame */
+.game-mtg .card-grid img, .game-mtg .hero-card img, .game-mtg .infobox-heroes img { aspect-ratio: 488 / 680; object-fit: contain; }
+.game-mtg .card-grid a:hover img, .game-mtg .hero-card:hover img { transform: none; }
+.game-mtg .deck-list img, .game-mtg .deck-rows img, .game-mtg .hero-chip img { object-fit: contain; object-position: center; }
+.card-credit { font-size: 12px; color: var(--slate); margin: -8px 0 16px; }
+
 /* Status pages (error, 404) */
 .status-page { max-width: 640px; margin: 64px auto 96px; padding: 0 4px; }
 .status-page h1 { margin: 4px 0 12px; }
@@ -637,3 +701,4 @@ button.react.on { background: var(--champion); color: var(--black); border-color
 .status-actions a { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .status-search { margin: 16px 0 4px; max-width: 420px; }
 .status-search input { width: 100%; }
+h1 .color-pips { font-size: 0.42em; vertical-align: 0.35em; margin-left: 14px; }

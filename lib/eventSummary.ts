@@ -2,6 +2,7 @@
 // top 8 split and how the winning deck had been doing. Used on event pages and their metadata.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { gameConfig } from "@/lib/games";
+import { archetypeShare, safe, tally } from "@/lib/summary";
 
 type Ev = { id: string; game_id: string; name: string; tier: string; start_date: string | null; player_count: number | null; tiers?: { label: string } | null };
 type Res = { placement: number | null; players?: { slug: string; name: string } | null; archetypes?: { id?: string; slug: string; name: string } | null; player_id?: string | null; archetype_id?: string | null };
@@ -25,17 +26,12 @@ export async function eventSummary(supabase: SupabaseClient, event: Ev, results:
         .eq("player_id", winner.player_id).eq("placement", 1).is("deleted_at", null)
         .eq("events.game_id", event.game_id).eq("events.tier", event.tier).lte("events.start_date", day).is("events.deleted_at", null)
     : Promise.resolve({ count: null });
-  const top8In = (archetypeId?: string, winsOnly = false) => {
-    let q = supabase.from("results").select("id, events!inner(game_id, start_date, deleted_at)", { count: "exact", head: true })
-      .lte("placement", winsOnly ? 1 : 8).is("deleted_at", null)
-      .eq("events.game_id", event.game_id).gte("events.start_date", from).lt("events.start_date", day).is("events.deleted_at", null);
-    if (archetypeId) q = q.eq("archetype_id", archetypeId);
-    return q;
-  };
+  // the 90 days before: one read of the precomputed archetype_daily summary, not three counts over results
   const aid = winner.archetype_id ?? winner.archetypes?.id ?? undefined;
-  const [tierWins, allTop8, deckTop8, deckWins] = await Promise.all([
-    winsAtTier, top8In(), aid ? top8In(aid) : Promise.resolve({ count: null }), aid ? top8In(aid, true) : Promise.resolve({ count: null }),
+  const [tierWins, recent] = await Promise.all([
+    winsAtTier, safe(() => archetypeShare(supabase, event.game_id, { since: from, until: day }), [], "event summary window"),
   ]);
+  const all = tally(recent), mine = aid ? tally(recent, aid) : { top8s: 0, wins: 0 };
 
   const lines: string[] = [];
   const deck = winner.archetypes?.name;
@@ -54,7 +50,7 @@ export async function eventSummary(supabase: SupabaseClient, event: Ev, results:
     lines.push(split);
   }
 
-  const y = allTop8.count ?? 0, x = deckTop8.count ?? 0, w = deckWins.count ?? 0;
+  const y = all.top8s, x = mine.top8s, w = mine.wins;
   if (deck && y >= 20) {
     lines.push(`In the 90 days before this event, ${short(event.game_id, deck)} made ${x} of ${y} top 8s (${((100 * x) / y).toFixed(1)}%) and won ${w} ${w === 1 ? "event" : "events"}.`);
   }

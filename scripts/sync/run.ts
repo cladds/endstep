@@ -38,6 +38,8 @@ const JOBS: Record<string, string> = {
   digest: "../../netlify/functions/weekly-digest.mts",
   "notify-follows": "../../netlify/functions/notify-follows.mts", // draft: run after result imports, e.g. limitless notify-follows
   "refresh-matchups": "../../netlify/functions/refresh-matchups.mts", // after match imports; needs the hero_matchup_monthly migration
+  "refresh-summaries": "../../netlify/functions/refresh-summaries.mts", // after result imports; skips until the precomputed_summaries migration is applied
+  "refresh-facts": "../../netlify/functions/refresh-facts.mts", // after imports; needs the facts migration; dry run: scripts/facts-refresh.ts --dry-run
   "results-announce": "../../netlify/functions/results-announce.mts", // workflow schedule commented out until the webhook secret exists
 };
 

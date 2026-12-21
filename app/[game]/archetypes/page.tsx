@@ -2,6 +2,8 @@ import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
+import { ColorPips } from "@/components/Mana";
+import { formatRank } from "@/lib/mtg";
 
 export const revalidate = 900;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -18,10 +20,13 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
   const supabase = supabasePublic();
   const { data } = await supabase
     .from("archetypes")
-    .select("id, slug, name, attributes, cards(printings)")
+    // archetypes.format is Magic's (an archetype belongs to one format); only asked for there
+    .select(`id, slug, name, attributes, cards(printings)${game === "mtg" ? ", format" : ""}`)
     .eq("game_id", game)
     .is("deleted_at", null)
     .order("name");
+
+  const { data: fmts } = game === "mtg" ? await supabase.from("formats").select("id, label").eq("game_id", game) : { data: [] as { id: string; label: string }[] };
 
   // community reactions rolled up per hero (needs 5+ tags before a hero is ranked)
   const { data: rx } = await supabase.from("deck_reactions").select("result_id, fun, toxic").limit(5000);
@@ -58,6 +63,7 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
           ))}
         </div>
       )}
+      {game === "mtg" ? <ByFormat game={game} list={(data ?? []) as any[]} labels={new Map((fmts ?? []).map((f) => [f.id, f.label]))} /> : (
       <div className="hero-gallery">
         {data?.map((a: any) => (
           <Link key={a.slug} href={`/${game}/archetypes/${a.slug}`} className="hero-card">
@@ -67,6 +73,35 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
           </Link>
         ))}
       </div>
+      )}
+    </>
+  );
+}
+
+// Magic: archetypes belong to a format, so one table per format with chips to jump between them
+function ByFormat({ game, list, labels }: { game: string; list: any[]; labels: Map<string, string> }) {
+  const groups = new Map<string, any[]>();
+  for (const a of list) groups.set(a.format ?? "", [...(groups.get(a.format ?? "") ?? []), a]);
+  const order = [...groups.keys()].sort((x, y) => formatRank(x) - formatRank(y) || x.localeCompare(y));
+  const label = (f: string) => (f ? labels.get(f) ?? f : "Any format");
+  return (
+    <>
+      <p className="chips">{order.map((f) => <a key={f} href={`#${f || "any"}`} className="chip">{label(f)} <span className="meta">{groups.get(f)!.length}</span></a>)}</p>
+      {order.map((f) => (
+        <section key={f} id={f || "any"} className="fmt-section">
+          <h2>{label(f)} {f && <Link href={`/${game}/meta?format=${f}`} className="meta">Meta</Link>}</h2>
+          <div className="table-wrap">
+            <table className="arch-rows"><tbody>
+              {groups.get(f)!.map((a) => (
+                <tr key={a.slug}>
+                  <td><ColorPips colors={a.attributes?.colors} /><Link href={`/${game}/archetypes/${a.slug}`}>{a.name}</Link></td>
+                </tr>
+              ))}
+            </tbody></table>
+          </div>
+        </section>
+      ))}
+      {!order.length && <p className="meta">No archetypes yet.</p>}
     </>
   );
 }

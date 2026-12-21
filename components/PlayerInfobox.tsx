@@ -2,6 +2,7 @@ import Link from "next/link";
 import { flag, countryName, region, money, yearsActive } from "@/lib/country";
 import { cardImage } from "@/lib/cards";
 import { fmtDate } from "@/lib/format";
+import { unitFor } from "@/lib/games";
 
 type Team = { id: string; role: string; joined_on: string | null; left_on: string | null; teams: { slug: string; name: string } | null };
 type Hero = { id: string; slug: string; name: string; game_id: string; cards?: { printings?: any[] } | null };
@@ -32,7 +33,7 @@ export default function PlayerInfobox(props: {
       </dl>
       {props.signature.length > 0 && (
         <>
-          <h4>Signature heroes</h4>
+          <h4>Signature {unitFor(props.signature.map((h) => h.game_id), true).toLowerCase()}</h4>
           <div className="infobox-heroes">
             {props.signature.map((h) => {
               const img = cardImage(h.cards?.printings);

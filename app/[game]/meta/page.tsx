@@ -4,6 +4,8 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
 import { fmtNum } from "@/lib/format";
+import { ColorPips } from "@/components/Mana";
+import { cachedArchetypeShare, safe, type ShareRow } from "@/lib/summary";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -19,7 +21,7 @@ const PERIODS: Record<string, { label: string; days: number }> = {
 };
 
 type Search = { format?: string; period?: string; tiers?: string };
-type Row = { placement: number | null; archetypes: { id: string; slug: string; name: string; cards: { printings: any[] } | null } | null; events: { start_date: string } };
+type Row = { placement: number | null; archetypes: { id: string; slug: string; name: string; cards: { printings: any[] } | null; format?: string | null; attributes?: { colors?: string } | null } | null; events: { start_date: string } };
 
 export default async function Meta({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }) {
   const { game } = await params;
@@ -44,30 +46,29 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const since = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : null;
   const prevSince = days ? new Date(Date.now() - 2 * days * 864e5).toISOString().slice(0, 10) : null;
 
-  const fetchRows = async (from: string | null, to: string | null) => {
-    const out: Row[] = [];
-    for (let off = 0; ; off += 1000) {
-      let q = supabase.from("results")
-        .select("placement, archetypes(id, slug, name, cards(printings)), events!inner(start_date, format, tier, game_id, deleted_at)")
-        .is("deleted_at", null).lte("placement", 8).not("archetype_id", "is", null)
-        .eq("events.game_id", game).eq("events.format", format).is("events.deleted_at", null);
-      if (TIER_SETS[tierKey].tiers) q = q.in("events.tier", TIER_SETS[tierKey].tiers!);
-      if (from) q = q.gte("events.start_date", from);
-      if (to) q = q.lt("events.start_date", to);
-      const { data } = await q.range(off, off + 999);
-      out.push(...((data ?? []) as any[]));
-      if (!data || data.length < 1000) return out;
-    }
+  // top 8s per archetype, precomputed per day (archetype_daily) and cached; a failed read shows an empty table
+  const share = (from: string | null, to: string | null) =>
+    safe(() => cachedArchetypeShare(game, { since: from, until: to, format, tiers: TIER_SETS[tierKey].tiers }), [] as ShareRow[], "meta");
+  const [allRows, allPrev] = await Promise.all([share(since, null), since ? share(prevSince, since) : Promise.resolve([] as ShareRow[])]);
+  const heroIds = [...new Set([...allRows, ...allPrev].filter((r) => r.archetype_id && r.top8s > 0).map((r) => r.archetype_id!))];
+  const { data: heroRows } = heroIds.length
+    ? await supabase.from("archetypes").select(`id, slug, name, cards(printings)${game === "mtg" ? ", format, attributes" : ""}`).in("id", heroIds)
+    : { data: [] };
+  const heroById = new Map(((heroRows ?? []) as unknown as NonNullable<Row["archetypes"]>[]).map((h) => [h.id, h]));
+  // Magic archetypes belong to a format: a Pro Tour's draft decks don't count in its constructed meta
+  const inFormat = (r: ShareRow) => {
+    const h = r.archetype_id ? heroById.get(r.archetype_id) : null;
+    return !!h && r.top8s > 0 && (!h.format || h.format === format);
   };
-  const [rows, prev] = await Promise.all([fetchRows(since, null), since ? fetchRows(prevSince, since) : Promise.resolve([] as Row[])]);
+  const rows = allRows.filter(inFormat), prev = allPrev.filter(inFormat);
+  const top8Count = (rs: ShareRow[]) => rs.reduce((n, r) => n + r.top8s, 0);
 
-  const tally = (rs: Row[]) => {
+  const tally = (rs: ShareRow[]) => {
     const m = new Map<string, { hero: NonNullable<Row["archetypes"]>; top8: number; wins: number }>();
     for (const r of rs) {
-      if (!r.archetypes) continue;
-      const t = m.get(r.archetypes.id) ?? { hero: r.archetypes, top8: 0, wins: 0 };
-      t.top8++; if (r.placement === 1) t.wins++;
-      m.set(r.archetypes.id, t);
+      const t = m.get(r.archetype_id!) ?? { hero: heroById.get(r.archetype_id!)!, top8: 0, wins: 0 };
+      t.top8 += r.top8s; t.wins += r.wins;
+      m.set(r.archetype_id!, t);
     }
     return m;
   };
@@ -82,10 +83,11 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const hasMatches = wr.size > 0;
 
   const now = tally(rows), before = tally(prev);
-  const total = rows.length || 1, prevTotal = prev.length || 1;
+  const top8s = top8Count(rows);
+  const total = top8s || 1, prevTotal = top8Count(prev) || 1;
   const list = [...now.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins);
   const max = list[0]?.top8 ?? 1;
-  const winsTotal = rows.filter((r) => r.placement === 1).length;
+  const winsTotal = rows.reduce((n, r) => n + r.wins, 0);
   const href = (over: Partial<Search>) => {
     const u = new URLSearchParams({ format, period, tiers: tierKey, ...over } as Record<string, string>);
     return `/${game}/meta?${u}`;
@@ -95,7 +97,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
     <>
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Meta", `/${game}/meta`]])} />
       <h1>Meta</h1>
-      <p className="meta">From {fmtNum(rows.length)} top 8s and {fmtNum(winsTotal)} wins.</p>
+      <p className="meta">From {fmtNum(top8s)} top 8s and {fmtNum(winsTotal)} wins.</p>
 
       <div className="filters">
         <span>Format</span>
@@ -130,7 +132,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
                 const img = cardImage(hero.cards?.printings);
                 return (
                   <tr key={hero.id}>
-                    <td><Link href={`/${game}/archetypes/${hero.slug}`} className="hero-chip">{img && <img src={img} alt="" loading="lazy" />}<span>{hero.name}</span></Link></td>
+                    <td><Link href={`/${game}/archetypes/${hero.slug}`} className="hero-chip">{img && <img src={img} alt="" loading="lazy" />}<span>{hero.name}</span></Link>{hero.attributes?.colors != null && <ColorPips colors={hero.attributes.colors} />}</td>
                     <td style={{ minWidth: 180 }}>
                       <span className="bar"><span style={{ width: `${(100 * top8) / max}%` }} /></span>
                       <span className="meta">{share.toFixed(1)}%</span>

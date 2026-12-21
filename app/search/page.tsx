@@ -14,8 +14,13 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const supabase = supabasePublic();
   let hits: Hit[] = [];
   if (term.length >= 2) {
-    const { data } = await supabase.rpc("search", { q: term, game: null, n: 50 });
-    hits = (data ?? []) as Hit[];
+    const [{ data }, { data: off }] = await Promise.all([
+      supabase.rpc("search", { q: term, game: null, n: 50 }),
+      supabase.from("games").select("id").eq("is_active", false),
+    ]);
+    // games not launched yet (hidden preview) stay out of results
+    const hidden = new Set((off ?? []).map((g) => g.id));
+    hits = ((data ?? []) as Hit[]).filter((h) => !h.game_id || !hidden.has(h.game_id));
     await supabase.rpc("log_search", { term, results: hits.length });
   }
 

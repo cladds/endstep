@@ -83,7 +83,7 @@ export function mtgCardRow(c: any) {
     printings: [printing], legality: mtgLegality(c),
     attributes: {
       source: "scryfall", scryfall_id: c.id, layout: c.layout, cmc: c.cmc ?? null, colors: c.colors ?? faces(c)[0]?.colors ?? [],
-      color_identity: c.color_identity ?? [], toughness: joinFaces(c, "toughness"), loyalty, battle_defense: battle,
+      color_identity: c.color_identity ?? [], produced_mana: c.produced_mana ?? [], toughness: joinFaces(c, "toughness"), loyalty, battle_defense: battle,
       set_code: set, number: c.collector_number ?? null, edhrec_rank: c.edhrec_rank ?? null, game_changer: c.game_changer ?? false,
       reserved: c.reserved ?? false, games: c.games ?? [],
       faces: c.card_faces?.length ? c.card_faces.map((f: any) => ({ name: f.name, mana_cost: f.mana_cost ?? null, type_line: f.type_line ?? null,

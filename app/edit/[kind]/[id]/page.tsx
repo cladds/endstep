@@ -5,6 +5,7 @@ import { submitRevision } from "./actions";
 import { formatPayouts } from "@/lib/prize";
 import SearchPicker, { type PickerSource } from "@/components/SearchPicker";
 import { fmtDate } from "@/lib/format";
+import { gameConfig, cap } from "@/lib/games";
 
 // id fields that get a search picker instead of a raw uuid box
 const PICKERS: Record<string, PickerSource> = { event_id: "events", player_id: "players", archetype_id: "archetypes", team_id: "teams" };
@@ -94,7 +95,7 @@ export default async function Edit({ params, searchParams }: { params: Params; s
         {saved && <p className="tag">Saved. With 10 accepted edits it's live now. Otherwise a moderator will check it first.</p>}
         {fields.map((f) => (
           <div key={f}>
-            <label htmlFor={f}>{LABELS[f] ?? f.replace(/_/g, " ")}</label>
+            <label htmlFor={f}>{f === "archetype_id" ? cap(gameConfig(gameId).unit) : LABELS[f] ?? f.replace(/_/g, " ")}</label>
             {f === "body_md" ? (
               <textarea id={f} name={f} rows={12} defaultValue={row[f] ?? ""} />
             ) : PICKERS[f] ? (

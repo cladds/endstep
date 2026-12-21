@@ -1,3 +1,5 @@
+import { cache } from "react";
+import DidYouKnow from "@/components/DidYouKnow";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +11,7 @@ import LinksPanel from "@/components/LinksPanel";
 import { cardImage } from "@/lib/cards";
 import { flag } from "@/lib/country";
 import { fmtDate } from "@/lib/format";
+import { ColorPips } from "@/components/Mana";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -16,10 +19,13 @@ export const generateStaticParams = async () => [];
 
 type Params = Promise<{ game: string; slug: string }>;
 
+// metadata and page share one lookup per render
+const loadArchetype = cache(async (game: string, slug: string) =>
+  (await supabasePublic().from("archetypes").select("*, cards(printings)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle()).data);
+
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
-  const supabase = supabasePublic();
-  const { data: a } = await supabase.from("archetypes").select("name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
+  const a = await loadArchetype(game, slug);
   const c = gameConfig(game);
   if (!a) return { title: cap(c.unit) };
   const description = `${a.name} in ${c.name}: recent wins, top 8s, best pilots, matchups and decklists.`;
@@ -30,13 +36,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = supabasePublic();
 
-  const { data: a } = await supabase
-    .from("archetypes")
-    .select("*, cards(printings)")
-    .eq("game_id", game)
-    .eq("slug", slug)
-    .is("deleted_at", null)
-    .maybeSingle();
+  const a = await loadArchetype(game, slug);
   if (!a) notFound();
 
   // paper matchups for this hero, last 12 months, 15+ matches per pairing
@@ -58,7 +58,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   for (let off = 0; ; off += 1000) {
     const { data } = await supabase
       .from("results")
-      .select("id, placement, placement_label, has_deck:deck->0, players(slug, name, country), events!inner(slug, name, start_date, tier, deleted_at, tiers(label))")
+      .select(`id, placement, placement_label, has_deck:deck->0, players(slug, name, country), events!inner(slug, name, start_date, tier, deleted_at, tiers(label))${game === "mtg" ? ", colors" : ""}`)
       .eq("archetype_id", a.id)
       .is("deleted_at", null)
       .is("events.deleted_at", null)
@@ -131,6 +131,8 @@ export default async function ArchetypePage({ params }: { params: Params }) {
     .from("archetype_legality")
     .select("status, formats(id, label), legality_statuses(label, sort)")
     .eq("archetype_id", a.id);
+  // Magic archetypes belong to one format ("Izzet Affinity" in Modern)
+  const { data: ownFormat } = a.format ? await supabase.from("formats").select("id, label").eq("game_id", game).eq("id", a.format).maybeSingle() : { data: null };
   // a missing lookup row must never break the page: fall back to the raw status id
   const formats = (legality ?? [])
     .filter((l: any) => l.formats && l.status !== "not_legal")
@@ -148,7 +150,14 @@ export default async function ArchetypePage({ params }: { params: Params }) {
         })) } } : {}),
       }} />
       <div>
-        <h1>{a.name}</h1>
+        {a.format && <p className="kicker">{ownFormat?.label ?? a.format} {gameConfig(game).unit}</p>}
+        <h1>{a.name}{a.attributes?.colors != null && <ColorPips colors={a.attributes.colors} />}</h1>
+        {a.format && (
+          <p className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link href={`/${game}/meta?format=${a.format}`} className="tag format">{ownFormat?.label ?? a.format}</Link>
+            <Link href={`/${game}/archetypes#${a.format}`}>All {ownFormat?.label ?? a.format} {gameConfig(game).units}</Link>
+          </p>
+        )}
         {formats.length > 0 && (
           <p className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {formats.map((l: any) => (
@@ -169,6 +178,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
           ))}
         </div>
         {a.body_md && <section className="panel"><ReactMarkdown>{a.body_md}</ReactMarkdown></section>}
+        <DidYouKnow scope="hero" id={a.id} />
         {trend.length > 1 && (
           <>
             <h2>Top 8s over time</h2>
@@ -257,7 +267,7 @@ export default async function ArchetypePage({ params }: { params: Params }) {
                   <td><Link href={`/${game}/events/${r.events.slug}`}>{r.events.name}</Link><br /><span className="meta">{r.events.tiers?.label}</span></td>
                   <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
                   <td>{r.players && <>{flag(r.players.country)} <Link href={`/players/${r.players.slug}`}>{r.players.name}</Link></>}</td>
-                  <td>{r.has_deck && <Link href={`/${game}/decks/${r.id}`}>Decklist</Link>}</td>
+                  <td>{r.has_deck && <Link href={`/${game}/decks/${r.id}`}>Decklist</Link>}{r.colors != null && <ColorPips colors={r.colors} />}</td>
                 </tr>
               ))}
             </tbody>

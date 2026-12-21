@@ -20,14 +20,14 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   const SECTIONS = c.champions;
   const supabase = supabasePublic();
   const out: any[] = [];
+  // events first, then each one's top two (results_event_placement), rather than every result joined to its event
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("results")
-      .select("id, placement, has_deck:deck->0, players(slug, name, country), archetypes(slug, name), events!inner(id, slug, name, start_date, tier, game_id, deleted_at, formats(label))")
-      .in("placement", [1, 2]).is("deleted_at", null)
-      .eq("events.game_id", game).is("events.deleted_at", null)
-      .in("events.tier", SECTIONS.map((s) => s.tier))
-      .range(off, off + 999);
-    out.push(...(data ?? []));
+    const { data } = await supabase.from("events")
+      .select("id, slug, name, start_date, tier, game_id, formats(label), results!inner(id, placement, has_deck:deck->0, players(slug, name, country), archetypes(slug, name))")
+      .eq("game_id", game).is("deleted_at", null).in("tier", SECTIONS.map((s) => s.tier))
+      .in("results.placement", [1, 2]).is("results.deleted_at", null)
+      .order("start_date", { ascending: false }).order("id").range(off, off + 999);
+    for (const { results, ...events } of (data ?? []) as any[]) for (const r of results ?? []) out.push({ ...r, events });
     if (!data || data.length < 1000) break;
   }
   const byEvent = new Map<string, { event: any; winner?: any; runnerUp?: any }>();

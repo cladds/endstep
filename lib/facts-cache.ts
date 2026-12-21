@@ -1,29 +1,44 @@
-// Cached fact lists for pages. Game facts read every result for the game, so they are worked out
-// at most once an hour per game and shared by /[game]/facts, the share images and DidYouKnow.
+// Fact lists for pages, read from the facts table. The refresh-facts job works them out offline
+// (netlify/functions/refresh-facts.mts); pages never compute facts. One indexed select per subject,
+// cached an hour and shared by /[game]/facts, the share images and DidYouKnow.
 import { unstable_cache } from "next/cache";
 import { supabasePublic } from "@/lib/supabase/public";
-import { gameFacts, playerFacts, heroFacts, eventFacts, type Fact, type FactScope } from "@/lib/facts";
+import { isMissingTable } from "@/lib/facts-util";
+import type { Fact, FactScope } from "@/lib/facts";
 
-export const cachedGameFacts = unstable_cache((game: string) => gameFacts(supabasePublic(), game), ["facts-game"], { revalidate: 3600 });
+// more than any subject has today (a game has about 40); a cap so a bad run can't flood a page
+const MAX = 300;
 
-const scoped = unstable_cache(
-  (scope: Exclude<FactScope, "game">, id: string): Promise<Fact[]> => {
-    const db = supabasePublic();
-    return scope === "player" ? playerFacts(db, id) : scope === "hero" ? heroFacts(db, id) : eventFacts(db, id);
-  },
-  ["facts-scoped"],
-  { revalidate: 21600 },
-);
-
-/** Facts for a scope, or none if anything fails: a missing tidbit should never break a page. */
-export async function factsFor(scope: FactScope, id: string): Promise<Fact[]> {
+async function readFacts(scope: FactScope, id: string): Promise<Fact[]> {
   try {
-    return scope === "game" ? await cachedGameFacts(id) : await scoped(scope, id);
+    const { data, error } = await supabasePublic().from("facts").select("key, kind, category, weight, text, href")
+      .eq("scope", scope).eq("subject_id", id).order("weight", { ascending: false }).order("key").limit(MAX);
+    if (error) {
+      // before the migration is applied there is no table: no facts, quietly
+      if (!isMissingTable(error)) console.error(`facts ${scope} ${id}: ${error.message}`);
+      return [];
+    }
+    return ((data ?? []) as Omit<Fact, "scope">[]).map((f) => ({ ...f, scope, weight: Number(f.weight) }));
   } catch (e) {
     console.error(`facts ${scope} ${id}:`, e);
     return [];
   }
 }
+
+const cached = unstable_cache(readFacts, ["facts-table"], { revalidate: 3600 });
+
+/** Facts for a subject, highest weight first, or none if anything fails: a missing tidbit should never break a page. */
+export async function factsFor(scope: FactScope, id: string): Promise<Fact[]> {
+  try {
+    return await cached(scope, id);
+  } catch (e) {
+    console.error(`facts ${scope} ${id}:`, e);
+    return [];
+  }
+}
+
+/** Every fact about a game. Never throws. */
+export const cachedGameFacts = (game: string): Promise<Fact[]> => factsFor("game", game);
 
 /** Display order of categories on the facts page. */
 export const CATEGORY_ORDER = ["Players", "Heroes", "Decks", "Events", "Matchups", "Countries", "Ratings"];

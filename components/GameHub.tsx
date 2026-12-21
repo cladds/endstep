@@ -1,42 +1,35 @@
 import Link from "next/link";
+import DidYouKnow from "@/components/DidYouKnow";
 import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
-import { GAMES, gameConfig } from "@/lib/games";
+import { GAMES, gameConfig, cap } from "@/lib/games";
 import { fmtDate, fmtDay } from "@/lib/format";
+import { archetypeShare, latestWinners, safe, type GameStats } from "@/lib/summary";
 
 // Premier tiers per game: these feed "latest champion" on the game hub and homepage.
 export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entries(GAMES).map(([id, c]) => [id, c.major.tiers]));
 
 // A game's landing page: latest champion, next events, meta, recent events. Used at /<game>.
-export default async function GameHub({ game: GAME, name, label }: { game: string; name: string; label: string }) {
-  const plural = label === "Hero" ? "heroes" : `${label.toLowerCase()}s`;
+export default async function GameHub({ game: GAME, name, label, summary }: { game: string; name: string; label: string; summary: GameStats | null }) {
+  const plural = gameConfig(GAME).units;
   const supabase = supabasePublic();
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-  const count = (table: string) =>
-    supabase.from(table).select("*", { count: "exact", head: true }).is("deleted_at", null).eq("game_id", GAME);
-  const countResults = (decks = false) => {
-    let q = supabase.from("results").select("id, events!inner(game_id)", { count: "exact", head: true }).is("deleted_at", null).eq("events.game_id", GAME);
-    if (decks) q = q.not("deck", "is", null);
-    return q;
-  };
-
-  const [events, champs, recent, nEvents, nResults, nPlayers, nHeroes] = await Promise.all([
+  // numbers come precomputed (summary, from game_stats) and the meta from archetype_daily; each part
+  // fails on its own rather than failing the page
+  const [events, champs, share, formatRows] = await Promise.all([
     supabase.from("events")
       .select("slug, name, tier, format, start_date, city, country, tiers(label), formats(label)")
       .eq("game_id", GAME).is("deleted_at", null).lte("start_date", new Date().toISOString().slice(0, 10))
       .order("start_date", { ascending: false, nullsFirst: false }).limit(8),
-    supabase.from("results")
-      .select("placement, players(slug, name, country), archetypes(slug, name, cards(printings)), events!inner(slug, name, start_date, game_id, tier, deleted_at, tiers(label))")
-      .eq("placement", 1).eq("events.game_id", GAME).is("deleted_at", null).is("events.deleted_at", null)
-      .in("events.tier", PREMIER[GAME] ?? ["world_championship"])
-      .order("events(start_date)", { ascending: false }).limit(4),
-    supabase.from("results")
-      .select("placement, archetypes(slug, name), events!inner(start_date, game_id, format, formats(label))")
-      .eq("events.game_id", GAME).gte("events.start_date", since).lte("placement", 8)
-      .is("deleted_at", null).limit(5000),
-    count("events"), countResults(), countResults(true), count("archetypes"),
+    safe(() => latestWinners(supabase, [GAME], PREMIER[GAME] ?? ["world_championship"], { limit: 4, art: true }), [], "hub champions"),
+    safe(() => archetypeShare(supabase, GAME, { since }), [], "hub meta"),
+    supabase.from("formats").select("id, label").eq("game_id", GAME),
   ]);
+  const shareIds = [...new Set(share.filter((r) => r.archetype_id && r.top8s > 0).map((r) => r.archetype_id!))];
+  const { data: shareHeroes } = shareIds.length ? await supabase.from("archetypes").select("id, slug, name").in("id", shareIds) : { data: [] };
+  const heroById = new Map((shareHeroes ?? []).map((h) => [h.id, h]));
+  const formatLabel = new Map((formatRows.data ?? []).map((f) => [f.id, f.label]));
 
   const { data: nextUp } = await supabase.from("events").select("slug, name, start_date, venue, info_url")
     .eq("game_id", GAME).is("deleted_at", null).gt("start_date", new Date().toISOString().slice(0, 10)).order("start_date").limit(4);
@@ -55,12 +48,12 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
   // hero share of top 8s, last 90 days, per format (formats don't share a meta)
   const SHORT: Record<string, string> = { cc: "CC", silver_age: "Silver Age", blitz: "Blitz", ll: "LL", commoner: "Commoner", upf: "UPF", draft: "Draft", sealed: "Sealed" };
   const byFormat = new Map<string, { label: string; heroes: Map<string, { slug: string; name: string; top8: number; wins: number }>; n: number }>();
-  for (const r of (recent.data ?? []) as any[]) {
-    const f = r.events?.format;
-    if (!r.archetypes || !f) continue;
-    const g = byFormat.get(f) ?? { label: r.events.formats?.label ?? f, heroes: new Map(), n: 0 };
-    const h = g.heroes.get(r.archetypes.slug) ?? { ...r.archetypes, top8: 0, wins: 0 };
-    h.top8++; g.n++; if (r.placement === 1) h.wins++;
+  for (const r of share) {
+    const f = r.format, hero = r.archetype_id ? heroById.get(r.archetype_id) : null;
+    if (!hero || !f || !r.top8s) continue;
+    const g = byFormat.get(f) ?? { label: formatLabel.get(f) ?? f, heroes: new Map(), n: 0 };
+    const h = g.heroes.get(hero.slug) ?? { slug: hero.slug, name: hero.name, top8: 0, wins: 0 };
+    h.top8 += r.top8s; g.n += r.top8s; h.wins += r.wins;
     g.heroes.set(h.slug, h); byFormat.set(f, g);
   }
   const metaGroups: MetaGroup[] = [...byFormat.entries()]
@@ -68,14 +61,14 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
     .sort((a, b) => b[1].n - a[1].n)
     .map(([id, g]) => ({ id, label: g.label, short: SHORT[id] ?? g.label,
       heroes: [...g.heroes.values()].sort((a, b) => b.top8 - a.top8 || b.wins - a.wins).slice(0, 8) }));
-  const champions = (champs.data ?? []) as any[];
+  const champions = champs as any[];
   const [latest, ...earlier] = champions;
 
   const stats = [
-    ["Events", nEvents.count],
-    ["Results", nResults.count],
-    ["Decklists", nPlayers.count],
-    [label === "Hero" ? "Heroes" : "Decks", nHeroes.count],
+    ["Events", summary?.events],
+    ["Results", summary?.results],
+    ["Decklists", summary?.decklists],
+    [cap(gameConfig(GAME).units), summary?.archetypes],
   ] as const;
 
   return (
@@ -84,7 +77,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
         <h1>{name}</h1>
         <p>{gameConfig(GAME).intro || `Tournament results with the ${label.toLowerCase()} each player brought.`}</p>
         <form action="/search" className="home-search">
-          <input name="q" placeholder={`Player, ${label.toLowerCase()} or event`} aria-label="Search" />
+          <input name="q" placeholder={`Player, ${gameConfig(GAME).unit} or event`} aria-label="Search" />
           <button type="submit">Search</button>
         </form>
       </section>
@@ -141,7 +134,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
                   </Link>
                 ))}
               </div>
-              <p><Link href={`/${GAME}/archetypes`}>All {nHeroes.count ?? 0} heroes &rarr;</Link></p>
+              <p><Link href={`/${GAME}/archetypes`}>All {summary?.archetypes ?? 0} heroes &rarr;</Link></p>
             </>
           )}
 
@@ -169,6 +162,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
         </div>
 
         <aside>
+          <DidYouKnow scope="game" id={GAME} game={GAME} count={2} />
           {nextUp && nextUp.length > 0 && (
             <section className="panel">
               <h3>Next up</h3>
@@ -188,7 +182,7 @@ export default async function GameHub({ game: GAME, name, label }: { game: strin
             {metaGroups.length ? (
               <MetaTabs game={GAME} groups={metaGroups} />
             ) : (
-              <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>All {nHeroes.count ?? 0} {plural}</Link>.</p>
+              <p className="meta">No top 8s from the last 90 days yet. <Link href={`/${GAME}/archetypes`}>All {summary?.archetypes ?? 0} {plural}</Link>.</p>
             )}
           </section>
 

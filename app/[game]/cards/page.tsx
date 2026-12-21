@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage, cardHref } from "@/lib/cards";
 import { fmtNum } from "@/lib/format";
@@ -8,6 +9,17 @@ import { fmtNum } from "@/lib/format";
 export const dynamic = "force-dynamic";
 const PER = 60;
 type Search = { q?: string; set?: string; page?: string };
+
+// most played cards over the game's decklists: the same for every visitor, so cached per game and day
+const topCards = unstable_cache(async (game: string, since: string) => {
+  const supabase = supabasePublic();
+  const { data: usage, error } = await supabase.rpc("top_cards", { g: game, since, fmt: null, n: 36 });
+  if (error) throw new Error(`top_cards: ${error.message}`);
+  const ids = (usage ?? []).map((u: any) => u.card_id);
+  const { data } = ids.length ? await supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).in("id", ids) : { data: [] };
+  const byId = new Map((data ?? []).map((c: any) => [c.id, c]));
+  return (usage ?? []).map((u: any) => ({ ...byId.get(u.card_id), share: u.share, avg: u.avg_qty })).filter((c: any) => c.id) as any[];
+}, ["top-cards"], { revalidate: 3600 });
 
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
@@ -51,11 +63,7 @@ export default async function Cards({ params, searchParams }: { params: Promise<
     list = data ?? []; total = count ?? 0;
   } else {
     const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
-    const { data: usage } = await supabase.rpc("top_cards", { g: game, since, fmt: null, n: 36 });
-    const ids = (usage ?? []).map((u: any) => u.card_id);
-    const { data } = ids.length ? await supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).in("id", ids) : { data: [] };
-    const byId = new Map((data ?? []).map((c: any) => [c.id, c]));
-    top = (usage ?? []).map((u: any) => ({ ...byId.get(u.card_id), share: u.share, avg: u.avg_qty })).filter((c: any) => c.id);
+    top = await topCards(game, since).catch((e) => { console.error("[cards] top cards failed:", e?.message ?? e); return []; });
   }
   const href = (over: Partial<Search>) => `/${game}/cards?${new URLSearchParams(Object.entries({ q, set, ...over }).filter(([, v]) => v) as [string, string][])}`;
 

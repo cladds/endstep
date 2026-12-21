@@ -7,6 +7,7 @@ import { placementLabel } from "@/lib/types";
 import LinksPanel from "@/components/LinksPanel";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate } from "@/lib/format";
+import { unitFor } from "@/lib/games";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -100,7 +101,7 @@ export default async function TeamPage({ params }: { params: Params }) {
             <h2>Top 8s while on the team</h2>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Player</th><th>Hero</th></tr></thead>
+                <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Player</th><th>{unitFor(during.map((r: any) => r.events.game_id))}</th></tr></thead>
                 <tbody>
                   {during.slice(0, 50).map((r: any) => (
                     <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>

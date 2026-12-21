@@ -1,4 +1,6 @@
 import Link from "next/link";
+import DidYouKnow from "@/components/DidYouKnow";
+import { unitFor } from "@/lib/games";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { supabasePublic } from "@/lib/supabase/public";
@@ -52,6 +54,8 @@ export default async function PlayerPage({ params }: { params: Params }) {
   const best = results.filter((r) => r.placement != null).sort((a, b) => a.placement - b.placement)[0];
   const first = results.at(-1);
 
+  // "Hero" for a Flesh and Blood player, "Archetype" for Magic, "Deck" when they play several games
+  const unitGames = results.map((r) => r.events.game_id as string);
   const heroMap = new Map<string, { hero: any; n: number; wins: number; tops: number }>();
   for (const r of results) {
     if (!r.archetypes) continue;
@@ -126,9 +130,11 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
         {p.body_md && <section className="panel"><ReactMarkdown>{p.body_md}</ReactMarkdown></section>}
 
+        <DidYouKnow scope="player" id={p.id} />
+
         {heroes.length > 0 && (
           <>
-            <h2>Heroes played</h2>
+            <h2>{unitFor(unitGames, true)} played</h2>
             <div className="hero-gallery">
               {heroes.slice(0, 6).map(({ hero, n, wins, tops }) => {
                 const img = cardImage(hero.cards?.printings);
@@ -167,7 +173,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
             <details className="panel">
               <summary>Every match ({matches.length})</summary>
               <div className="table-wrap"><table>
-                <thead><tr><th>Date</th><th>Event</th><th>Round</th><th>Opponent</th><th>Their hero</th><th></th></tr></thead>
+                <thead><tr><th>Date</th><th>Event</th><th>Round</th><th>Opponent</th><th>Their {unitFor(unitGames).toLowerCase()}</th><th></th></tr></thead>
                 <tbody>{matches.map((m, i) => {
                   const s = mine[i];
                   return (
@@ -189,7 +195,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
         <h2>Results</h2>
         <div className="table-wrap">
           <table>
-            <thead><tr><th className="hide-sm">Date</th><th>Event</th><th>Place</th><th>Hero</th><th>Record</th><th>Deck</th></tr></thead>
+            <thead><tr><th className="hide-sm">Date</th><th>Event</th><th>Place</th><th>{unitFor(unitGames)}</th><th>Record</th><th>Deck</th></tr></thead>
             <tbody>
               {results.map((r) => (
                 <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>

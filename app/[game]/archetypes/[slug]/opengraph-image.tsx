@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
 import { C, Frame, OG_CACHE, OG_SIZE, art, fit, ogFonts } from "@/lib/og";
+import { archetypeShare, safe, tally } from "@/lib/summary";
 
 export const runtime = "nodejs";
 // rendered once a day at most; the CDN serves it (OG_CACHE) in between
@@ -20,12 +21,10 @@ export default async function Image({ params }: { params: Promise<{ game: string
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   const { data: a } = await supabase.from("archetypes").select("id, name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-  const top8 = (q: any) => q.eq("events.game_id", game).gte("events.start_date", since).lte("placement", 8).is("deleted_at", null);
-  const [mine, all, wins] = await Promise.all([
-    a ? top8(supabase.from("results").select("id, events!inner(game_id, start_date)", { count: "exact", head: true }).eq("archetype_id", a.id)) : { count: 0 },
-    top8(supabase.from("results").select("id, events!inner(game_id, start_date)", { count: "exact", head: true })),
-    a ? top8(supabase.from("results").select("id, events!inner(game_id, start_date)", { count: "exact", head: true }).eq("archetype_id", a.id).eq("placement", 1)) : { count: 0 },
-  ]);
+  // precomputed (archetype_daily): one small read instead of three counts over the game's results
+  const recent = await safe(() => archetypeShare(supabase, game, { since }), [], "hero og");
+  const t = tally(recent), m = a ? tally(recent, a.id) : { top8s: 0, wins: 0 };
+  const mine = { count: m.top8s }, all = { count: t.top8s }, wins = { count: m.wins };
   const share = all.count ? (100 * (mine.count ?? 0)) / all.count : 0;
   const img = await art(cardImage((a as any)?.cards?.printings), 420);
   const stats: [string, string][] = [["Top 8s", String(mine.count ?? 0)], ["Wins", String(wins.count ?? 0)], ["Top 8 share", `${share.toFixed(1)}%`]];

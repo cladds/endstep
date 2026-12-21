@@ -1,5 +1,7 @@
 import { cache } from "react";
 import PokemonText from "@/components/PokemonText";
+import { ManaCost, MtgText } from "@/components/Mana";
+import { MTG_RARITY, formatRank } from "@/lib/mtg";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
@@ -26,6 +28,13 @@ const load = cache(async (game: string, slug: string) => {
     const { data } = await supabase.from("cards").select("*").eq("game_id", game).ilike("name", base.split("-").join("%")).limit(30);
     siblings = (data ?? []).filter((c) => cardSlug(game, { ...c, pitch: null }) === base).sort((a, b) => (a.pitch ?? 0) - (b.pitch ?? 0));
     card = siblings.find((c) => cardSlug(game, c) === slug) ?? null;
+  } else if (game === "mtg") {
+    // Magic ids are Scryfall oracle ids (uuids): the slug starts with the whole id
+    const id = slug.slice(0, 36);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+      const { data } = await supabase.from("cards").select("*").eq("game_id", game).eq("id", id).maybeSingle();
+      card = data;
+    }
   } else {
     const id = slug.split("-").slice(0, 2).join("-");
     // slugs are lowercased; ids are mostly lowercase, some "bw11-RC1", "xyp-XY67a", "OP01-016". Exact
@@ -70,7 +79,11 @@ export default async function CardPage({ params }: { params: Params }) {
   const from = cardHref(game, card);
   const name = searchName(card.name);
   const totalDecks = usage?.[0]?.total ?? 0;
-  const stats = [["Cost", card.cost], ["Pitch", card.pitch], ["Power", card.power], ["Defense", card.defense], [game === "fab" ? "Life" : "HP", card.health], ["Intellect", card.intelligence]]
+  const mtg = game === "mtg";
+  const at = card.attributes ?? {};
+  const faces: any[] | null = mtg && Array.isArray(at.faces) && at.faces.length > 1 && at.layout !== "split" ? at.faces : null;
+  const stats = mtg ? [["Mana value", at.cmc], ["Power", faces ? null : card.power], ["Toughness", faces ? null : at.toughness], ["Loyalty", faces ? null : at.loyalty], ["Defense", faces ? null : at.battle_defense]]
+    .filter(([, v]) => v != null && v !== "") : [["Cost", card.cost], ["Pitch", card.pitch], ["Power", card.power], ["Defense", card.defense], [game === "fab" ? "Life" : "HP", card.health], ["Intellect", card.intelligence]]
     .filter(([, v]) => v != null && v !== "");
 
   return (
@@ -78,11 +91,18 @@ export default async function CardPage({ params }: { params: Params }) {
       <div>
         <p className="kicker">{card.type_text}</p>
         <h1>{card.name}{colour && <span className={`pitch-dot pitch-${colour}`} title={colour} />}</h1>
+        {mtg && !faces && card.cost && <p className="mana-head"><ManaCost cost={card.cost} /></p>}
         {siblings.length > 1 && (
           <p className="chips">{siblings.map((s) => <Link key={s.id} href={cardHref(game, s)} className={s.id === card.id ? "chip on" : "chip"}>{pitchWord(s.pitch) ?? "Base"}</Link>)}</p>
         )}
         {stats.length > 0 && <div className="stats card-stats">{stats.map(([k, v]) => <div key={k as string}><strong>{v as string}</strong><span>{k}</span></div>)}</div>}
-        {card.functional_text && (game === "ptcg" ? <PokemonText text={card.functional_text} /> : <p className="card-text">{card.functional_text}</p>)}
+        {faces ? faces.map((f) => (
+          <section key={f.name} className="mtg-face">
+            <h3>{f.name} <ManaCost cost={f.mana_cost} /></h3>
+            <p className="kicker">{f.type_line}{f.power != null ? ` · ${f.power}/${f.toughness}` : ""}{f.loyalty != null ? ` · Loyalty ${f.loyalty}` : ""}</p>
+            <MtgText text={f.oracle_text} />
+          </section>
+        )) : card.functional_text && (mtg ? <MtgText text={card.functional_text} /> : game === "ptcg" ? <PokemonText text={card.functional_text} /> : <p className="card-text">{card.functional_text}</p>)}
 
         <h2>Played in</h2>
         {totalDecks ? (
@@ -113,6 +133,22 @@ export default async function CardPage({ params }: { params: Params }) {
         ) : <p className="meta">No tournament decklists with this card yet.</p>}
 
         <h2>Printings</h2>
+        {mtg ? (
+          <div className="table-wrap"><table>
+            <thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Artist</th><th>Buy</th></tr></thead>
+            <tbody>{printings.map((p, i) => (
+              <tr key={`${p.id}-${i}`}>
+                <td><Link href={`/${game}/sets/${encodeURIComponent(p.set_id)}`}>{setName.get(p.set_id) ?? p.set_name ?? p.set_id}</Link> <span className="meta">{p.set_id}</span></td>
+                <td className="meta">{p.number}</td>
+                <td className="meta">{MTG_RARITY[p.rarity] ?? p.rarity}</td>
+                <td className="meta">{p.artist}</td>
+                <td>{p.tcgplayer_id
+                  ? <a href={`/go?m=tcgplayer&u=${encodeURIComponent(`https://www.tcgplayer.com/product/${p.tcgplayer_id}`)}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a>
+                  : <span className="meta">-</span>}
+                  {p.scryfall_url && <> · <a href={p.scryfall_url} rel="noopener" target="_blank">Scryfall</a></>}</td>
+              </tr>))}</tbody>
+          </table></div>
+        ) : (
         <div className="table-wrap"><table>
           <thead><tr><th>Set</th><th>Number</th><th>Rarity</th><th>Buy</th></tr></thead>
           <tbody>{printings.map((p, i) => (
@@ -125,10 +161,12 @@ export default async function CardPage({ params }: { params: Params }) {
                 : <span className="meta">-</span>}</td>
             </tr>))}</tbody>
         </table></div>
+        )}
       </div>
 
       <div>
         {img && <img src={img} alt={card.name} className="deck-hero" />}
+        {mtg && img && <p className="card-credit">{printings.find((p) => p.image_url)?.artist ? `Illustrated by ${printings.find((p) => p.image_url)!.artist}. ` : ""}Image from Scryfall. Card ©Wizards of the Coast.</p>}
         <aside className="panel buy-box">
           <h3>Buy this card</h3>
           <p><a className="btn" href={`/go?m=tcgplayer&q=${encodeURIComponent(name)}&g=${game}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a></p>
@@ -138,7 +176,7 @@ export default async function CardPage({ params }: { params: Params }) {
         {card.legality && Object.keys(card.legality).length > 0 && (
           <aside className="panel">
             <h3>Legality</h3>
-            <table><tbody>{Object.entries(card.legality as Record<string, string>).map(([f, s]) => (
+            <table><tbody>{Object.entries(card.legality as Record<string, string>).sort(([a], [b]) => (mtg ? formatRank(a) - formatRank(b) : 0)).map(([f, s]) => (
               <tr key={f}><td>{fmtLabel.get(f) ?? f}</td><td className={`legal-${s}`}>{STATUS[s] ?? s}</td></tr>))}</tbody></table>
           </aside>
         )}

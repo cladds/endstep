@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
@@ -17,31 +18,27 @@ const db = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env
 // "The Calling" -> "Calling", for "Every Calling winner"
 const short = (label: string) => label.replace(/^The /, "");
 
-async function load(game: string, tier: string) {
+// metadata and page share one load per render
+const load = cache(async (game: string, tier: string) => {
   const supabase = db();
   const { data: t } = await supabase.from("tiers").select("id, label").eq("game_id", game).eq("id", tier).maybeSingle();
   if (!t) return null;
-  const events: any[] = [];
+  // each event with its winner embedded (results_event_placement), not every winner joined to its event
+  const events: any[] = [], winners: any[] = [];
   for (let off = 0; ; off += 1000) {
     const { data } = await supabase.from("events")
-      .select("id, slug, name, start_date, city, country, player_count, formats(label)")
+      .select("id, slug, name, start_date, city, country, player_count, formats(label), results(id, event_id, has_deck:deck->0, players(slug, name, country), archetypes(slug, name))")
       .eq("game_id", game).eq("tier", tier).is("deleted_at", null)
+      .eq("results.placement", 1).is("results.deleted_at", null)
       .order("start_date", { ascending: false, nullsFirst: false }).order("id").range(off, off + 999);
-    events.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  const winners: any[] = [];
-  for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("results")
-      .select("id, event_id, has_deck:deck->0, players(slug, name, country), archetypes(slug, name), events!inner(game_id, tier, deleted_at)")
-      .eq("placement", 1).is("deleted_at", null)
-      .eq("events.game_id", game).eq("events.tier", tier).is("events.deleted_at", null)
-      .order("id").range(off, off + 999);
-    winners.push(...(data ?? []));
+    for (const { results, ...e } of (data ?? []) as any[]) {
+      events.push(e);
+      if (results?.[0]) winners.push(results[0]);
+    }
     if (!data || data.length < 1000) break;
   }
   return { t, events, winners };
-}
+});
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, tier } = await params;

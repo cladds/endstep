@@ -131,7 +131,7 @@ export default async function WrappedPage({ params }: { params: Params }) {
 
           <h2>Every event</h2>
           <div className="table-wrap"><table>
-            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>{w.unit === "hero" ? "Hero" : "Deck"}</th></tr></thead>
+            <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>{w.unit[0].toUpperCase() + w.unit.slice(1)}</th></tr></thead>
             <tbody>{w.results.map((r) => (
               <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
                 <td className="meta">{fmtDate(r.events.start_date)}</td>

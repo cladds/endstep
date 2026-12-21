@@ -1,16 +1,21 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import GameHub from "@/components/GameHub";
 import { supabasePublic } from "@/lib/supabase/public";
+import { gameStats, safe } from "@/lib/summary";
 
 export const revalidate = 600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 
+// metadata and page share one lookup per render
+const loadGame = cache(async (game: string) =>
+  (await supabasePublic().from("games").select("id, name, is_active, archetype_label").eq("id", game).maybeSingle()).data);
+
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  const supabase = supabasePublic();
-  const { data } = await supabase.from("games").select("name").eq("id", game).maybeSingle();
+  const data = await loadGame(game);
   if (!data) return {};
   if (game === "fab") return {
     title: { absolute: "Flesh and Blood tournament results, decklists, meta and player earnings | Endstep" },
@@ -23,11 +28,11 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
 // Game landing: the hub for games with events, a holding page for the rest.
 export default async function GameHome({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  const supabase = supabasePublic();
-  const { data: g } = await supabase.from("games").select("id, name, is_active, archetype_label").eq("id", game).maybeSingle();
+  const g = await loadGame(game);
   if (!g) notFound();
-  const { count } = await supabase.from("events").select("*", { count: "exact", head: true }).eq("game_id", g.id).is("deleted_at", null);
-  if (count) return <GameHub game={g.id} name={g.name} label={g.archetype_label ?? "Deck"} />;
+  // precomputed (game_stats); null if that read failed, then the hub shows without numbers
+  const stats = await safe(() => gameStats(supabasePublic(), g.id), null, "game stats");
+  if (!stats || stats.events) return <GameHub game={g.id} name={g.name} label={g.archetype_label ?? "Deck"} summary={stats} />;
 
   return (
     <section style={{ maxWidth: 720 }}>

@@ -1,3 +1,5 @@
+import { cache } from "react";
+import DidYouKnow from "@/components/DidYouKnow";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
@@ -12,6 +14,7 @@ import LinksPanel from "@/components/LinksPanel";
 import EventRounds from "@/components/EventRounds";
 import { ROUND_SELECT } from "@/lib/round-select";
 import { fmtDate, fmtDateRange, fmtNum } from "@/lib/format";
+import { safe } from "@/lib/summary";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -20,16 +23,27 @@ export const generateStaticParams = async () => [];
 type Params = Promise<{ game: string; slug: string }>;
 
 
+// metadata and page share these: one event, one results read and one summary per render
+const loadEvent = cache(async (game: string, slug: string) =>
+  (await supabasePublic().from("events").select("*, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle()).data);
+const loadResults = cache(async (eventId: string) =>
+  (await supabasePublic().from("results")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, player_id, archetype_id, players(slug, name, country, claimed_by), archetypes(slug, name)")
+    .eq("event_id", eventId).is("deleted_at", null).order("placement", { ascending: true, nullsFirst: false })).data ?? []);
+const loadSummary = cache(async (game: string, slug: string) => {
+  const e = await loadEvent(game, slug);
+  if (!e) return null;
+  return safe(async () => eventSummary(supabasePublic(), e as any, (await loadResults(e.id)) as any[]), null, "event summary");
+});
+
 const cutLabel = (fromEnd: number) => ["Final", "Semis", "Quarters"][fromEnd] ?? "Top cut";
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
-  const supabase = supabasePublic();
-  const { data: e } = await supabase.from("events").select("id, game_id, name, tier, start_date, city, country, player_count, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).maybeSingle();
+  const e = await loadEvent(game, slug);
   if (!e) return { title: "Event" };
   const where = [e.city, e.country].filter(Boolean).join(", ");
-  const { data: rs } = await supabase.from("results").select("placement, player_id, archetype_id, players(slug, name), archetypes(slug, name)").eq("event_id", e.id).is("deleted_at", null).lte("placement", 8);
-  const sum = await eventSummary(supabase, e as any, (rs ?? []) as any[]);
+  const sum = await loadSummary(game, slug);
   const description = sum?.description ?? `Results, top 8, decklists and prize payouts for ${e.name}${e.start_date ? `, ${fmtDate(e.start_date)}` : ""}${where ? ` in ${where}` : ""}.${e.player_count ? ` ${fmtNum(e.player_count)} players.` : ""}`;
   const title = `${e.name} results and decklists`;
   return { title, description, alternates: { canonical: `/${game}/events/${slug}` }, openGraph: { title, description } };
@@ -39,21 +53,9 @@ export default async function EventPage({ params }: { params: Params }) {
   const { game, slug } = await params;
   const supabase = supabasePublic();
 
-  const { data: event } = await supabase
-    .from("events")
-    .select("*, tiers(label), formats(label)")
-    .eq("game_id", game)
-    .eq("slug", slug)
-    .is("deleted_at", null)
-    .maybeSingle();
+  const event = await loadEvent(game, slug);
   if (!event) notFound();
-
-  const { data: results } = await supabase
-    .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, player_id, archetype_id, players(slug, name, country, claimed_by), archetypes(slug, name)")
-    .eq("event_id", event.id)
-    .is("deleted_at", null)
-    .order("placement", { ascending: true, nullsFirst: false });
+  const results = await loadResults(event.id);
 
   // other years of the same event, and side events run alongside it (same importer key stem)
   const stem = typeof event.source_key === "string" ? event.source_key.split(":").slice(0, 3).join(":") : null;
@@ -110,7 +112,7 @@ export default async function EventPage({ params }: { params: Params }) {
   const showPrize = (results ?? []).some((r: any) => prizeFor(r.prize_usd, r.placement, event.prize_payouts) > 0);
 
   const winner = (results ?? []).find((r: any) => r.placement === 1) as any;
-  const summary = await eventSummary(supabase, event as any, (results ?? []) as any[]);
+  const summary = await loadSummary(game, slug);
   const url = `${SITE}/${game}/events/${event.slug}`;
   const ldPerson = (p: any) => ({ "@type": "Person", name: p.name, url: `${SITE}/players/${p.slug}` });
   const top8 = (results ?? []).filter((r: any) => r.placement != null && r.placement <= 8 && r.players);
@@ -148,6 +150,8 @@ export default async function EventPage({ params }: { params: Params }) {
           </p>
         )}
         <p><Link href={`/edit/event/${event.id}`}>Edit event</Link> · <Link href={`/edit/result/new?event=${event.id}`}>Add result</Link> · <Link href={`/${game}/events/${slug}/import`}>Import results</Link> · <Link href={`/${game}/events/${slug}/upload`}>Upload a TCG+ CSV</Link></p>
+
+        <DidYouKnow scope="event" id={event.id} />
 
         <h2>Standings</h2>
         {(results ?? []).some((r: any) => r.placement != null && r.placement <= 8) && <p className="meta">Share the top 8: <a href={`/${game}/events/${event.slug}/top8.png`} download>image</a></p>}

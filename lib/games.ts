@@ -74,3 +74,13 @@ const FALLBACK: GameConfig = {
 
 export const gameConfig = (id: string): GameConfig => GAMES[id] ?? FALLBACK;
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/**
+ * Column and heading word for what players brought, on pages that mix games (players, teams):
+ * the game's own word when every row is one game ("Hero", "Archetype"), "Deck" when mixed.
+ */
+export function unitFor(gameIds: Iterable<string | null | undefined>, plural = false): string {
+  const ids = [...new Set([...gameIds].filter(Boolean))] as string[];
+  if (ids.length === 1) return cap(plural ? gameConfig(ids[0]).units : gameConfig(ids[0]).unit);
+  return ids.length ? (plural ? "Decks" : "Deck") : (plural ? "Heroes" : "Hero");
+}

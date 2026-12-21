@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { gameConfig } from "@/lib/games";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import {
@@ -44,11 +45,11 @@ async function context(eventId: string) {
   };
 }
 
-function preview(text: string, heroes: { id: string; name: string; slug: string }[], players: PlayerRow[]) {
+function preview(text: string, heroes: { id: string; name: string; slug: string }[], players: PlayerRow[], game: string) {
   const { rows, errors } = parseResults(text);
   const out: PreviewRow[] = rows.map((r) => {
     const hero = matchHero(r.hero, heroes);
-    if (!hero) errors.push(`Line ${r.line}: no hero called "${r.hero}". Use the name exactly as it's printed on the card, e.g. "Fai, Rising Rebellion".`);
+    if (!hero) errors.push(game === "fab" ? `Line ${r.line}: no hero called "${r.hero}". Use the name exactly as it's printed on the card, e.g. "Fai, Rising Rebellion".` : `Line ${r.line}: no ${gameConfig(game).unit} called "${r.hero}" in this game. Use the name as its page shows it.`);
     const m = matchPlayer(r.player, r.country, players);
     return {
       ...r,
@@ -67,8 +68,8 @@ function preview(text: string, heroes: { id: string; name: string; slug: string 
 
 export async function previewImport(eventId: string, _prev: PreviewState, form: FormData): Promise<PreviewState> {
   const text = String(form.get("csv") ?? "");
-  const { heroes, players } = await context(eventId);
-  const { rows, errors } = preview(text, heroes, players);
+  const { heroes, players, event } = await context(eventId);
+  const { rows, errors } = preview(text, heroes, players, event.game_id);
   return { rows, errors, text, ok: errors.length === 0 };
 }
 
@@ -78,7 +79,7 @@ export async function commitImport(eventId: string, form: FormData) {
   if (!/^https?:\/\//i.test(sourceUrl)) throw new Error("Add a link to where these results were published.");
 
   const { supabase, user, event, heroes, players, existing } = await context(eventId);
-  const { rows, errors } = preview(text, heroes, players);
+  const { rows, errors } = preview(text, heroes, players, event.game_id);
   if (errors.length) throw new Error(errors.join("\n"));
 
   const taken = new Set(players.map((p) => p.slug));

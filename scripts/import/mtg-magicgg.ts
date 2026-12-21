@@ -18,13 +18,17 @@
 //   05-matches.sql     Swiss round results, source_key magicgg:<slug>:match:<round>:<n>
 //   report.json, sample.json
 // Ids are derived from the source keys, so re-running writes revisions for the same rows.
-// Players are only matched on their magicgg source_key: a namesake from another game is flagged as
-// a possible duplicate, never merged.
+// Players are matched on their magicgg source_key. A same-name player (by name or alias) is only
+// reused when they are the one namesake who already has Magic results; any other namesake (a FaB or
+// Pokémon player) gets a separate new player, listed in report.json player_review for a moderator.
+// Results carry the deck's colours (results.colors, migration 20261222100500_mtg_preview) and new
+// archetypes the colours most of their decks share (attributes.colors).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { normalise, slugify, uniqueSlug } from "../../lib/import/core.ts";
 import { COUNTRY } from "./countries.ts";
+import { deckColors, commonColors, type CardInfo } from "../../lib/mtg.ts";
 
 const SUPABASE = "https://obvrbaratzkcctwjnoop.supabase.co";
 const ANON = "sb_publishable_ARDQX-ekKG9WHZ-_L9CdFw_BYDN74Tp"; // public key, read only
@@ -217,7 +221,9 @@ function sqlFile(rows: Rev[]) {
   return `begin;\nselect set_config('request.jwt.claims', '{"role": "service_role"}', true);\n${chunks.join("\n")}\ncommit;\n`;
 }
 
-/** card name -> Scryfall oracle id, from the bulk file scryfall-cards.ts caches (empty if absent) */
+/** card name -> Scryfall oracle id, from the bulk file scryfall-cards.ts caches (empty if absent),
+ *  plus oracle id -> the type, cost and colours deck colours are worked out from */
+const cardInfo = new Map<string, CardInfo>();
 function cardIndex(): (name: string) => string | null {
   const file = `${CACHE}/scryfall/oracle-cards.jsonl.gz`;
   const idx = new Map<string, string>();
@@ -227,6 +233,8 @@ function cardIndex(): (name: string) => string | null {
       const c = JSON.parse(line);
       const id = c.oracle_id ?? c.card_faces?.[0]?.oracle_id;
       if (!id || ["token", "double_faced_token", "emblem", "art_series"].includes(c.layout)) continue;
+      if (!cardInfo.has(id)) cardInfo.set(id, { type_text: c.type_line ?? c.card_faces?.map((f: any) => f.type_line).join(" // ") ?? null, cost: c.mana_cost ?? c.card_faces?.[0]?.mana_cost ?? null,
+        attributes: { cmc: c.cmc ?? null, colors: c.colors ?? c.card_faces?.[0]?.colors ?? [], color_identity: c.color_identity ?? [], produced_mana: c.produced_mana ?? [] } });
       const k = normalise(c.name);
       if (!idx.has(k)) idx.set(k, id);
       const front = normalise(c.name.split(" // ")[0]);
@@ -249,8 +257,15 @@ async function main() {
   const cardId = cardIndex();
   const allPlayers = await api<{ id: string; name: string; slug: string; source_key: string | null }>("players?select=id,name,slug,source_key&deleted_at=is.null", offline);
   const byKey = new Map(allPlayers.filter((p) => p.source_key).map((p) => [p.source_key!, p]));
-  const byName = new Map<string, string[]>();
-  for (const p of allPlayers) byName.set(norm(p.name), [...(byName.get(norm(p.name)) ?? []), p.slug]);
+  // Same-name players, by name and by alias. Players aren't per game, so a namesake is usually
+  // someone else (a FaB or Pokémon player): only a namesake who already has Magic results, and is the
+  // only one, counts as the same person. Everyone else becomes a new player, listed for review.
+  const byName = new Map<string, typeof allPlayers>();
+  const addName = (k: string, p: (typeof allPlayers)[number]) => { const l = byName.get(k) ?? []; if (!l.includes(p)) byName.set(k, [...l, p]); };
+  for (const p of allPlayers) addName(norm(p.name), p);
+  const pById = new Map(allPlayers.map((p) => [p.id, p]));
+  for (const a of await api<{ player_id: string; alias: string }>("player_aliases?select=player_id,alias", offline)) { const p = pById.get(a.player_id); if (p) addName(norm(a.alias), p); }
+  const mtgPlayerIds = new Set((await api<{ player_id: string }>("results?select=player_id,events!inner(game_id)&events.game_id=eq.mtg&deleted_at=is.null", offline)).map((r) => r.player_id));
   const pSlugs = new Set(allPlayers.map((p) => p.slug));
   const mtgEvents = await api<Record<string, any>>("events?select=*&game_id=eq.mtg", offline);
   const eventByKey = new Map(mtgEvents.filter((e) => e.source_key).map((e) => [e.source_key, e]));
@@ -265,6 +280,11 @@ async function main() {
   const archRevs: Rev[] = [], eventRevs: Rev[] = [], playerRevs: Rev[] = [], resultRevs: Rev[] = [], matchRevs: Rev[] = [];
   const newPlayers = new Map<string, string>(); // source key -> id created this run
   const report: Record<string, any> = { events: [] as any[], possible_duplicates: [] as string[], unknown_countries: [] as string[] };
+  // per namesake: what we did and why, with the other player's games filled in at the end
+  const review: { name: string; action: "new" | "linked"; new_slug: string | null; namesakes: { id: string; slug: string; games?: string[] }[]; reason: string; event: string }[] = [];
+  const archDeckColors = new Map<string, string[]>(); // archetype id -> colours of each of its decks
+  const newArchRows = new Map<string, Record<string, any>>();
+  const colorsOf = (d: Deck) => (cardInfo.size ? deckColors(d.sections, (l) => (l.card_id ? cardInfo.get(l.card_id) : null)) : null);
   const sample: Record<string, any> = {};
 
   for (const slug of slugs) {
@@ -342,10 +362,13 @@ async function main() {
         archByKey.set(aKey, a);
         const row = { id, game_id: "mtg", slug: aslug, name: d.archetype, format: d.format, parent_id: null, card_id: null, attributes: {}, body_md: "", source_key: aKey, deleted_at: null };
         archRevs.push({ kind: "archetype", id, data: row, source: d.url, summary: "Import: archetype named in magic.gg coverage" });
+        newArchRows.set(id, row);
         evRep.archetypes++;
         if (!sample.archetype) sample.archetype = row;
       }
       archOfDeck.set(d, a.id);
+      const dc = colorsOf(d);
+      if (dc != null) archDeckColors.set(a.id, [...(archDeckColors.get(a.id) ?? []), dc]);
     }
 
     // ---------- players ----------
@@ -355,15 +378,26 @@ async function main() {
       if (playerOf.has(n)) return playerOf.get(n)!;
       const pKey = `magicgg:player:${n}`;
       let id = byKey.get(pKey)?.id ?? newPlayers.get(pKey);
+      const namesakes = id ? [] : (byName.get(n) ?? []).filter((p) => p.source_key !== pKey);
+      const sameGame = namesakes.filter((p) => mtgPlayerIds.has(p.id));
+      if (!id && sameGame.length === 1) {
+        // strong evidence: the only namesake already plays Magic on Endstep
+        id = sameGame[0].id;
+        newPlayers.set(pKey, id);
+        review.push({ name, action: "linked", new_slug: null, namesakes: namesakes.map((p) => ({ id: p.id, slug: p.slug })), reason: "only namesake with Magic results", event: slug });
+      }
       if (!id) {
         id = keyId(pKey);
         newPlayers.set(pKey, id);
         const pslug = uniqueSlug(slugify(name), pSlugs);
-        const namesakes = byName.get(n) ?? [];
-        if (namesakes.length) report.possible_duplicates.push(`${name} -> ${namesakes.join(", ")}`);
+        if (namesakes.length) {
+          report.possible_duplicates.push(`${name} -> ${namesakes.map((p) => p.slug).join(", ")}`);
+          review.push({ name, action: "new", new_slug: pslug, namesakes: namesakes.map((p) => ({ id: p.id, slug: p.slug })),
+            reason: sameGame.length > 1 ? "several namesakes with Magic results" : "namesake has no Magic results", event: slug });
+        }
         const row = { id, slug: pslug, name, country: null, source_key: pKey, deleted_at: null };
         playerRevs.push({ kind: "player", id, data: row, source: `${BASE}/${standingsPath}`,
-          summary: namesakes.length ? `Import: new player from magic.gg standings, possible duplicate of ${namesakes.join(", ")}` : "Import: new player from magic.gg standings" });
+          summary: namesakes.length ? `Import: new player from magic.gg standings, same name as ${namesakes.map((p) => p.slug).join(", ")} (kept separate)` : "Import: new player from magic.gg standings" });
         if (!sample.player) sample.player = row;
       }
       playerOf.set(n, id);
@@ -442,7 +476,7 @@ async function main() {
       const { created_at: _rc, updated_at: _ru, ...prevRow } = prev ?? {};
       const row = { ...prevRow, id: prev?.id ?? keyId(rKey), event_id: eventId, player_id: pid, archetype_id: archOf(pid),
         placement: s.rank, placement_label: null, wins: record?.w ?? null, losses: record?.l ?? null, draws: record?.d ?? null,
-        prize_usd: s.prize, decklist_url: d?.url ?? null, deck: d ? d.sections : null, source_key: rKey, deleted_at: null };
+        prize_usd: s.prize, decklist_url: d?.url ?? null, deck: d ? d.sections : null, colors: d ? colorsOf(d) : null, source_key: rKey, deleted_at: null };
       resultRevs.push({ kind: "result", id: row.id, data: row, source: `${BASE}/${standingsPath}`, summary: "Import: standing from magic.gg coverage" });
       if (s.rank === 9) sample.result_9th = { ...row, deck: d ? "(decklist)" : null };
       if (s.rank === 1) sample.winner_result = { ...row, deck: d ? `${d.sections.map((x) => `${x.section}: ${x.cards.length} cards`).join(", ")}` : null };
@@ -450,7 +484,7 @@ async function main() {
     for (const [pid, name] of offStandings) {
       const r = rec.get(pid), rKey = `magicgg:${slug}:standing:${norm(name)}`;
       const row = { id: oldResults.get(rKey)?.id ?? keyId(rKey), event_id: eventId, player_id: pid, archetype_id: archOf(pid), placement: null, placement_label: null,
-        wins: r?.w ?? null, losses: r?.l ?? null, draws: r?.d ?? null, prize_usd: null, decklist_url: deckOf.get(pid)?.url ?? null, deck: deckOf.get(pid)?.sections ?? null,
+        wins: r?.w ?? null, losses: r?.l ?? null, draws: r?.d ?? null, prize_usd: null, decklist_url: deckOf.get(pid)?.url ?? null, deck: deckOf.get(pid)?.sections ?? null, colors: deckOf.get(pid) ? colorsOf(deckOf.get(pid)!) : null,
         source_key: rKey, deleted_at: null };
       resultRevs.push({ kind: "result", id: row.id, data: row, source: matches[0].url, summary: "Import: played rounds but not in magic.gg final standings" });
     }
@@ -462,6 +496,19 @@ async function main() {
     evRep.unknown_result_examples = matches.filter((m) => m.result == null).slice(0, 4).map((m) => `R${m.round}: ${m.a} vs ${m.b}`);
     evRep.unmatched_cards = Object.keys(evRep.unmatched_cards).length ? evRep.unmatched_cards : 0;
   }
+
+  // an archetype's colours: what most of its decks are (Izzet Affinity with a black splash is still Izzet)
+  for (const [id, row] of newArchRows) { const cs = archDeckColors.get(id); if (cs?.length) row.attributes = { ...row.attributes, colors: commonColors(cs) }; }
+
+  // the other games each namesake plays, so a reviewer can tell people apart
+  const nsIds = [...new Set(review.flatMap((r) => r.namesakes.map((x) => x.id)))];
+  const gamesOf = new Map<string, Set<string>>();
+  for (let i = 0; i < nsIds.length && !offline; i += 80) {
+    for (const r of await api<{ player_id: string; events: { game_id: string } }>(`results?select=player_id,events!inner(game_id)&deleted_at=is.null&player_id=in.(${nsIds.slice(i, i + 80).join(",")})`, offline))
+      gamesOf.set(r.player_id, (gamesOf.get(r.player_id) ?? new Set()).add(r.events.game_id));
+  }
+  for (const r of review) for (const x of r.namesakes) x.games = [...(gamesOf.get(x.id) ?? [])].sort();
+  report.player_review = { linked: review.filter((r) => r.action === "linked").length, kept_separate: review.filter((r) => r.action === "new").length, rows: review };
 
   writeFileSync(`${outDir}/01-archetypes.sql`, sqlFile(archRevs));
   writeFileSync(`${outDir}/02-events.sql`, sqlFile(eventRevs));
