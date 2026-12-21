@@ -233,6 +233,12 @@ const covTitle = new Map(covRows.map((c: Row) => [c.data.slug, c.data]));
 // From coverage round names ("Round 1 - Sealed Deck") or the name. Mixed sealed + draft stays for review.
 const FMT: Record<string, string> = { "Classic Constructed": "cc", "Silver Age": "silver_age", "Sealed Deck": "sealed", "Booster Draft": "draft", "Living Legend": "ll", "Blitz": "blitz" };
 const roundFormats = (slug: string) => { const d = covTitle.get(slug) as Row | undefined; const f: Record<string, number> = {}; for (const r of d?.rounds ?? []) { const x = String(r.name).split(" - ")[1]?.trim(); if (x) f[x] = (f[x] ?? 0) + 1; } return f; };
+// limited events without coverage rounds (Spencer, 2026-12-21: mixed or unknown sealed/draft = "limited")
+const LIMITED: Record<string, string> = {
+  "battle-hardened-prague-2025": "no coverage; top 8 is only HNT young heroes (Arakni Web of Deceit, Cindra, Fang)",
+  "battle-hardened-christchurch-2025": "no coverage; top 8 is only HNT young heroes (Arakni Web of Deceit, Cindra, Fang)",
+  "battle-hardened-taipei-2025-2": "decklists only; heroes are High Seas young heroes (Gravy Bones, Marlynn, Puffin)",
+};
 const covSlugOf = (e: Row) => String(e.source_key ?? "").startsWith("fabtcg:coverage:") ? String(e.source_key).slice("fabtcg:coverage:".length) : null;
 const today = new Date().toISOString().slice(0, 10);
 for (const e of events.filter((x) => !x.format && x.start_date && x.start_date <= today && !state.get(x.id)?.deleted_at)) {
@@ -241,6 +247,10 @@ for (const e of events.filter((x) => !x.format && x.start_date && x.start_date <
   const kinds = Object.keys(rf);
   let fmt: string | null = null, why = "";
   if (kinds.length === 1 && FMT[kinds[0]]) { fmt = FMT[kinds[0]]; why = `coverage ${cs}: ${rf[kinds[0]]} rounds of ${kinds[0]}`; }
+  else if (kinds.length === 2 && kinds.every((k) => k === "Sealed Deck" || k === "Booster Draft")) {
+    fmt = "limited"; why = `coverage ${cs}: Sealed Deck x${rf["Sealed Deck"]} + Booster Draft x${rf["Booster Draft"]}`;
+  }
+  else if (LIMITED[e.slug]) { fmt = "limited"; why = LIMITED[e.slug]; }
   else if (/classic constructed/i.test(e.name)) { fmt = "cc"; why = "name says Classic Constructed"; }
   if (fmt) {
     revs.formats.push({ kind: "event", id: e.id, summary: `Set format ${fmt}: ${why}`, data: patch(e.id, { format: fmt }) });
