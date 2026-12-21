@@ -7,8 +7,10 @@ import "@/app/[game]/facts/facts.css";
 // The pick changes once a day and is the same all day, so cached pages stay stable.
 //   <DidYouKnow scope="player" id={player.id} />
 //   <DidYouKnow scope="game" id={game} game={game} />
-export default async function DidYouKnow({ scope, id, game, count = 2 }: { scope: FactScope; id: string; game?: string; count?: number }) {
-  const facts = pickDaily(await factsFor(scope, id), Math.min(Math.max(count, 1), 3), `${scope}:${id}`);
+export default async function DidYouKnow({ scope, id, game, count = 2, skip = [] }: { scope: FactScope; id: string; game?: string; count?: number; skip?: string[] }) {
+  // skip: fact kinds the page already shows elsewhere (the event callouts)
+  const all = (await factsFor(scope, id)).filter((f) => !skip.includes(f.kind));
+  const facts = pickDaily(all, Math.min(Math.max(count, 1), 3), `${scope}:${id}`);
   if (!facts.length) return null;
   return (
     <aside className="dyk" aria-label="Did you know">
