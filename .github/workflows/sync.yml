@@ -11,10 +11,11 @@ on:
     - cron: "0 8 * * 1"     # weekly digest, Monday 08:00 UTC
     - cron: "35 */3 * * *"  # news headlines
     - cron: "20 */2 * * *"  # results-announce: "X won Y" posts to Discord (live games only)
+    - cron: "0 9 * * *"     # fab-imports: Discord list of FaB majors still missing results or rounds
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Jobs to run (space separated): cards pokemon-cards limitless sync-magicgg videos news digest results-announce refresh-summaries refresh-matchups refresh-facts"
+        description: "Jobs to run (space separated): cards pokemon-cards limitless sync-magicgg videos news digest results-announce fab-imports refresh-summaries refresh-matchups refresh-facts"
         required: true
         default: "limitless videos"
 
@@ -54,6 +55,7 @@ jobs:
             "0 8 * * 1")   jobs="digest" ;;
             "35 */3 * * *") jobs="news" ;;
             "20 */2 * * *") jobs="results-announce" ;;
+            "0 9 * * *")   jobs="fab-imports" ;;
             "")            jobs="$INPUT" ;;
             *) echo "unknown schedule: $SCHEDULE"; exit 1 ;;
           esac
@@ -64,6 +66,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DISCORD_DIGEST_WEBHOOK: ${{ secrets.DISCORD_DIGEST_WEBHOOK }}
           DISCORD_RESULTS_WEBHOOK: ${{ secrets.DISCORD_RESULTS_WEBHOOK }}
+          DISCORD_IMPORTS_WEBHOOK: ${{ secrets.DISCORD_IMPORTS_WEBHOOK }}
           # repository variable; set it to "off" to stop sync-magicgg without a commit
           MAGICGG_IMPORT: ${{ vars.MAGICGG_IMPORT }}
           JOBS: ${{ steps.pick.outputs.jobs }}

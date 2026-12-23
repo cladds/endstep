@@ -12,6 +12,7 @@
 //      digest also reads DISCORD_DIGEST_WEBHOOK (skips cleanly when unset).
 //      results-announce reads DISCORD_RESULTS_WEBHOOK (skips cleanly when unset). With --dry-run the
 //      service key is optional: NEXT_PUBLIC_SUPABASE_ANON_KEY is enough to read.
+//      fab-imports reads DISCORD_IMPORTS_WEBHOOK (skips cleanly when unset); --dry-run works with the anon key too.
 import { register } from "node:module";
 
 // lib/announce.ts and lib/facts.ts use the app's "@/..." imports without extensions; resolve them for plain node
@@ -43,12 +44,13 @@ const JOBS: Record<string, string> = {
   "refresh-summaries": "../../netlify/functions/refresh-summaries.mts", // after result imports; skips until the precomputed_summaries migration is applied
   "refresh-facts": "../../netlify/functions/refresh-facts.mts", // after imports; needs the facts migration; dry run: scripts/facts-refresh.ts --dry-run
   "results-announce": "../../netlify/functions/results-announce.mts", // workflow schedule commented out until the webhook secret exists
+  "fab-imports": "../../netlify/functions/fab-imports.mts", // daily Discord list of FaB majors missing results or rounds
 };
 
 const USAGE = `usage: run.ts <job> [<job> ...] [--dry-run] | --check | --help
 jobs: ${Object.keys(JOBS).join(", ")}
-env:  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (digest: DISCORD_DIGEST_WEBHOOK, results-announce: DISCORD_RESULTS_WEBHOOK, optional)
---dry-run: results-announce (prints the Discord payloads) and sync-magicgg (prints the rows); writes nothing`;
+env:  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (digest: DISCORD_DIGEST_WEBHOOK, results-announce: DISCORD_RESULTS_WEBHOOK, fab-imports: DISCORD_IMPORTS_WEBHOOK, optional)
+--dry-run: results-announce and fab-imports (print the Discord payloads) and sync-magicgg (prints the rows); writes nothing`;
 
 async function load(job: string): Promise<() => Promise<unknown>> {
   const mod = await import(new URL(JOBS[job], import.meta.url).href);
@@ -74,7 +76,7 @@ async function main() {
 
   // the functions read NEXT_PUBLIC_SUPABASE_URL (the Netlify site env name)
   if (process.env.SUPABASE_URL) process.env.NEXT_PUBLIC_SUPABASE_URL ||= process.env.SUPABASE_URL;
-  const DRY_RUN_ENV: Record<string, string> = { "results-announce": "RESULTS_ANNOUNCE_DRY_RUN", "sync-magicgg": "MAGICGG_DRY_RUN" };
+  const DRY_RUN_ENV: Record<string, string> = { "results-announce": "RESULTS_ANNOUNCE_DRY_RUN", "fab-imports": "FAB_IMPORTS_DRY_RUN", "sync-magicgg": "MAGICGG_DRY_RUN" };
   if (dryRun) {
     if (args.some((j) => !DRY_RUN_ENV[j])) { console.error(`--dry-run only works with ${Object.keys(DRY_RUN_ENV).join(", ")}`); process.exit(2); }
     for (const j of args) process.env[DRY_RUN_ENV[j]] = "1";
