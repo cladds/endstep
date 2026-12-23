@@ -93,6 +93,34 @@ export default async function SeriesPage({ params }: { params: Params }) {
   const counted = editions.filter((e) => e.player_count);
   const path = `/${game}/series/${tier}`;
 
+  // nationals run in every country each season: group by year, one row per country
+  const seasons: [string, any[]][] = tier === "nationals"
+    ? [...editions.filter((e) => !/road to nationals/i.test(e.name)).reduce((m, e) => { const y = e.start_date.slice(0, 4); m.set(y, [...(m.get(y) ?? []), e]); return m; }, new Map<string, any[]>())]
+      .map(([y, l]) => [y, l.sort((a: any, b: any) => (countryName(a.country) ?? a.name).localeCompare(countryName(b.country) ?? b.name))] as [string, any[]])
+    : [];
+  const table = (rows: any[], byCountry: boolean, counts = rows.some((e) => e.player_count)) => (
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th className="hide-sm">Date</th><th>{byCountry ? "Country" : "Event"}</th>{!byCountry && <th className="hide-sm">Place</th>}<th>Champion</th><th>{cap(c.unit)}</th>{counts && <th className="num">Players</th>}</tr></thead>
+              <tbody>
+                {rows.map((e) => {
+                  const w = winnerOf.get(e.id);
+                  return (
+                    <tr key={e.id}>
+                      <td className="meta hide-sm">{fmtDate(e.start_date)}</td>
+                      <td>{byCountry && e.country && <><Flag code={e.country} /> </>}<Link href={`/${game}/events/${e.slug}`}>{byCountry && e.country ? countryName(e.country) : e.name}</Link>{!byCountry && e.formats?.label && <span className="meta"> · {e.formats.label}</span>}</td>
+                      {!byCountry && <td className="hide-sm">{e.city || e.country ? <><Flag code={e.country} /> {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>}
+                      <td><strong>{w.players ? <><Flag code={w.players.country} /> <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></> : "-"}</strong></td>
+                      <td>{w.archetypes ? <Link href={`/${game}/archetypes/${w.archetypes.slug}`} className="hero-chip"><HeroFace hero={w.archetypes} size={24} /><span>{w.archetypes.name}</span></Link> : "-"}{w.has_deck && <> · <Link href={`/${game}/decks/${w.id}`}>List</Link></>}</td>
+                      {counts && <td className="num">{fmtNum(e.player_count)}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+  );
+
   const yearsText = (t: Tally) => [...t.years].sort().join(", ");
   const tallyList = (title: string, list: Tally[]) => list.length > 0 && (
     <aside className="infobox">
@@ -147,28 +175,26 @@ export default async function SeriesPage({ params }: { params: Params }) {
           </p>
         )}
 
-        <h2>Editions</h2>
-        {editions.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th className="hide-sm">Date</th><th>Event</th><th className="hide-sm">Place</th><th>Champion</th><th>{cap(c.unit)}</th><th className="num">Players</th></tr></thead>
-              <tbody>
-                {editions.map((e) => {
-                  const w = winnerOf.get(e.id);
-                  return (
-                    <tr key={e.id}>
-                      <td className="meta hide-sm">{fmtDate(e.start_date)}</td>
-                      <td><Link href={`/${game}/events/${e.slug}`}>{e.name}</Link>{e.formats?.label && <span className="meta"> · {e.formats.label}</span>}</td>
-                      <td className="hide-sm">{e.city || e.country ? <><Flag code={e.country} /> {e.city ?? countryName(e.country)}</> : <span className="meta">-</span>}</td>
-                      <td><strong>{w.players ? <><Flag code={w.players.country} /> <Link href={`/players/${w.players.slug}`}>{w.players.name}</Link></> : "-"}</strong></td>
-                      <td>{w.archetypes ? <Link href={`/${game}/archetypes/${w.archetypes.slug}`} className="hero-chip"><HeroFace hero={w.archetypes} size={24} /><span>{w.archetypes.name}</span></Link> : "-"}{w.has_deck && <> · <Link href={`/${game}/decks/${w.id}`}>List</Link></>}</td>
-                      <td className="num">{fmtNum(e.player_count)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        {seasons.length > 0 && (
+          <>
+            <nav className="chips">{seasons.map(([y]) => <a key={y} href={`#season-${y}`} className="chip">{y}</a>)}</nav>
+            {seasons.map(([y, list]) => {
+              const won = new Map<string, Tally>();
+              for (const e of list) { const w = winnerOf.get(e.id); if (w.archetypes) bump(won, w.archetypes.slug, <Link href={`/${game}/archetypes/${w.archetypes.slug}`} className="hero-chip"><HeroFace hero={w.archetypes} size={24} /><span>{w.archetypes.name}</span></Link>, y); }
+              return (
+                <section key={y} id={`season-${y}`}>
+                  <h2>{y} <span className="meta">({list.length} {list.length === 1 ? "country" : "countries"})</span></h2>
+                  {won.size > 0 && <p className="season-heroes">{top(won, 6).map((t) => <span key={t.key}>{t.label} <span className="meta">×{t.n}</span></span>)}</p>}
+                  {table(list, true)}
+                </section>
+              );
+            })}
+          </>
+        )}
+
+        {!seasons.length && <h2>Editions</h2>}
+        {seasons.length ? null : editions.length ? (
+          table(editions, false)
         ) : <p className="meta">No winners on record yet.</p>}
 
         {champs.length > 0 && (

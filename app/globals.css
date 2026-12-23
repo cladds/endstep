@@ -1214,3 +1214,52 @@ table:has(> tbody:empty) > thead, .table-wrap:has(> table > tbody:empty) { displ
 .trophies li a { height: auto; min-height: 28px; padding-top: 2px; padding-bottom: 2px; }
 .badges { gap: 6px 6px; }
 .badge-n { opacity: .6; font-variant-numeric: tabular-nums; }
+
+/* all-games ticker: which game each event is */
+.tk-game { font-family: var(--display); font-weight: 700; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 5px; border: 1px solid var(--header-rule); color: var(--nav-off); border-radius: 2px; }
+
+/* Player page breakdowns: rounds under each result, seasons, formats, hero record, best wins */
+.nowrap { white-space: nowrap; }
+.ps-table tbody td { height: 38px; }
+.ps-table td.num.ps-year { text-align: left; }
+.ps-meets { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 16px; }
+.ps-meets td .meta { font-size: 13px; }
+/* results: a hidden rounds row under each result, opened by the record toggle (no JS) */
+.res-table tbody tr:nth-child(even) td { background: none; }
+.res-table tbody tr:nth-child(even of :not(.res-rounds)) td { background: var(--stripe); }
+.res-table tbody tr.row-win td { background: var(--row-win); }
+.res-table tr.res-rounds { display: none; }
+.res-table tr:has(.rd-toggle[open]) + tr.res-rounds { display: table-row; }
+.res-table tr.res-rounds > td { height: auto; padding: 0 14px 12px; background: var(--table) !important; box-shadow: none !important; }
+.res-table tr:has(.rd-toggle[open]) td { background: var(--table); }
+.rd-toggle summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 2px; font-variant-numeric: tabular-nums; }
+.rd-toggle summary::-webkit-details-marker { display: none; }
+.rd-toggle summary::after { content: ""; width: 0; height: 0; border: 4px solid transparent; border-top-color: currentColor; margin-top: 4px; }
+.rd-toggle[open] summary { background: var(--sel-bg); color: var(--sel-fg); border-color: var(--sel-bg); }
+.rd-toggle[open] summary::after { border-top-color: transparent; border-bottom-color: currentColor; margin: 0 0 4px; }
+.rd-toggle summary:hover { border-color: var(--fg); }
+.rounds { list-style: none; margin: 0; padding: 4px 0 0; display: grid; }
+.rounds li { display: grid; grid-template-columns: 112px minmax(0, 1.2fr) minmax(0, 1fr) 24px; align-items: center; gap: 12px; min-height: 36px; border-top: 1px solid var(--rule); }
+.rounds li:first-child { border-top: 0; }
+.rd-label { font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); white-space: nowrap; }
+.rd-opp { min-width: 0; }
+.rd-hero .hero-chip { font-weight: 500; }
+.rd-out { font-family: var(--display); font-size: 17px; text-align: center; }
+.rd-label .show-sm { display: none; }
+.rd-W { color: var(--up); } .rd-L { color: var(--accent); } .rd-D { color: var(--slate); }
+@media (max-width: 600px) {
+  .rounds li { grid-template-columns: 76px minmax(0, 1fr) 20px; gap: 2px 8px; padding: 6px 0; }
+  .rd-hero { grid-column: 2; grid-row: 2; font-size: 13px; }
+  .rd-out { grid-column: 3; grid-row: 1; }
+  .rd-label { font-size: 13px; }
+  .rd-label .show-sm { display: inline; }
+  .rounds li { grid-template-columns: 44px minmax(0, 1fr) 20px; }
+  /* the results table scrolls sideways; keep the rounds list inside the screen */
+  .rounds { max-width: calc(100vw - 54px); position: sticky; left: 10px; }
+  .ps-meets { grid-template-columns: minmax(0, 1fr); }
+  td .rd-hero .hero-chip, .rd-hero .hero-chip { min-width: 0; }
+}
+.ps-meets th, .ps-table th { white-space: nowrap; }
+
+/* nationals by season: winning heroes that year */
+.season-heroes { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 12px; }

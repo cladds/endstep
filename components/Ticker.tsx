@@ -31,7 +31,11 @@ export default async function Ticker({ games, active }: { games: string[]; activ
   );
 }
 
+const GAME: Record<string, string> = { fab: "FaB", ptcg: "Pokémon", mtg: "Magic" };
+
 function Strip({ s, today }: { s: TickerScope; today: string }) {
+  // the all-games strip names the game, so a Pokémon regional doesn't read as a FaB event
+  const tag = (game: string) => (s.scope === "all" ? <span className="tk-game">{GAME[game] ?? game}</span> : null);
   const where = (e: { city: string | null; country: string | null }) => [e.city, e.country].filter(Boolean).join(", ");
   return (
     <div className={`ticker ticker-${s.scope.replace(/[^a-z0-9]/g, "")}`} aria-label="Events now and next">
@@ -41,6 +45,7 @@ function Strip({ s, today }: { s: TickerScope; today: string }) {
           return (
             <li key={e.id} className="tk-item tk-live">
               <span className="tk-label tk-label-live"><span className="tk-blink" aria-hidden="true" />Live</span>
+              {tag(e.game_id)}
               <Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link>
               {day && <span className="tk-meta">Day {day}</span>}
               {e.country && <span className="tk-meta"><Flag code={e.country} size={14} /> {where(e)}</span>}
@@ -50,6 +55,7 @@ function Strip({ s, today }: { s: TickerScope; today: string }) {
         {!s.live.length && s.next && (
           <li className="tk-item">
             <span className="tk-label">Next</span>
+            {tag(s.next.game_id)}
             <Link href={`/${s.next.game_id}/events/${s.next.slug}`}>{s.next.name}</Link>
             <Countdown start={s.next.start_date} initial={countdownText(s.next.start_date, today)} />
           </li>
@@ -57,6 +63,7 @@ function Strip({ s, today }: { s: TickerScope; today: string }) {
         {s.last.map(({ event: e, winner: w }) => (
           <li key={e.id} className="tk-item">
             <span className="tk-label">Last</span>
+            {tag(e.game_id)}
             <Link href={`/${e.game_id}/events/${e.slug}`}>{e.name}</Link>
             {w.player && <Link className="tk-winner" href={`/players/${w.player.slug}`}><Flag code={w.player.country} size={14} /> {w.player.name}</Link>}
             {w.hero && <span className="tk-meta">{w.hero.name}</span>}

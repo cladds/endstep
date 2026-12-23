@@ -29,7 +29,9 @@ export async function matchesFor(supabase: SupabaseClient, playerId: string, vs?
   q = vs
     ? q.or(`and(player_a.eq.${playerId},player_b.eq.${vs}),and(player_a.eq.${vs},player_b.eq.${playerId})`)
     : q.or(`player_a.eq.${playerId},player_b.eq.${playerId}`);
-  const { data } = await q.limit(3000);
+  // throw rather than return [], so a failed read never gets cached as "no matches"
+  const { data, error } = await q.limit(3000);
+  if (error) throw new Error(`matches: ${error.message}`);
   return ((data ?? []) as unknown as Match[]).sort((a, b) =>
     (b.events.start_date ?? "").localeCompare(a.events.start_date ?? "") || (b.round ?? 0) - (a.round ?? 0));
 }

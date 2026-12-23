@@ -18,6 +18,13 @@ import { badgesFor } from "@/lib/badges";
 import { matchesFor, rivals, side, record } from "@/lib/h2h";
 import { thisYear } from "@/lib/wrapped";
 import { fmtDate } from "@/lib/format";
+import Flag from "@/components/Flag";
+import HeroFace from "@/components/HeroFace";
+import { storedFaceBySlug } from "@/lib/art";
+import { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
+import { chunk, finishFromMatches, formatSplit, heroRecord, opponentIds, ratedMeets, roundsByEvent, seasonLines } from "@/lib/player-stats";
+
+const TWO_DAY = new Set(["calling", "pro_tour", "world_championship", "nationals"]);
 
 export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -50,7 +57,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
   const { data: rows } = await supabase
     .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, archetypes(id, slug, name, game_id, cards(printings)), events!inner(slug, name, start_date, tier, game_id, deleted_at, prize_payouts, tiers(label), formats(label))")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, archetypes(id, slug, name, game_id, cards(printings)), events!inner(id, slug, name, start_date, tier, game_id, deleted_at, prize_payouts, tiers(label), formats(label))")
     .eq("player_id", p.id)
     .is("deleted_at", null)
     .is("events.deleted_at", null);
@@ -107,6 +114,36 @@ export default async function PlayerPage({ params }: { params: Params }) {
   for (const h of hist ?? []) histBy.set(h.game_id, [...(histBy.get(h.game_id) ?? []), h]);
   const ratingGame = [...histBy.entries()].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? null;
   const trend = ratingGame ? sparkSeries(histBy.get(ratingGame)!) : [];
+  // breakdowns from rows already loaded; the only extra read is current ratings for opponents
+  const rounds = roundsByEvent(matches, p.id, new Map(results.map((r) => [r.events.slug, r.placement])));
+  const vsHeroes = heroRecord(matches, p.id);
+  const lite = results.map((r) => ({ placement: r.placement, prize: prizeFor(r.prize_usd, r.placement, r.events.prize_payouts), events: r.events }));
+  const formats = formatSplit(lite, matches, p.id);
+  const seasons = seasonLines(lite, matches, p.id, ratingGame ? histBy.get(ratingGame) : []);
+  const matchGames = [...new Set(matches.map((m) => m.events.game_id))].filter((g) => gameConfig(g).matches);
+  const oppIds = matchGames.length ? opponentIds(matches, p.id) : [];
+  // one read of listed ratings, 250 ids a request (longer .in() lists break Node fetch)
+  const ratingRows = oppIds.length ? await safe(async () => (await Promise.all(chunk(oppIds, 250).map(async (ids) =>
+    (await supabase.from("player_ratings").select("game_id, player_id, rating").in("game_id", matchGames).in("player_id", ids)
+      .gte("matches", MIN_MATCHES).lte("rd", MAX_RD)).data ?? []))).flat(), [] as any[], "opponent ratings") : [];
+  const oppRating = new Map<string, number>(ratingRows.map((r: any) => [`${r.game_id}/${r.player_id}`, Number(r.rating)]));
+  const meets = ratedMeets(matches.filter((m) => matchGames.includes(m.events.game_id)), p.id, oppRating);
+  const heroCell = (game: string, h: { slug: string; name: string }) => (
+    <Link href={`/${game}/archetypes/${h.slug}`} className="hero-chip">
+      <HeroFace hero={{ name: h.name, slug: h.slug, image_url: storedFaceBySlug(game, h.slug, 24) }} size={24} /><span>{h.name}</span>
+    </Link>
+  );
+  // no placing but matches (Callings and Showdowns publish Day 2 standings only): the event's last Swiss
+  // round tells Day 1 from a full run. Only those events, one row each, and only when there are any.
+  const unplaced = results.filter((r) => r.placement == null && !r.placement_label && rounds.has(r.events.slug)).map((r) => r.events.id);
+  const lastSwiss = new Map<string, number>();
+  if (unplaced.length) {
+    const rows = await safe(async () => (await supabase.from("events").select("id, last:matches(round)").in("id", unplaced)
+      .eq("last.stage", "swiss").is("last.deleted_at", null)
+      .order("round", { referencedTable: "last", ascending: false }).limit(1, { referencedTable: "last" })).data ?? [], [] as any[], "last swiss rounds");
+    for (const e of rows) if (e.last?.[0]?.round != null) lastSwiss.set(e.id, e.last[0].round);
+  }
+  const pctCell = (pct: number | null) => <td className="num">{pct != null ? `${pct}%` : ""}</td>;
   const majorWins = results.filter((r) => r.placement === 1 && gameConfig(r.events.game_id).major.tiers.includes(r.events.tier));
   const currentTeam = (teamRows ?? []).find((t: any) => !t.left_on)?.teams as { slug: string; name: string } | null | undefined;
 
@@ -156,6 +193,45 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
         <DidYouKnow scope="player" id={p.id} />
 
+        {seasons.length > 1 && (
+          <>
+            <h2>Seasons</h2>
+            <div className="table-wrap"><table className="ps-table">
+              <thead><tr><th>Year</th><th className="num">Events</th><th className="num">Top 8s</th><th className="num">Wins</th>{matches.length > 0 && <th className="num hide-sm">Matches</th>}<th className="num">Winnings</th>{ratingGame && <th className="num">Rating</th>}</tr></thead>
+              <tbody>{seasons.map((y) => (
+                <tr key={y.year}>
+                  <td className="num ps-year">{y.year}</td>
+                  <td className="num">{y.events}</td>
+                  <td className="num">{y.tops}</td>
+                  <td className="num">{y.wins}</td>
+                  {matches.length > 0 && <td className="num meta hide-sm">{y.text}</td>}
+                  <td className="num">{y.winnings > 0 ? money(y.winnings) : ""}</td>
+                  {ratingGame && <td className="num">{y.rating ?? ""}</td>}
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </>
+        )}
+
+        {formats.length > 1 && (
+          <>
+            <h2>Formats</h2>
+            <div className="table-wrap"><table className="ps-table">
+              <thead><tr><th>Format</th><th className="num">Events</th><th className="num">Top 8s</th><th className="num">Wins</th>{matches.length > 0 && <th className="num hide-sm">Matches</th>}{matches.length > 0 && <th className="num">Match win %</th>}</tr></thead>
+              <tbody>{formats.map((f) => (
+                <tr key={`${f.game}/${f.label}`}>
+                  <td>{f.label}{new Set(formats.map((x) => x.game)).size > 1 && <span className="meta"> · {gameConfig(f.game).name}</span>}</td>
+                  <td className="num">{f.events}</td>
+                  <td className="num">{f.tops}</td>
+                  <td className="num">{f.wins}</td>
+                  {matches.length > 0 && <td className="num meta hide-sm">{f.text}</td>}
+                  {matches.length > 0 && pctCell(f.pct)}
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </>
+        )}
+
         {matches.length > 0 && (
           <>
             <h2>Match record</h2>
@@ -165,57 +241,120 @@ export default async function PlayerPage({ params }: { params: Params }) {
             </p>
             {rivalList.length > 0 && (
               <div className="table-wrap"><table>
-                <thead><tr><th>Most played opponents</th><th>Record</th><th>Last met</th><th></th></tr></thead>
+                <thead><tr><th>Most played opponents</th><th>Record</th><th className="hide-sm">Last met</th><th></th></tr></thead>
                 <tbody>{rivalList.map((r) => (
                   <tr key={r.id}>
                     <td><Link href={`/players/${r.slug}`}>{r.name}</Link></td>
-                    <td>{r.w}-{r.l}{r.d ? `-${r.d}` : ""}</td>
-                    <td className="meta">{fmtDate(r.last)}</td>
-                    <td><Link href={`/players/${p.slug}/vs/${r.slug}`}>Head to head</Link></td>
+                    <td className="nowrap">{r.w}-{r.l}{r.d ? `-${r.d}` : ""}</td>
+                    <td className="meta nowrap hide-sm">{fmtDate(r.last)}</td>
+                    <td className="nowrap"><Link href={`/players/${p.slug}/vs/${r.slug}`}>Head to head</Link></td>
                   </tr>
                 ))}</tbody>
               </table></div>
             )}
+            {(meets.wins.length > 0 || meets.losses.length > 0) && (
+              <div className="ps-meets">
+                {([["Best wins", meets.wins], ["Toughest losses", meets.losses]] as const).map(([title, list]) => list.length > 0 && (
+                  <div className="table-wrap" key={title}><table>
+                    <thead><tr><th>{title}</th><th className="num">Rating</th><th>Event</th></tr></thead>
+                    <tbody>{list.map((x) => (
+                      <tr key={x.oppId}>
+                        <td><Flag code={x.opp.country} /> <Link href={`/players/${x.opp.slug}`}>{x.opp.name}</Link></td>
+                        <td className="num">{Math.round(x.rating)}</td>
+                        <td><Link href={`/${x.event.game_id}/events/${x.event.slug}`}>{x.event.name}</Link><br /><span className="meta nowrap">{fmtDate(x.event.start_date)}</span></td>
+                      </tr>
+                    ))}</tbody>
+                  </table></div>
+                ))}
+              </div>
+            )}
             <details className="panel">
               <summary>All matches ({matches.length})</summary>
               <div className="table-wrap"><table>
-                <thead><tr><th>Date</th><th>Event</th><th>Round</th><th>Opponent</th><th>Their {unitFor(unitGames).toLowerCase()}</th><th></th></tr></thead>
+                <thead><tr><th>Date</th><th>Event</th><th className="hide-sm">Round</th><th>Opponent</th><th className="hide-sm">Their {unitFor(unitGames).toLowerCase()}</th><th></th></tr></thead>
                 <tbody>{matches.map((m, i) => {
                   const s = mine[i];
                   return (
                     <tr key={m.id}>
-                      <td className="meta">{fmtDate(m.events.start_date)}</td>
+                      <td className="meta nowrap">{fmtDate(m.events.start_date)}</td>
                       <td><Link href={`/${m.events.game_id}/events/${m.events.slug}`}>{m.events.name}</Link></td>
-                      <td className="meta">{m.stage === "top_cut" ? "Top cut" : `R${m.round}`}</td>
+                      <td className="meta hide-sm">{m.stage === "top_cut" ? "Top cut" : `R${m.round}`}</td>
                       <td>{s.opp ? <Link href={`/players/${p.slug}/vs/${s.opp.slug}`}>{s.opp.name}</Link> : "-"}</td>
-                      <td className="meta">{s.oppHero?.name}</td>
+                      <td className="meta hide-sm">{s.oppHero?.name}</td>
                       <td><strong className={s.outcome === "W" ? "legal-legal" : s.outcome === "L" ? "legal-banned" : "meta"}>{s.outcome}</strong></td>
                     </tr>
                   );
                 })}</tbody>
               </table></div>
             </details>
+
+            {vsHeroes.length > 0 && (() => {
+              const unit = unitFor(matches.map((m) => m.events.game_id)).toLowerCase();
+              const rows = (list: typeof vsHeroes) => list.map((h) => (
+                <tr key={`${h.game}/${h.hero.slug}`}>
+                  <td>{heroCell(h.game, h.hero)}</td>
+                  <td className="num hide-sm">{h.n}</td>
+                  <td className="num">{h.w}-{h.l}{h.d ? `-${h.d}` : ""}</td>
+                  {pctCell(h.pct)}
+                </tr>
+              ));
+              const head = <thead><tr><th>Opponent {unit}</th><th className="num hide-sm">Played</th><th className="num">Record</th><th className="num">Win %</th></tr></thead>;
+              return (
+                <>
+                  <h2>Against each {unit}</h2>
+                  <div className="table-wrap"><table className="ps-table">{head}<tbody>{rows(vsHeroes.slice(0, 12))}</tbody></table></div>
+                  {vsHeroes.length > 12 && (
+                    <details className="panel">
+                      <summary>{vsHeroes.length - 12} more</summary>
+                      <div className="table-wrap"><table className="ps-table">{head}<tbody>{rows(vsHeroes.slice(12))}</tbody></table></div>
+                    </details>
+                  )}
+                </>
+              );
+            })()}
           </>
         )}
 
         <h2 id="results">Results</h2>
         <div className="table-wrap">
-          <table>
+          <table className="res-table">
             <thead><tr><th className="hide-sm">Date</th><th>Event</th><th>Place</th><th>{unitFor(unitGames)}</th><th>Record</th><th>Deck</th></tr></thead>
             <tbody>
-              {results.map((r) => (
+              {results.map((r) => {
+                const rs = rounds.get(r.events.slug) ?? [];
+                const fin = r.placement == null ? finishFromMatches(rs, lastSwiss.get(r.events.id)) : null;
+                // no placing: the matches are the record (stored wins/losses for these rows can be off);
+                // "Day 1" only where there is a Day 2 to miss
+                const rec = fin ? fin.record : r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : "";
+                const day1 = fin?.day1 && TWO_DAY.has(r.events.tier);
+                return [
                 <tr key={r.id} className={r.placement === 1 ? "row-win" : undefined}>
                   <td className="meta hide-sm">{fmtDate(r.events.start_date)}</td>
                   <td>
                     <Link href={`/${r.events.game_id}/events/${r.events.slug}`}>{r.events.name}</Link>
                     <br /><span className="meta">{r.events.tiers?.label ?? r.events.tier}{r.events.formats?.label ? ` · ${r.events.formats.label}` : ""}</span>
                   </td>
-                  <td><strong>{placementLabel(r.placement, r.placement_label)}</strong></td>
+                  <td className="nowrap">{fin && !r.placement_label ? <span className="meta">{day1 ? "Day 1" : "-"}</span> : <strong>{placementLabel(r.placement, r.placement_label)}</strong>}</td>
                   <td>{r.archetypes && <Link href={`/${r.archetypes.game_id}/archetypes/${r.archetypes.slug}`}>{r.archetypes.name}</Link>}</td>
-                  <td>{r.wins != null ? `${r.wins}-${r.losses ?? 0}${r.draws ? `-${r.draws}` : ""}` : ""}</td>
+                  <td className="nowrap">{rs.length ? <details className="rd-toggle"><summary title="Rounds">{rec || "Rounds"}</summary></details> : rec}</td>
                   <td>{r.has_deck ? <Link href={`/${r.events.game_id}/decks/${r.id}`}>Decklist</Link> : r.decklist_url && <a href={r.decklist_url} target="_blank" rel="noopener nofollow">Official list</a>}</td>
-                </tr>
-              ))}
+                </tr>,
+                rs.length > 0 && (
+                  <tr key={`${r.id}-rounds`} className="res-rounds">
+                    <td colSpan={6}>
+                      <ol className="rounds">{rs.map((x) => (
+                        <li key={x.id}>
+                          <span className="rd-label"><span className="hide-sm">{x.label}</span><span className="show-sm">{x.short}</span></span>
+                          <span className="rd-opp">{x.opp ? <><Flag code={x.opp.country} /> <Link href={`/players/${x.opp.slug}`}>{x.opp.name}</Link></> : "-"}</span>
+                          <span className="rd-hero">{x.oppHero && heroCell(r.events.game_id, x.oppHero)}</span>
+                          <b className={`rd-out rd-${x.outcome}`}>{x.outcome}</b>
+                        </li>
+                      ))}</ol>
+                    </td>
+                  </tr>
+                ),
+                ];
+              })}
             </tbody>
           </table>
         </div>

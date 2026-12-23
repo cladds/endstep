@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useUser, isStaffRole } from "@/components/useUser";
 import { gameConfig } from "@/lib/games";
 
@@ -9,14 +10,26 @@ export type NavGame = { id: string; name: string; archetype_label: string; is_ac
 const SHORT: Record<string, string> = { fab: "Flesh and Blood", ptcg: "Pokémon", mtg: "Magic" };
 const plural = (label: string) => (label === "Hero" ? "Heroes" : label === "Leader" ? "Leaders" : label === "Deck" ? "Archetypes" : `${label}s`);
 
-// Game switcher plus the per-game nav. The current game comes from the first URL segment;
-// pages outside a game (home, players, teams) default to the first active game.
+// Game switcher plus the per-game nav. The current game comes from the URL. Pages that cover
+// every game (home, calendar, news, search) say "All games" and link to each game; pages that
+// belong to no one game (players, teams) keep the game you were last browsing.
+const ALL = new Set(["", "events", "news", "search", "about"]);
+const LAST = "endstep-last-game";
 export default function GameNav({ games }: { games: NavGame[] }) {
   const path = usePathname();
   const staff = isStaffRole(useUser().role);
-  const seg = path.split("/")[1];
-  const fromPath = games.find((g) => g.id === seg);
-  const current = fromPath ?? games.find((g) => g.is_active) ?? games[0];
+  const [seg, sub] = path.split("/").slice(1);
+  // /news/fab is Flesh and Blood news; /news alone is every game
+  const fromPath = games.find((g) => g.id === seg) ?? (seg === "news" ? games.find((g) => g.id === sub) : undefined);
+  const all = !fromPath && ALL.has(seg ?? "");
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      if (fromPath?.is_active) localStorage.setItem(LAST, fromPath.id);
+      else setLast(localStorage.getItem(LAST));
+    } catch {}
+  }, [fromPath]);
+  const current = fromPath ?? games.find((g) => g.id === last && g.is_active) ?? games.find((g) => g.is_active) ?? games[0];
   const g = current?.id ?? "fab";
   // main row: the six things people come for; everything else is grouped under More
   const links: [string, string][] = [
@@ -31,6 +44,28 @@ export default function GameNav({ games }: { games: NavGame[] }) {
     ["Follow", [[`/${g}/watch`, "Watch"], [`/news/${g}`, "News"]]],
     ...(staff ? ([["Staff", [["/moderation", "Review queue"], ["/stats", "Site stats"]]]] as [string, [string, string][]][]) : []),
   ];
+
+  const live = games.filter((x) => x.is_active);
+  if (all) return (
+    <>
+      <details className="game-switch">
+        <summary aria-label="Switch game">All games</summary>
+        <ul>
+          {live.map((x) => (
+            <li key={x.id}>
+              <Link href={`/${x.id}`} onClick={(e) => (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open")}>{x.name}</Link>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <nav className="main-nav">
+        {live.map((x) => <Link key={x.id} href={`/${x.id}`}>{SHORT[x.id] ?? x.name}</Link>)}
+        <Link href="/events" className={seg === "events" ? "on" : undefined}>Calendar</Link>
+        <Link href="/news" className={seg === "news" ? "on" : undefined}>News</Link>
+        <Link href="/teams">Teams</Link>
+      </nav>
+    </>
+  );
 
   return (
     <>

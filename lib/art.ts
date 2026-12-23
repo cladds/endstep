@@ -46,3 +46,16 @@ export function heroScan(hero: { image_url?: string | null; cards?: { printings?
   const p = canonicalPrinting(hero?.cards?.printings ?? null);
   return p?.image_url ?? hero?.image_url ?? null;
 }
+
+let bySlug: Map<string, ArtEntry> | null = null;
+/**
+ * Stored face crop by archetype slug, for heroes loaded without card printings (opponents in match
+ * rows). Crops are keyed `fab/<archetype slug>`, so this costs no database read. Null without one.
+ */
+export function storedFaceBySlug(game: string, slug: string | null | undefined, size: number): string | null {
+  const b = base();
+  if (!b || !slug) return null;
+  bySlug ??= new Map(Object.values((manifest as ArtManifest).faces).map((e) => [e.k, e]));
+  const e = bySlug.get(`${game}/${slug}`);
+  return e ? `${b}/${e.k}-${e.h}-${size <= 48 ? 96 : 192}.webp` : null;
+}
