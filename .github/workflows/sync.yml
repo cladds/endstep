@@ -12,10 +12,11 @@ on:
     - cron: "35 */3 * * *"  # news headlines
     - cron: "20 */2 * * *"  # results-announce: "X won Y" posts to Discord (live games only)
     - cron: "0 9 * * *"     # fab-imports: Discord list of FaB majors still missing results or rounds
+    - cron: "0 6 * * *"     # fab-prices: Cardmarket price guide (rebuilt overnight CET)
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Jobs to run (space separated): cards pokemon-cards limitless sync-magicgg videos news digest results-announce fab-imports refresh-summaries refresh-matchups refresh-facts"
+        description: "Jobs to run (space separated): cards pokemon-cards limitless sync-magicgg videos news digest results-announce fab-imports fab-prices refresh-summaries refresh-matchups refresh-facts"
         required: true
         default: "limitless videos"
 
@@ -56,6 +57,7 @@ jobs:
             "35 */3 * * *") jobs="news" ;;
             "20 */2 * * *") jobs="results-announce" ;;
             "0 9 * * *")   jobs="fab-imports" ;;
+            "0 6 * * *")   jobs="fab-prices" ;;
             "")            jobs="$INPUT" ;;
             *) echo "unknown schedule: $SCHEDULE"; exit 1 ;;
           esac
