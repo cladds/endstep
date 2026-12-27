@@ -2,11 +2,12 @@
 // page waits for a full render. This waits for the new deploy, then visits the pages people land on:
 // game hubs and their main pages, then the heroes, events and players those pages link to.
 //
-//   node scripts/warm/warm.mjs [sha]     (WARM_BASE, default https://endstep.wiki; WARM_MAX pages, default 250)
+//   node scripts/warm/warm.mjs [sha]     (WARM_BASE, default https://endstep.wiki; WARM_MAX pages, default 150)
 //
-// Two requests at a time, so the database (Supabase free tier, 500 MB RAM) sees a trickle, not a burst.
+// One request at a time with a pause, so the database sees a trickle, not a burst. A slow or failed
+// page means the database is busy: back off before the next one.
 const BASE = process.env.WARM_BASE ?? "https://endstep.wiki";
-const MAX = Number(process.env.WARM_MAX ?? 250);
+const MAX = Number(process.env.WARM_MAX ?? 150);
 const sha = process.argv[2];
 const UA = "EndstepCacheWarm/1.0 (+https://endstep.wiki)";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +26,8 @@ async function get(path) {
 // wait for the deploy built from this commit (up to 20 minutes)
 if (sha) {
   for (let i = 0; ; i++) {
-    const live = (await get("/version")).body.trim();
+    // query string skips Cloudflare's cached copy, which otherwise shows the old commit for an hour
+    const live = (await get(`/version?t=${Date.now()}`)).body.trim();
     if (live && sha.startsWith(live)) break;
     if (i >= 80) { console.log(`deploy for ${sha} not live after 20 minutes (live: ${live || "?"}), warming anyway`); break; }
     await sleep(15000);
@@ -50,8 +52,9 @@ async function worker() {
     else if (r.ms > 3000) { slow++; console.log(`slow ${r.ms}ms ${path}`); }
     // follow links from the hubs and list pages only, so the crawl stays on the busiest pages
     if (core.includes(path)) for (const l of links(r.body)) if (!seen.has(l)) queue.push(l);
+    await sleep(r.status !== 200 || r.ms > 3000 ? 5000 : 500);
   }
 }
 const t0 = Date.now();
-await Promise.all([worker(), worker()]);
+await worker();
 console.log(`warmed ${done} pages in ${Math.round((Date.now() - t0) / 1000)}s: ${slow} slow, ${failed} failed`);
