@@ -58,7 +58,8 @@ async function build(part: number): Promise<MetadataRoute.Sitemap> {
   if (part === 1) {
     // players with results in a live game (player_game_stats has no FK to embed, so join here)
     const [stats, players] = await Promise.all([
-      paged<{ player_id: string }>((a, b) => db().from("player_game_stats").select("player_id").in("game_id", games).order("game_id").order("player_id").range(a, b) as any),
+      // only players worth a search result (a top 8 or 3+ results); the rest stay reachable but unlisted and noindex
+      paged<{ player_id: string }>((a, b) => db().from("player_game_stats").select("player_id").in("game_id", games).or("top8s.gt.0,results.gte.3").order("game_id").order("player_id").range(a, b) as any),
       all<{ id: string; slug: string; updated_at: string }>("players", "id, slug, updated_at"),
     ]);
     const ids = new Set(stats.map((r) => r.player_id));

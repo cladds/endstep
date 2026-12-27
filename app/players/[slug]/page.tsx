@@ -45,7 +45,8 @@ export async function generateMetadata({ params }: { params: Params }) {
   const bits = [s.wins ? `${s.wins} ${s.wins === 1 ? "win" : "wins"}` : null, s.top8s ? `${s.top8s} top 8${s.top8s === 1 ? "" : "s"}` : null, Number(s.winnings) > 0 ? `${money(Number(s.winnings))} in winnings` : null].filter(Boolean);
   const description = `${s.name}${s.country ? ` (${countryName(s.country)})` : ""}: ${gameNames ? `${gameNames} tournament` : "Tournament"} results${bits.length ? `, ${bits.join(", ")}` : ""}. ${unitFor(gameIds, true)} played, decklists and event history.`;
   return { title: s.name, description, alternates: { canonical: `/players/${slug}` }, openGraph: { title: s.name, description, type: "profile" },
-    ...(gameIds.length ? {} : { robots: { index: false } }) };
+    // thin profiles (one or two results, no top 8) stay out of search: matches the sitemap rule
+    ...(gameIds.length && (s.top8s > 0 || s.results >= 3) ? {} : { robots: { index: false, follow: true } }) };
 }
 
 export default async function PlayerPage({ params }: { params: Params }) {
