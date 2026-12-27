@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // broad matcher costs credits on every page view even when it returns early.
 // AI-training and SEO-tool crawlers: refused outright on the big page sets (players, cards, decks,
 // events), so a bot that ignores robots.txt never reaches a server render. Search engines pass.
-const BLOCKED = /GPTBot|ClaudeBot|anthropic-ai|CCBot|Bytespider|meta-externalagent|Amazonbot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|ImagesiftBot|Timpibot|Diffbot|cohere-ai|SeekportBot|serpstatbot|omgili/i;
+const BLOCKED = /GPTBot|ClaudeBot|anthropic-ai|CCBot|Bytespider|meta-externalagent|Amazonbot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|ImagesiftBot|Timpibot|Diffbot|cohere-ai|SeekportBot|serpstatbot|omgili|YandexBot|Baiduspider|Sogou|MojeekBot/i;
 
 export async function middleware(req: NextRequest) {
   if (BLOCKED.test(req.headers.get("user-agent") ?? "")) return new NextResponse("Crawling not allowed. See /robots.txt", { status: 403 });
