@@ -7,6 +7,7 @@ import { cardImage } from "@/lib/cards";
 import { GAMES, gameConfig, cap } from "@/lib/games";
 import { fmtDate, fmtDay, fmtNum } from "@/lib/format";
 import { archetypeShare, latestWinners, safe, type GameStats } from "@/lib/summary";
+import { seasonYears } from "@/lib/season-data";
 
 // Premier tiers per game: these feed "latest champion" on the game hub and homepage.
 export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entries(GAMES).map(([id, c]) => [id, c.major.tiers]));
@@ -30,6 +31,8 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
     // events per format in the same 90 days, for the format table (indexed on game and date)
     supabase.from("events").select("format").eq("game_id", GAME).is("deleted_at", null).gte("start_date", since).lte("start_date", today).limit(2000),
   ]);
+  // latest season with majors, for the season hub link
+  const season = (await safe(() => seasonYears(GAME), [] as number[], "season years"))[0];
   const shareIds = [...new Set(share.filter((r) => r.archetype_id && r.top8s > 0).map((r) => r.archetype_id!))];
   const { data: shareHeroes } = shareIds.length ? await supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", shareIds) : { data: [] };
   const heroById = new Map((shareHeroes ?? []).map((h) => [h.id, h]));
@@ -199,7 +202,7 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
           ) : (
             <p className="meta">No events yet. <Link href="/edit/event/new">Add the first one.</Link></p>
           )}
-          <p><Link href={`/${GAME}/events`}>All events &rarr;</Link></p>
+          <p><Link href={`/${GAME}/events`}>All events &rarr;</Link>{season && <> · <Link href={`/${GAME}/${season}`}>{season} season &rarr;</Link></>}</p>
         </div>
 
         <aside>

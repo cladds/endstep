@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { cardHref } from "@/lib/cards";
+import { seasonYears } from "@/lib/season-data";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki";
 
@@ -91,9 +92,11 @@ async function build(part: number): Promise<MetadataRoute.Sitemap> {
       .eq("placement", 1).is("deleted_at", null).eq("game_id", t.game_id).eq("events.tier", t.id);
     return count ? [`/${t.game_id}/series/${t.id}`] : [];
   }))).flat();
-  const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/teams", "/events", "/about", "/news", "/news/fab", "/news/ptcg", "/fab/ratings"]
+  const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/teams", "/events", "/about", "/news", "/news/fab", "/news/ptcg", "/fab/ratings", "/fab/daily", "/fab/daily/deepcut", "/fab/daily/card", "/fab/daily/art", "/fab/daily/champion"]
     .map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.8 }));
-  const portals = [...series, ...games.flatMap((g) => [`/${g}/records`, `/${g}/players`])].map((p) => ({ url: `${SITE}${p}`, changeFrequency: "weekly" as const, priority: 0.7 }));
+  // season hubs and their Top 20, one per year with majors
+  const seasons = (await Promise.all(games.map(async (g) => (await seasonYears(g).catch(() => [] as number[])).flatMap((y) => [`/${g}/${y}`, `/${g}/${y}/top-20`])))).flat();
+  const portals = [...series, ...seasons, ...games.flatMap((g) => [`/${g}/records`, `/${g}/players`])].map((p) => ({ url: `${SITE}${p}`, changeFrequency: "weekly" as const, priority: 0.7 }));
   return [
     ...fixed,
     ...portals,

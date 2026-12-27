@@ -16,6 +16,8 @@ export type GameConfig = {
   notices?: string[];
   /** round-by-round match data exists, so ratings and matchups have something to show */
   matches?: boolean;
+  /** Endstep Daily guessing game at /<game>/daily */
+  daily?: boolean;
 };
 
 export const GAMES: Record<string, GameConfig> = {
@@ -29,6 +31,7 @@ export const GAMES: Record<string, GameConfig> = {
     ],
     intro: "Callings, Battle Hardened, Pro Tours, Nationals and Worlds, back to 2019.",
     matches: true,
+    daily: true,
   },
   ptcg: {
     name: "Pokémon TCG", unit: "deck", units: "decks",

@@ -22,6 +22,8 @@ import Flag from "@/components/Flag";
 import HeroFace from "@/components/HeroFace";
 import { storedFaceBySlug } from "@/lib/art";
 import { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
+import CareerStory from "@/components/CareerStory";
+import { careerStory } from "@/lib/career";
 import { chunk, finishFromMatches, formatSplit, heroRecord, opponentIds, ratedMeets, roundsByEvent, seasonLines } from "@/lib/player-stats";
 
 const TWO_DAY = new Set(["calling", "pro_tour", "world_championship", "nationals"]);
@@ -58,7 +60,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
 
   const { data: rows } = await supabase
     .from("results")
-    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, archetypes(id, slug, name, game_id, cards(printings)), events!inner(id, slug, name, start_date, tier, game_id, deleted_at, prize_payouts, tiers(label), formats(label))")
+    .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, archetypes(id, slug, name, game_id, cards(printings)), events!inner(id, slug, name, start_date, tier, game_id, deleted_at, prize_payouts, player_count, tiers(label), formats(label))")
     .eq("player_id", p.id)
     .is("deleted_at", null)
     .is("events.deleted_at", null);
@@ -146,6 +148,13 @@ export default async function PlayerPage({ params }: { params: Params }) {
   }
   const pctCell = (pct: number | null) => <td className="num">{pct != null ? `${pct}%` : ""}</td>;
   const majorWins = results.filter((r) => r.placement === 1 && gameConfig(r.events.game_id).major.tiers.includes(r.events.tier));
+  // generated opener for notable players (3+ major top 8s or a major win), from rows already loaded
+  const story = careerStory({
+    name: p.name, slug: p.slug, today: new Date().toISOString().slice(0, 10),
+    major: (g) => gameConfig(g).major.tiers,
+    results: results.map((r) => ({ placement: r.placement, hero: r.archetypes, event: r.events })),
+    rivals: rivalList,
+  });
   const currentTeam = (teamRows ?? []).find((t: any) => !t.left_on)?.teams as { slug: string; name: string } | null | undefined;
 
   const ld = (
@@ -174,6 +183,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
             <PlayerClaimBits playerId={p.id} slug={p.slug} claimedBy={p.claimed_by} />
           </>} />
         <ClaimPendingNote playerId={p.id} claimedBy={p.claimed_by} />
+        {story && <CareerStory story={story} />}
 
         <div className="stats">
           <div className={wins ? "stat stat-gold" : "stat"}><span className="stat-num">{wins}</span><span className="label">Wins</span></div>

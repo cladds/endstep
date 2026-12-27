@@ -39,9 +39,10 @@ export default function GameNav({ games }: { games: NavGame[] }) {
     ...(gameConfig(g).matches ? ([[`/${g}/ratings`, "Ratings"]] as [string, string][]) : []),
   ];
   const groups: [string, [string, string][]][] = [
-    ["Stats", [...(gameConfig(g).matches ? ([[`/${g}/matchups`, "Matchups"]] as [string, string][]) : []), [`/${g}/records`, "Records"], [`/${g}/champions`, "Champions"], [`/${g}/facts`, "Facts"]]],
+    ["Stats", [...(gameConfig(g).matches ? ([[`/${g}/matchups`, "Matchups"]] as [string, string][]) : []), [`/${g}/records`, "Records"], [`/${g}/champions`, "Champions"], ...(g === "fab" ? ([[`/${g}/2026`, "2026 season"], [`/${g}/2026/top-20`, "Top 20 of 2026"]] as [string, string][]) : []), [`/${g}/facts`, "Facts"]]],
     ["Browse", [[`/${g}/cards`, "Cards"], [`/${g}/sets`, "Sets"], ["/teams", "Teams"], ["/events", "Calendar"]]],
     ["Follow", [[`/${g}/watch`, "Watch"], [`/news/${g}`, "News"]]],
+    ...(gameConfig(g).daily ? ([["Play", [[`/${g}/daily`, "Daily"]]]] as [string, [string, string][]][]) : []),
     ...(staff ? ([["Staff", [["/moderation", "Review queue"], ["/stats", "Site stats"]]]] as [string, [string, string][]][]) : []),
   ];
 

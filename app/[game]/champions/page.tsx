@@ -6,6 +6,8 @@ import { JsonLd, crumbs } from "@/lib/seo";
 import { fmtDate } from "@/lib/format";
 import Flag from "@/components/Flag";
 import HeroFace from "@/components/HeroFace";
+import { seasonYears } from "@/lib/season-data";
+import { safe } from "@/lib/summary";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -20,6 +22,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   const { game } = await params;
   const c = gameConfig(game);
   const SECTIONS = c.champions;
+  const years = await safe(() => seasonYears(game), [] as number[], "season years");
   const supabase = supabasePublic();
   const out: any[] = [];
   // events first, then each one's top two (results_event_placement), rather than every result joined to its event
@@ -49,6 +52,7 @@ export default async function Champions({ params }: { params: Promise<{ game: st
       <JsonLd data={crumbs([[c.name, `/${game}`], ["Champions", `/${game}/champions`]])} />
       <h1>Roll of honour</h1>
       <p className="meta">Missing a champion? <Link href="/edit/result/new">Add the result</Link>.</p>
+      {years.length > 0 && <p className="meta">By season: {years.map((y, i) => <span key={y}>{i > 0 && " · "}<Link href={`/${game}/${y}`}>{y}</Link></span>)}</p>}
       <nav className="chips">{SECTIONS.map((s) => <a key={s.tier} href={`#${s.tier}`} className="chip">{s.label}</a>)}</nav>
       {SECTIONS.map((s) => {
         const list = rows.filter((e) => e.event.tier === s.tier);
