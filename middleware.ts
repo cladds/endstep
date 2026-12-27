@@ -11,7 +11,10 @@ import { NextResponse, type NextRequest } from "next/server";
 const BLOCKED = /GPTBot|ClaudeBot|anthropic-ai|CCBot|Bytespider|meta-externalagent|Amazonbot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|ImagesiftBot|Timpibot|Diffbot|cohere-ai|SeekportBot|serpstatbot|omgili|YandexBot|Baiduspider|Sogou|MojeekBot/i;
 
 export async function middleware(req: NextRequest) {
-  if (BLOCKED.test(req.headers.get("user-agent") ?? "")) return new NextResponse("Crawling not allowed. See /robots.txt", { status: 403 });
+  const ua = req.headers.get("user-agent") ?? "";
+  if (BLOCKED.test(ua)) return new NextResponse("Crawling not allowed. See /robots.txt", { status: 403 });
+  // who still gets through, for the credit budget (read with: netlify logs --source edge-functions)
+  console.log(`ua ${(ua.match(/[A-Za-z-]*bot|crawler|spider|slurp|HeadlessChrome|python|curl|Go-http|node-fetch|axios/i)?.[0] ?? (ua ? "browser" : "none")).toLowerCase()} ${req.nextUrl.pathname.split("/").slice(0, 3).join("/")}`);
   if (!/^\/(edit|moderation|stats)|\/claim$|\/import$/.test(req.nextUrl.pathname)) return NextResponse.next();
   let res = NextResponse.next({ request: req });
   // signed-out visitors (most traffic, all crawlers) have no session to refresh
