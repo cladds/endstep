@@ -12,6 +12,7 @@ import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 import { fmtDate, fmtNum } from "@/lib/format";
 import HeroFace from "@/components/HeroFace";
+import { PRICE_CREDIT, cardPrice, fmtEur, type PriceRow } from "@/lib/prices";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -66,12 +67,17 @@ export default async function CardPage({ params }: { params: Params }) {
   const { game, slug } = await params;
   const { supabase, card, siblings } = await load(game, slug);
   if (!card) notFound();
-  const [{ data: formats }, { data: usage }, { data: decks }, { data: sets }] = await Promise.all([
+  const [{ data: formats }, { data: usage }, { data: decks }, { data: sets }, { data: priceRows }] = await Promise.all([
     supabase.from("formats").select("id, label").eq("game_id", game),
     supabase.rpc("card_usage", { g: game, cid: card.id }),
     supabase.rpc("card_decks", { g: game, cid: card.id, n: 15 }),
     supabase.from("sets").select("id, name").eq("game_id", game),
+    // Cardmarket prices (FaB only). Errors (table not there yet) leave data null: no price shown
+    game === "fab"
+      ? supabase.from("cardmarket_prices").select("*").eq("game_id", game).eq("card_id", card.id)
+      : Promise.resolve({ data: null }),
   ]);
+  const prices = cardPrice((priceRows ?? []) as PriceRow[]);
   const setName = new Map((sets ?? []).map((s) => [s.id, s.name]));
   const fmtLabel = new Map((formats ?? []).map((f) => [f.id, f.label]));
   const printings: any[] = card.printings ?? [];
@@ -176,7 +182,9 @@ export default async function CardPage({ params }: { params: Params }) {
         <aside className="panel buy-box">
           <h3>Buy this card</h3>
           <p><a className="btn" href={`/go?m=tcgplayer&q=${encodeURIComponent(name)}&g=${game}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="tcgplayer">TCGplayer</a></p>
-          <p><a href={`/go?m=cardmarket&q=${encodeURIComponent(card.name)}&g=${game}&from=${from}`} rel="sponsored nofollow noopener" target="_blank" data-umami-event="buy-card" data-umami-event-market="cardmarket">Cardmarket</a></p>
+          {/* TCGplayer is the only buy link for now; Cardmarket prices show as plain text */}
+          {prices.length > 0 && <p>Cardmarket{prices.map((p) => <span key={String(p.foil)} className="cm-price">{p.foil ? "Foil from " : "From "}<strong>{fmtEur(p.eur)}</strong></span>)}</p>}
+          {prices.length > 0 && <p className="meta cm-credit">{PRICE_CREDIT.label}{prices[0].updated_on ? `, ${fmtDate(prices[0].updated_on)}` : ""}. Trend price of the cheapest printing.</p>}
           <p className="meta" style={{ fontSize: 13 }}>Endstep may earn a commission. <Link href="/disclosure">Affiliate links</Link></p>
         </aside>
         {card.legality && Object.keys(card.legality).length > 0 && (
