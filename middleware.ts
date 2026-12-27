@@ -6,7 +6,13 @@ import { NextResponse, type NextRequest } from "next/server";
 // cached at the CDN and reads the session in the browser, where the Supabase client refreshes the
 // token itself. On Netlify middleware is an edge function invocation per matched request, so a
 // broad matcher costs credits on every page view even when it returns early.
+// AI-training and SEO-tool crawlers: refused outright on the big page sets (players, cards, decks,
+// events), so a bot that ignores robots.txt never reaches a server render. Search engines pass.
+const BLOCKED = /GPTBot|ClaudeBot|anthropic-ai|CCBot|Bytespider|meta-externalagent|Amazonbot|AhrefsBot|SemrushBot|MJ12bot|DotBot|BLEXBot|DataForSeoBot|PetalBot|ImagesiftBot|Timpibot|Diffbot|cohere-ai|SeekportBot|serpstatbot|omgili/i;
+
 export async function middleware(req: NextRequest) {
+  if (BLOCKED.test(req.headers.get("user-agent") ?? "")) return new NextResponse("Crawling not allowed. See /robots.txt", { status: 403 });
+  if (!/^\/(edit|moderation|stats)|\/claim$|\/import$/.test(req.nextUrl.pathname)) return NextResponse.next();
   let res = NextResponse.next({ request: req });
   // signed-out visitors (most traffic, all crawlers) have no session to refresh
   if (!req.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return res;
@@ -30,5 +36,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/edit/:path*", "/moderation", "/stats", "/players/:slug/claim", "/:game/events/:slug/import"],
+  matcher: ["/edit/:path*", "/moderation", "/stats", "/:game/events/:slug/import",
+    "/players/:path*", "/:game/cards/:path+", "/:game/decks/:path+", "/:game/events/:path+", "/:game/archetypes/:path+", "/teams/:path+"],
 };
