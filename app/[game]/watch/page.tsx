@@ -3,7 +3,7 @@ import WatchPlayer, { VideoLink } from "@/components/WatchPlayer";
 import { supabasePublic } from "@/lib/supabase/public";
 import { fmtDate } from "@/lib/format";
 
-export const revalidate = 1800;
+export const revalidate = 3600; // 1 hour
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 export const metadata = { title: "Coverage and VODs", description: "Official event coverage, streams and VODs, linked to the results and decklists from each event." };

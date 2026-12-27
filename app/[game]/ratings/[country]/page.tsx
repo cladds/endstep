@@ -1,7 +1,7 @@
 import RatingsBoard, { ratingsMetadata } from "@/components/RatingsBoard";
 
 // country filter as its own path so every view stays cacheable
-export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
+export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 export const dynamicParams = true;
 export function generateStaticParams() { return []; }
 

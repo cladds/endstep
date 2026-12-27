@@ -11,7 +11,7 @@ import { unitFor } from "@/lib/games";
 import Flag from "@/components/Flag";
 import HeroFace from "@/components/HeroFace";
 
-export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
+export const revalidate = 604800; // 7 days: these change only when a new event lands; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 

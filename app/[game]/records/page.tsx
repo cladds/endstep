@@ -9,7 +9,7 @@ import { fmtDate, fmtNum } from "@/lib/format";
 import { gameRecords, gameStats, safe, type RecordBoard } from "@/lib/summary";
 import Flag from "@/components/Flag";
 
-export const revalidate = 21600; // 6h, the sync cadence; edits purge their pages straight away (lib/purge.ts)
+export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
 export const generateStaticParams = async () => [];
 

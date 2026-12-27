@@ -31,6 +31,7 @@ const config: NextConfig = {
       { source: "/players", headers: cdn(3600) },
       { source: "/search", headers: cdn(300) },
       { source: "/sitemap/:id", headers: cdn(86400) },
+      { source: "/players/:slug/vs", headers: cdn(86400) },
     ];
   },
 };
