@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { cardHref } from "@/lib/cards";
 import { seasonYears } from "@/lib/season-data";
+import { must } from "@/lib/must";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://endstep.wiki";
 
@@ -51,7 +52,7 @@ export default async function sitemap({ id }: { id: number | Promise<number> }):
 }
 
 async function build(part: number): Promise<MetadataRoute.Sitemap> {
-  const { data: activeGames } = await db().from("games").select("id").eq("is_active", true);
+  const { data: activeGames } = await must(db().from("games").select("id").eq("is_active", true), "sitemap games");
   const games = (activeGames ?? []).map((g) => g.id);
   // games not launched yet (hidden preview) stay out of the sitemap
   const on = new Set(games);
@@ -82,20 +83,20 @@ async function build(part: number): Promise<MetadataRoute.Sitemap> {
     live<{ game_id: string; id: string }>("sets", "game_id, id", games),
   ]);
   // series portals for tiers with a recorded winner, and a records page per game
-  const { data: tiers } = await db().from("tiers").select("game_id, id").in("game_id", games).neq("id", "other");
+  const { data: tiers } = await must(db().from("tiers").select("game_id, id").in("game_id", games).neq("id", "other"), "sitemap tiers");
   // tiers with a recorded winner come precomputed (game_stats); one count per tier if that read fails
   const { data: won, error: wonErr } = await db().from("game_stats").select("game_id, winner_tiers").in("game_id", games);
   const hasWinner = wonErr ? null : new Set((won ?? []).flatMap((g) => (g.winner_tiers ?? []).map((t: string) => `${g.game_id}/${t}`)));
   const series = (await Promise.all((tiers ?? []).map(async (t) => {
     if (hasWinner) return hasWinner.has(`${t.game_id}/${t.id}`) ? [`/${t.game_id}/series/${t.id}`] : [];
-    const { count } = await db().from("results").select("id, events!inner(game_id, tier)", { count: "exact", head: true })
-      .eq("placement", 1).is("deleted_at", null).eq("game_id", t.game_id).eq("events.tier", t.id);
+    const { count } = await must(db().from("results").select("id, events!inner(game_id, tier)", { count: "exact", head: true })
+      .eq("placement", 1).is("deleted_at", null).eq("game_id", t.game_id).eq("events.tier", t.id), "sitemap winners");
     return count ? [`/${t.game_id}/series/${t.id}`] : [];
   }))).flat();
   const fixed = ["", "/fab", "/fab/events", "/fab/archetypes", "/fab/decks", "/fab/meta", "/fab/matchups", "/fab/champions", "/fab/watch", "/fab/cards", "/fab/sets", "/teams", "/events", "/about", "/news", "/news/fab", "/news/ptcg", "/fab/ratings", "/fab/daily", "/fab/daily/deepcut", "/fab/daily/card", "/fab/daily/art", "/fab/daily/champion"]
     .map((p) => ({ url: `${SITE}${p}`, changeFrequency: "daily" as const, priority: p === "" ? 1 : 0.8 }));
   // season hubs and their Top 20, one per year with majors
-  const seasons = (await Promise.all(games.map(async (g) => (await seasonYears(g).catch(() => [] as number[])).flatMap((y) => [`/${g}/${y}`, `/${g}/${y}/top-20`])))).flat();
+  const seasons = (await Promise.all(games.map(async (g) => (await seasonYears(g)).flatMap((y) => [`/${g}/${y}`, `/${g}/${y}/top-20`])))).flat();
   const portals = [...series, ...seasons, ...games.flatMap((g) => [`/${g}/records`, `/${g}/players`])].map((p) => ({ url: `${SITE}${p}`, changeFrequency: "weekly" as const, priority: 0.7 }));
   return [
     ...fixed,

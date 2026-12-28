@@ -25,6 +25,7 @@ import { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
 import CareerStory from "@/components/CareerStory";
 import { careerStory } from "@/lib/career";
 import { chunk, finishFromMatches, formatSplit, heroRecord, opponentIds, ratedMeets, roundsByEvent, seasonLines } from "@/lib/player-stats";
+import { must } from "@/lib/must";
 
 const TWO_DAY = new Set(["calling", "pro_tour", "world_championship", "nationals"]);
 
@@ -37,11 +38,11 @@ type Params = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = supabasePublic();
-  const { data: s } = await supabase.from("player_stats").select("id, name, country, results, wins, top8s, winnings").eq("slug", slug).maybeSingle();
+  const { data: s } = await must(supabase.from("player_stats").select("id, name, country, results, wins, top8s, winnings").eq("slug", slug).maybeSingle(), "player");
   if (!s) return { title: "Player" };
   // name the games they actually play, most results first (one indexed read by player_id)
-  const { data: played } = await supabase.from("player_game_stats").select("game_id, results").eq("player_id", s.id).order("results", { ascending: false });
-  const live = new Set((await safe(gamesList, [], "games")).filter((g) => g.is_active).map((g) => g.id));
+  const { data: played } = await must(supabase.from("player_game_stats").select("game_id, results").eq("player_id", s.id).order("results", { ascending: false }), "player games");
+  const live = new Set((await gamesList()).filter((g) => g.is_active).map((g) => g.id));
   const gameIds = (played ?? []).map((g) => g.game_id as string).filter((g) => live.has(g));
   const gameNames = gameIds.map((g) => gameConfig(g).name).join(" and ");
   const bits = [s.wins ? `${s.wins} ${s.wins === 1 ? "win" : "wins"}` : null, s.top8s ? `${s.top8s} top 8${s.top8s === 1 ? "" : "s"}` : null, Number(s.winnings) > 0 ? `${money(Number(s.winnings))} in winnings` : null].filter(Boolean);
@@ -55,18 +56,18 @@ export default async function PlayerPage({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = supabasePublic();
 
-  const { data: p } = await supabase.from("players").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: p } = await must(supabase.from("players").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle(), "player");
   if (!p) notFound();
 
-  const { data: rows } = await supabase
+  const { data: rows } = await must(supabase
     .from("results")
     .select("id, placement, placement_label, wins, losses, draws, prize_usd, decklist_url, has_deck:deck->0, archetypes(id, slug, name, game_id, cards(printings)), events!inner(id, slug, name, start_date, tier, game_id, deleted_at, prize_payouts, player_count, tiers(label), formats(label))")
     .eq("player_id", p.id)
     .is("deleted_at", null)
-    .is("events.deleted_at", null);
+    .is("events.deleted_at", null), "player results");
   // hidden preview games (Magic) stay off profiles of players who have live results;
   // a preview-only player still sees their own results, and the page is noindex (see metadata)
-  const live = new Set((await safe(gamesList, [], "games")).filter((g) => g.is_active).map((g) => g.id));
+  const live = new Set((await gamesList()).filter((g) => g.is_active).map((g) => g.id));
   const liveRows = (rows ?? []).filter((r: any) => live.has(r.events.game_id));
   const results: any[] = (liveRows.length ? liveRows : rows ?? []).sort((a: any, b: any) => (b.events.start_date ?? "").localeCompare(a.events.start_date ?? ""));
 

@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import Flag from "@/components/Flag";
 import { matchesFor, rivals } from "@/lib/h2h";
-import { safe } from "@/lib/summary";
 import { fmtDate } from "@/lib/format";
+import { must } from "@/lib/must";
 
 // Compare picker: most played opponents, or search for anyone.
 type Params = Promise<{ slug: string }>;
@@ -12,7 +12,7 @@ type Search = Promise<{ q?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
-  const { data: p } = await supabasePublic().from("players").select("name").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: p } = await must(supabasePublic().from("players").select("name").eq("slug", slug).is("deleted_at", null).maybeSingle(), "player");
   return { title: p ? `Compare ${p.name}` : "Compare", robots: { index: false }, alternates: { canonical: `/players/${slug}/vs` } };
 }
 
@@ -20,13 +20,13 @@ export default async function ComparePick({ params, searchParams }: { params: Pa
   const { slug } = await params;
   const q = ((await searchParams).q ?? "").trim().slice(0, 100);
   const supabase = supabasePublic();
-  const { data: p } = await supabase.from("players").select("id, slug, name, country").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: p } = await must(supabase.from("players").select("id, slug, name, country").eq("slug", slug).is("deleted_at", null).maybeSingle(), "player");
   if (!p) notFound();
 
-  const matches = await safe(() => matchesFor(supabase, p.id), [], "compare matches");
+  const matches = await matchesFor(supabase, p.id);
   const top = rivals(matches, p.id).slice(0, 12);
   const found = q.length >= 2
-    ? (await safe(async () => (await supabase.rpc("search", { q, game: null, n: 20 })).data ?? [], [] as any[], "compare search"))
+    ? ((await must(supabase.rpc("search", { q, game: null, n: 20 }), "compare search")).data ?? [])
       .filter((r: any) => r.kind === "player" && r.url !== `/players/${slug}`).slice(0, 12)
     : [];
 

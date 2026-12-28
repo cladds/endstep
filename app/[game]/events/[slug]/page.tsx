@@ -22,6 +22,7 @@ import HeroFace, { type FaceHero } from "@/components/HeroFace";
 import Flag from "@/components/Flag";
 import { bracketFromMatches, placingGroups } from "@/lib/bracket";
 import { factsFor } from "@/lib/facts-cache";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -32,7 +33,7 @@ type Params = Promise<{ game: string; slug: string }>;
 
 // metadata and page share these: one event, one results read and one summary per render
 const loadEvent = cache(async (game: string, slug: string) =>
-  (await supabasePublic().from("events").select("*, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle()).data);
+  (await must(supabasePublic().from("events").select("*, tiers(label), formats(label)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(), "event")).data);
 // Pages of 1000 (the API's row cap; big events have more). An error throws, so ISR keeps the last good
 // page instead of caching an empty one.
 const loadResults = cache(async (eventId: string) => {
@@ -112,8 +113,8 @@ export default async function EventPage({ params }: { params: Params }) {
 
   // rounds: which rounds exist (cheap), then just the picked round's pairings
   const [{ data: swissLast }, { data: cutRows }] = await Promise.all([
-    supabase.from("matches").select("round").eq("event_id", event.id).eq("stage", "swiss").is("deleted_at", null).not("round", "is", null).order("round", { ascending: false }).limit(1),
-    supabase.from("matches").select(CUT_SELECT).eq("event_id", event.id).eq("stage", "top_cut").is("deleted_at", null).not("round", "is", null).order("round").limit(64),
+    must(supabase.from("matches").select("round").eq("event_id", event.id).eq("stage", "swiss").is("deleted_at", null).not("round", "is", null).order("round", { ascending: false }).limit(1), "event rounds"),
+    must(supabase.from("matches").select(CUT_SELECT).eq("event_id", event.id).eq("stage", "top_cut").is("deleted_at", null).not("round", "is", null).order("round").limit(64), "event top cut"),
   ]);
   const swissMax = swissLast?.[0]?.round ?? 0;
   const cutRounds = [...new Set((cutRows ?? []).map((m: any) => m.round as number))].sort((a, b) => a - b);
@@ -124,8 +125,8 @@ export default async function EventPage({ params }: { params: Params }) {
   // last round server-side; EventRounds loads others (and old ?round= links) in the browser
   const round = rounds[rounds.length - 1];
   const { data: pairings } = round
-    ? await supabase.from("matches").select(ROUND_SELECT).eq("event_id", event.id).eq("round", round.n).is("deleted_at", null)
-      .order("table_no", { ascending: true, nullsFirst: false }).order("id")
+    ? await must(supabase.from("matches").select(ROUND_SELECT).eq("event_id", event.id).eq("round", round.n).is("deleted_at", null)
+      .order("table_no", { ascending: true, nullsFirst: false }).order("id"), "event pairings")
     : { data: [] as any[] };
 
   const { data: vods } = await supabase.from("videos").select("id, title, thumbnail_url").eq("event_id", event.id).is("deleted_at", null).order("published_at");

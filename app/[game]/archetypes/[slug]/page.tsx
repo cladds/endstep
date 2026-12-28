@@ -18,6 +18,7 @@ import { cachedArchetypeShare, safe, type ShareRow } from "@/lib/summary";
 import { buildTrend, minSample, pickMetric, type DailyRow } from "@/lib/meta-series";
 import { cachedDailyRows, cachedFormatChanges, type FormatChange } from "@/lib/meta-trend";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -27,7 +28,7 @@ type Params = Promise<{ game: string; slug: string }>;
 
 // metadata and page share one lookup per render
 const loadArchetype = cache(async (game: string, slug: string) =>
-  (await supabasePublic().from("archetypes").select("*, cards(printings)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle()).data);
+  (await must(supabasePublic().from("archetypes").select("*, cards(printings)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(), "hero")).data);
 
 export async function generateMetadata({ params }: { params: Params }) {
   const { game, slug } = await params;
@@ -62,13 +63,13 @@ export default async function ArchetypePage({ params }: { params: Params }) {
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   const all: any[] = [];
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase
+    const { data } = await must(supabase
       .from("results")
       .select(`id, placement, placement_label, has_deck:deck->0, players(slug, name, country), events!inner(slug, name, start_date, tier, deleted_at, tiers(label))${game === "mtg" ? ", colors" : ""}`)
       .eq("archetype_id", a.id)
       .is("deleted_at", null)
       .is("events.deleted_at", null)
-      .range(off, off + 999);
+      .range(off, off + 999), "hero results");
     all.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }

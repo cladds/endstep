@@ -5,6 +5,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { isMissing } from "@/lib/summary";
 import type { DailyRow } from "@/lib/meta-series";
+import { must } from "@/lib/must";
 
 /** archetype_daily for one game and format, since inclusive (null: all time), optional tiers. Paged. */
 async function dailyRows(game: string, format: string, since: string | null, tiers: string[] | null): Promise<DailyRow[]> {
@@ -53,7 +54,7 @@ async function formatChanges(game: string, format: string | null, since: string,
   } else rows = (data ?? []) as typeof rows;
 
   const ids = [...new Set(rows.flatMap((r) => r.cards ?? []))].slice(0, 200);
-  const { data: cards } = ids.length ? await db.from("cards").select("id, name, printings").eq("game_id", game).in("id", ids) : { data: [] };
+  const { data: cards } = ids.length ? await must(db.from("cards").select("id, name, printings").eq("game_id", game).in("id", ids), "format change cards") : { data: [] };
   const byId = new Map((cards ?? []).map((c: any) => [c.id, { id: c.id, name: c.name, img: cardImage(c.printings) }]));
   return rows.map((r) => ({ ...r, cards: (r.cards ?? []).map((id) => byId.get(id) ?? { id, name: id, img: null }) }));
 }

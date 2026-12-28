@@ -4,6 +4,7 @@ import HeroFace from "@/components/HeroFace";
 import { gameConfig, cap } from "@/lib/games";
 import { ColorPips } from "@/components/Mana";
 import { formatRank } from "@/lib/mtg";
+import { must } from "@/lib/must";
 
 export const revalidate = 3600;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -18,13 +19,13 @@ export default async function Archetypes({ params }: { params: Promise<{ game: s
   const { game } = await params;
   const c = gameConfig(game);
   const supabase = supabasePublic();
-  const { data } = await supabase
+  const { data } = await must(supabase
     .from("archetypes")
     // archetypes.format is Magic's (an archetype belongs to one format); only asked for there
     .select(`id, slug, name, attributes, cards(printings)${game === "mtg" ? ", format" : ""}`)
     .eq("game_id", game)
     .is("deleted_at", null)
-    .order("name");
+    .order("name"), "heroes");
 
   const { data: fmts } = game === "mtg" ? await supabase.from("formats").select("id, label").eq("game_id", game) : { data: [] as { id: string; label: string }[] };
 

@@ -5,6 +5,7 @@ import { GAMES } from "@/lib/games";
 import { JsonLd, SITE, ldPlace } from "@/lib/seo";
 import { fmtDay } from "@/lib/format";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     .select("game_id, slug, name, start_date, end_date, city, country, info_url, tiers(label, sort), formats(label)")
     .is("deleted_at", null).gte("start_date", today).order("start_date").limit(400);
   if (game) q = q.eq("game_id", game);
-  const { data } = await q;
+  const { data } = await must(q, "calendar");
   const all = data ?? [];
   const countries = [...new Set(all.map((e: any) => e.country).filter(Boolean))].sort((a, b) => countryName(a).localeCompare(countryName(b)));
   const events = country ? all.filter((e: any) => e.country === country) : all;

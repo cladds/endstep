@@ -13,6 +13,7 @@ import { TREND_DAYS, cutoffDate, rankMoves, ranksFrom, sparkSeries } from "@/lib
 export { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
 import { MIN_MATCHES, MAX_RD } from "@/lib/ratings-bar";
 import { fmtDate } from "@/lib/format";
+import { must } from "@/lib/must";
 const SHOWN = 100;
 const TILES = 24;
 
@@ -115,7 +116,7 @@ function Move({ n }: { n: number | null | undefined }) {
 
 export default async function RatingsBoard({ game, country }: { game: string; country?: string }) {
   const c = gameConfig(game);
-  const { data: g } = await db().from("games").select("id").eq("id", game).maybeSingle();
+  const { data: g } = await must(db().from("games").select("id").eq("id", game).maybeSingle(), "game");
   if (!g) notFound();
   const cc = country?.toUpperCase();
   if (cc && !/^[A-Z]{2}$/.test(cc)) notFound();

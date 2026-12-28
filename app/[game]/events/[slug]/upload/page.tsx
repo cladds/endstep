@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import UploadForm from "./UploadForm";
 import { commitUpload, previewUpload } from "./actions";
+import { must } from "@/lib/must";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Upload standings", robots: { index: false } };
@@ -19,7 +20,7 @@ export default async function UploadPage({ params }: { params: Params }) {
   if (!user) redirect("/login");
 
   const [{ data: event }, { data: g }, { data: me }] = await Promise.all([
-    supabase.from("events").select("id, name").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(),
+    must(supabase.from("events").select("id, name").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(), "event"),
     supabase.from("games").select("archetype_label").eq("id", game).maybeSingle(),
     supabase.from("profiles").select("role").eq("id", user.id).single(),
   ]);

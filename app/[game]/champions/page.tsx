@@ -8,6 +8,7 @@ import Flag from "@/components/Flag";
 import HeroFace from "@/components/HeroFace";
 import { seasonYears } from "@/lib/season-data";
 import { safe } from "@/lib/summary";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -27,11 +28,11 @@ export default async function Champions({ params }: { params: Promise<{ game: st
   const out: any[] = [];
   // events first, then each one's top two (results_event_placement), rather than every result joined to its event
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("events")
+    const { data } = await must(supabase.from("events")
       .select("id, slug, name, start_date, tier, game_id, formats(label), results!inner(id, placement, has_deck:deck->0, players(slug, name, country), archetypes(slug, name, cards(printings)))")
       .eq("game_id", game).is("deleted_at", null).in("tier", SECTIONS.map((s) => s.tier))
       .in("results.placement", [1, 2]).is("results.deleted_at", null)
-      .order("start_date", { ascending: false }).order("id").range(off, off + 999);
+      .order("start_date", { ascending: false }).order("id").range(off, off + 999), "champions");
     for (const { results, ...events } of (data ?? []) as any[]) for (const r of results ?? []) out.push({ ...r, events });
     if (!data || data.length < 1000) break;
   }

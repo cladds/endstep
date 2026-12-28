@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
+import { must } from "@/lib/must";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -15,8 +16,8 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   let hits: Hit[] = [];
   if (term.length >= 2) {
     const [{ data }, { data: off }] = await Promise.all([
-      supabase.rpc("search", { q: term, game: null, n: 50 }),
-      supabase.from("games").select("id").eq("is_active", false),
+      must(supabase.rpc("search", { q: term, game: null, n: 50 }), "search"),
+      must(supabase.from("games").select("id").eq("is_active", false), "hidden games"),
     ]);
     // games not launched yet (hidden preview) stay out of results
     const hidden = new Set((off ?? []).map((g) => g.id));

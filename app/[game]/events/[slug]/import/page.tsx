@@ -4,6 +4,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import ImportForm from "./ImportForm";
 import { commitImport, previewImport } from "./actions";
 import { gameConfig, cap } from "@/lib/games";
+import { must } from "@/lib/must";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Import results" };
@@ -16,8 +17,8 @@ export default async function ImportPage({ params }: { params: Params }) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: event } = await supabase
-    .from("events").select("id, name").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: event } = await must(supabase
+    .from("events").select("id, name").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(), "event");
   if (!event) notFound();
 
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();

@@ -7,6 +7,7 @@ import { cardImage } from "@/lib/cards";
 import { validYear, wrappedFor } from "@/lib/wrapped";
 import { fmtDate } from "@/lib/format";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 export const revalidate = 604800; // 7 days: these change only when a new event lands; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }) {
   const { slug, year } = await params;
   if (!validYear(year)) return { title: "Wrapped" };
   const supabase = supabasePublic();
-  const { data: p } = await supabase.from("players").select("name").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: p } = await must(supabase.from("players").select("name").eq("slug", slug).is("deleted_at", null).maybeSingle(), "player");
   if (!p) return { title: "Wrapped" };
   const title = `${p.name}: ${year} Wrapped`;
   const description = `${p.name}'s ${year} on Endstep: events played, top 8s, wins, match record and most played.`;

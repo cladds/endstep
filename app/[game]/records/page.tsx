@@ -8,6 +8,7 @@ import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate, fmtNum } from "@/lib/format";
 import { gameRecords, gameStats, safe, type RecordBoard } from "@/lib/summary";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -38,9 +39,9 @@ type Boards = Record<"majorWins" | "majorTops" | "winnings" | "events" | "wins" 
 async function liveBoards(supabase: ReturnType<typeof db>, game: string, ev: Map<string, Ev>, majorTiers: string[]): Promise<{ boards: Boards; results: number }> {
   const base = () => supabase.from("results").select("player_id, event_id, placement, prize_usd, archetype_id, events!inner(game_id, deleted_at)", { count: "exact" })
     .is("deleted_at", null).eq("game_id", game).is("events.deleted_at", null).order("id");
-  const first = await base().range(0, 999);
+  const first = await must(base().range(0, 999), "record results");
   const total = first.count ?? 0;
-  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => base().range((i + 1) * 1000, (i + 2) * 1000 - 1)));
+  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => must(base().range((i + 1) * 1000, (i + 2) * 1000 - 1), "record results")));
   const results = [first, ...rest].flatMap((r) => (r.data ?? []) as unknown as Res[]);
 
   const major = new Set(majorTiers);
@@ -78,14 +79,14 @@ export default async function Records({ params }: { params: Params }) {
   const { game } = await params;
   const c = gameConfig(game);
   const supabase = db();
-  const { data: g } = await supabase.from("games").select("id").eq("id", game).maybeSingle();
+  const { data: g } = await must(supabase.from("games").select("id").eq("id", game).maybeSingle(), "game");
   if (!g) notFound();
 
   const events: Ev[] = [];
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("events")
+    const { data } = await must(supabase.from("events")
       .select("id, slug, name, start_date, tier, player_count, country, prize_payouts, tiers(label)")
-      .eq("game_id", game).is("deleted_at", null).order("id").range(off, off + 999);
+      .eq("game_id", game).is("deleted_at", null).order("id").range(off, off + 999), "record events");
     events.push(...((data ?? []) as any[]));
     if (!data || data.length < 1000) break;
   }
@@ -93,7 +94,7 @@ export default async function Records({ params }: { params: Params }) {
 
   // boards from the precomputed player summaries (one small read); the live tally only before they exist
   const empty: Boards = { majorWins: [], majorTops: [], winnings: [], events: [], wins: [], heroes: [] };
-  const rec = await safe(() => gameRecords(supabase, game, c.major.tiers, N), null, "records");
+  const rec = await gameRecords(supabase, game, c.major.tiers, N);
   let boards: Boards = empty, resultCount = 0;
   if (rec) {
     const zero = { events: 0, wins: 0, majorWins: 0, majorTops: 0, winnings: 0, heroes: 0 };
@@ -102,11 +103,11 @@ export default async function Records({ params }: { params: Params }) {
       events: pick("events", "events"), wins: pick("wins", "wins"), heroes: pick("archetypes", "heroes") };
     resultCount = (await safe(() => gameStats(supabase, game), null, "game stats"))?.results ?? 0;
   } else {
-    const live = await safe(() => liveBoards(supabase, game, ev, c.major.tiers), null, "records live");
-    if (live) { boards = live.boards; resultCount = live.results; }
+    const live = await liveBoards(supabase, game, ev, c.major.tiers);
+    boards = live.boards; resultCount = live.results;
   }
   const ids = [...new Set(Object.values(boards).flat().map((p) => p.id))];
-  const { data: ps } = ids.length ? await supabase.from("players").select("id, slug, name, country").in("id", ids) : { data: [] };
+  const { data: ps } = ids.length ? await must(supabase.from("players").select("id, slug, name, country").in("id", ids), "record players") : { data: [] };
   const who = new Map((ps ?? []).map((p) => [p.id, p]));
   const biggest = events.filter((e) => e.player_count && !/\(/.test(e.name)).sort((a, b) => b.player_count! - a.player_count!).slice(0, N);
 

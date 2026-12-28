@@ -5,6 +5,7 @@ import { supabasePublic } from "@/lib/supabase/public";
 import { gameConfig } from "@/lib/games";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import HeroFace from "@/components/HeroFace";
+import { must } from "@/lib/must";
 
 // reads searchParams (format, period), so it renders per request; next.config.ts lets the CDN cache
 // each URL for an hour, and the slow matchup RPC is cached across requests here
@@ -43,11 +44,11 @@ export default async function Matchups({ params, searchParams }: { params: Param
   const sp = await searchParams;
   const g = gameConfig(game);
   const supabase = supabasePublic();
-  const { data: gameRow } = await supabase.from("games").select("id").eq("id", game).maybeSingle();
+  const { data: gameRow } = await must(supabase.from("games").select("id").eq("id", game).maybeSingle(), "game");
   if (!gameRow) notFound();
 
-  const { data: formats } = await supabase.from("formats").select("id, label").eq("game_id", game);
-  const { data: used } = await supabase.from("events").select("format").eq("game_id", game).not("player_count", "is", null).not("format", "is", null).limit(5000);
+  const { data: formats } = await must(supabase.from("formats").select("id, label").eq("game_id", game), "formats");
+  const { data: used } = await must(supabase.from("events").select("format").eq("game_id", game).not("player_count", "is", null).not("format", "is", null).limit(5000), "matchup formats");
   const counts = new Map<string, number>();
   for (const e of used ?? []) counts.set(e.format, (counts.get(e.format) ?? 0) + 1);
   const fmts = (formats ?? []).filter((f) => counts.has(f.id) && f.id !== "other").sort((a, b) => counts.get(b.id)! - counts.get(a.id)!);
@@ -55,14 +56,13 @@ export default async function Matchups({ params, searchParams }: { params: Param
   const period = PERIODS.find((p) => p[0] === sp.period) ?? PERIODS[2];
   const since = period[2] ? new Date(Date.now() - period[2] * 864e5).toISOString().slice(0, 10) : null;
 
-  let error: Error | null = null;
-  const cells = await matchupCells(game, format ?? null, since).catch((e: Error) => { error = e; return []; });
+  const cells = await matchupCells(game, format ?? null, since);
 
   // heroes with the most matches in this slice
   const played = new Map<string, number>();
   for (const c of cells) played.set(c.x, (played.get(c.x) ?? 0) + c.wins + c.losses + c.draws);
   const ids = [...played].sort((a, b) => b[1] - a[1]).slice(0, HEROES).map(([id]) => id);
-  const { data: heroes } = ids.length ? await supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", ids) : { data: [] };
+  const { data: heroes } = ids.length ? await must(supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", ids), "matchup heroes") : { data: [] };
   const hero = new Map((heroes ?? []).map((h) => [h.id, h]));
   const at = new Map(cells.map((c) => [`${c.x}:${c.y}`, c]));
   const overall = (id: string) => {
@@ -101,8 +101,7 @@ export default async function Matchups({ params, searchParams }: { params: Param
         {PERIODS.map(([id, label]) => <Link key={id} href={href({ period: id })} className={id === period[0] ? "chip on" : "chip"}>{label}</Link>)}
       </div></div>
 
-      {error && <p className="meta">Matchup data is not available yet.</p>}
-      {!error && ids.length < 2 && <p className="meta">Not enough matches on record for this format and period yet. Try a longer period.</p>}
+      {ids.length < 2 && <p className="meta">Not enough matches on record for this format and period yet. Try a longer period.</p>}
       {ids.length >= 2 && (
         <div className="table-wrap">
           <table className="matchups">

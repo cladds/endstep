@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { cardImage } from "@/lib/cards";
 import { flag, money } from "@/lib/country";
 import { C, Frame, OG_CACHE, OG_SIZE, art, fit, ogFonts } from "@/lib/og";
+import { must } from "@/lib/must";
 
 export const runtime = "nodejs";
 // rendered once a day at most; the CDN serves it (OG_CACHE) in between
@@ -17,7 +18,7 @@ export const alt = "Player record on Endstep";
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const { data: s } = await supabase.from("player_stats").select("name, country, results, wins, top8s, winnings, main_archetype_id").eq("slug", slug).maybeSingle();
+  const { data: s } = await must(supabase.from("player_stats").select("name, country, results, wins, top8s, winnings, main_archetype_id").eq("slug", slug).maybeSingle(), "player");
   const { data: main } = s?.main_archetype_id
     ? await supabase.from("archetypes").select("name, cards(printings)").eq("id", s.main_archetype_id).maybeSingle()
     : { data: null };

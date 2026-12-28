@@ -13,6 +13,7 @@ import { gameConfig } from "@/lib/games";
 import { fmtDate, fmtNum } from "@/lib/format";
 import HeroFace from "@/components/HeroFace";
 import { PRICE_CREDIT, cardPrice, fmtEur, type PriceRow } from "@/lib/prices";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -27,14 +28,14 @@ const load = cache(async (game: string, slug: string) => {
   let card: any = null, siblings: any[] = [];
   if (game === "fab") {
     const base = slug.replace(/-(red|yellow|blue)$/, "");
-    const { data } = await supabase.from("cards").select("*").eq("game_id", game).ilike("name", base.split("-").join("%")).limit(30);
+    const { data } = await must(supabase.from("cards").select("*").eq("game_id", game).ilike("name", base.split("-").join("%")).limit(30), "card");
     siblings = (data ?? []).filter((c) => cardSlug(game, { ...c, pitch: null }) === base).sort((a, b) => (a.pitch ?? 0) - (b.pitch ?? 0));
     card = siblings.find((c) => cardSlug(game, c) === slug) ?? null;
   } else if (game === "mtg") {
     // Magic ids are Scryfall oracle ids (uuids): the slug starts with the whole id
     const id = slug.slice(0, 36);
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
-      const { data } = await supabase.from("cards").select("*").eq("game_id", game).eq("id", id).maybeSingle();
+      const { data } = await must(supabase.from("cards").select("*").eq("game_id", game).eq("id", id).maybeSingle(), "card");
       card = data;
     }
   } else {
@@ -44,7 +45,7 @@ const load = cache(async (game: string, slug: string) => {
     const [set, local = ""] = [id.slice(0, id.indexOf("-")), id.slice(id.indexOf("-") + 1)];
     const up = local.toUpperCase();
     const ids = [...new Set([id, `${set}-${up}`, `${set}-${up.replace(/[A-Z]$/, (c) => c.toLowerCase())}`, id.toUpperCase()])];
-    const { data } = await supabase.from("cards").select("*").eq("game_id", game).in("id", ids).limit(1);
+    const { data } = await must(supabase.from("cards").select("*").eq("game_id", game).in("id", ids).limit(1), "card");
     card = data?.[0] ?? null;
   }
   return { supabase, card, siblings };
@@ -68,10 +69,10 @@ export default async function CardPage({ params }: { params: Params }) {
   const { supabase, card, siblings } = await load(game, slug);
   if (!card) notFound();
   const [{ data: formats }, { data: usage }, { data: decks }, { data: sets }, { data: priceRows }] = await Promise.all([
-    supabase.from("formats").select("id, label").eq("game_id", game),
-    supabase.rpc("card_usage", { g: game, cid: card.id }),
-    supabase.rpc("card_decks", { g: game, cid: card.id, n: 15 }),
-    supabase.from("sets").select("id, name").eq("game_id", game),
+    must(supabase.from("formats").select("id, label").eq("game_id", game), "formats"),
+    must(supabase.rpc("card_usage", { g: game, cid: card.id }), "card usage"),
+    must(supabase.rpc("card_decks", { g: game, cid: card.id, n: 15 }), "card decks"),
+    must(supabase.from("sets").select("id, name").eq("game_id", game), "sets"),
     // Cardmarket prices (FaB only). Errors (table not there yet) leave data null: no price shown
     game === "fab"
       ? supabase.from("cardmarket_prices").select("*").eq("game_id", game).eq("card_id", card.id)

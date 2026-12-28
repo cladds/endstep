@@ -5,6 +5,7 @@ import { gameConfig } from "@/lib/games";
 import { placementLabel } from "@/lib/types";
 import { C, art } from "@/lib/og";
 import { fmtDate } from "@/lib/format";
+import { must } from "@/lib/must";
 
 // "Levia, Shadowborn Abomination" -> "Levia" in the tight spots
 export const short = (n?: string | null) => (n ?? "").split(",")[0];
@@ -12,9 +13,9 @@ export const short = (n?: string | null) => (n ?? "").split(",")[0];
 export async function eventTop8(game: string, slug: string, artWidth = 360) {
   const c = gameConfig(game);
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const { data: e } = await supabase.from("events").select("id, name, start_date, player_count, city, country, tiers(label)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: e } = await must(supabase.from("events").select("id, name, start_date, player_count, city, country, tiers(label)").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(), "event");
   const { data: rows } = e
-    ? await supabase.from("results").select("placement, placement_label, players(name), archetypes(name, cards(printings))").eq("event_id", e.id).is("deleted_at", null).lte("placement", 8).order("placement").limit(8)
+    ? await must(supabase.from("results").select("placement, placement_label, players(name), archetypes(name, cards(printings))").eq("event_id", e.id).is("deleted_at", null).lte("placement", 8).order("placement").limit(8), "event results")
     : { data: [] };
   const top = ((rows ?? []) as any[]).map((r) => ({
     place: placementLabel(r.placement, r.placement_label),

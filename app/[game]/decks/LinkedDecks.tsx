@@ -4,11 +4,11 @@ import { gameConfig } from "@/lib/games";
 import { supabasePublic } from "@/lib/supabase/public";
 import { placementLabel } from "@/lib/types";
 import { heroScan } from "@/lib/art";
-import { safe } from "@/lib/summary";
 import HeroFace from "@/components/HeroFace";
 import Flag from "@/components/Flag";
 import { fmtDate, fmtNum } from "@/lib/format";
 import AutoSubmitForm from "@/components/AutoSubmitForm";
+import { must } from "@/lib/must";
 
 // Decklists for games whose lists live on another site (Pokémon on Limitless): we only store the link,
 // so this lists top cut finishes that have one and links out. Events first (indexed on game and date),
@@ -49,7 +49,7 @@ const load = unstable_cache(async (game: string, format: string, tier: string, h
 
   // one art read for the distinct decks on the page, cut down to the scan URL so the cache entry stays small
   const ids = [...new Set((rows ?? []).map((r: any) => r.archetype_id).filter(Boolean))];
-  const { data: arts } = ids.length ? await supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", ids) : { data: [] };
+  const { data: arts } = ids.length ? await must(supabase.from("archetypes").select("id, slug, name, cards(printings)").in("id", ids), "linked decks heroes") : { data: [] };
   const deck = new Map((arts ?? []).map((a: any) => [a.id, { id: a.id, slug: a.slug, name: a.name, image_url: heroScan(a) }]));
 
   const by = new Map<string, Row[]>();
@@ -67,9 +67,9 @@ export default async function LinkedDecks({ game, sp, host }: { game: string; sp
   const q = sp.q?.trim().replace(/[%_,()]/g, "") ?? "";
 
   const [heroes, formats, tiers] = await Promise.all([
-    safe(async () => (await supabase.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("name")).data ?? [], [], "decks archetypes"),
-    safe(async () => (await supabase.from("formats").select("id, label").eq("game_id", game).order("label")).data ?? [], [], "decks formats"),
-    safe(async () => (await supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort")).data ?? [], [], "decks tiers"),
+    must(supabase.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("name"), "decks archetypes").then((r) => r.data ?? []),
+    must(supabase.from("formats").select("id, label").eq("game_id", game).order("label"), "decks formats").then((r) => r.data ?? []),
+    must(supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"), "decks tiers").then((r) => r.data ?? []),
   ]);
   const hero = heroes.find((h) => h.slug === sp.hero);
   const format = formats.find((f) => f.id === sp.format)?.id;
@@ -78,10 +78,7 @@ export default async function LinkedDecks({ game, sp, host }: { game: string; sp
   const top = sp.top === "1" ? 1 : 8;
   const filtered = !!(hero || format || tier || top === 1 || q);
 
-  const failedResult = { events: [] as Ev[], hasOlder: false, failed: true };
-  const { events, hasOlder, failed } = await safe(
-    async () => ({ ...(await load(game, format ?? "", tier ?? "", hero?.id ?? "", top, q, page)), failed: false }),
-    failedResult, "linked decks");
+  const { events, hasOlder } = await load(game, format ?? "", tier ?? "", hero?.id ?? "", top, q, page);
 
   const href = (over: Partial<Search>) => {
     const u = new URLSearchParams(Object.entries({ hero: hero?.slug, format, tier, top: top === 1 ? "1" : undefined, q, ...over }).filter(([, v]) => v) as [string, string][]);
@@ -167,8 +164,7 @@ export default async function LinkedDecks({ game, sp, host }: { game: string; sp
         </section>
       ))}
 
-      {!events.length && <p className="meta">{failed ? "Couldn't load decklists just now. Try again in a minute."
-        : hasOlder ? "None in these events. Older ones may have some." : "No decklists match these filters."}</p>}
+      {!events.length && <p className="meta">{hasOlder ? "None in these events. Older ones may have some." : "No decklists match these filters."}</p>}
 
       {(page > 1 || hasOlder) && (
         <nav className="pager">

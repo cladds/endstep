@@ -8,6 +8,7 @@ import { JsonLd, SITE, crumbs, ldPlace } from "@/lib/seo";
 import { fmtDate, fmtNum } from "@/lib/format";
 import Flag from "@/components/Flag";
 import HeroFace from "@/components/HeroFace";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -23,16 +24,16 @@ const short = (label: string) => label.replace(/^The /, "");
 // metadata and page share one load per render
 const load = cache(async (game: string, tier: string) => {
   const supabase = db();
-  const { data: t } = await supabase.from("tiers").select("id, label").eq("game_id", game).eq("id", tier).maybeSingle();
+  const { data: t } = await must(supabase.from("tiers").select("id, label").eq("game_id", game).eq("id", tier).maybeSingle(), "tier");
   if (!t) return null;
   // each event with its winner embedded (results_event_placement), not every winner joined to its event
   const events: any[] = [], winners: any[] = [];
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("events")
+    const { data } = await must(supabase.from("events")
       .select("id, slug, name, start_date, city, country, player_count, formats(label), results(id, event_id, has_deck:deck->0, players(slug, name, country), archetypes(slug, name, cards(printings)))")
       .eq("game_id", game).eq("tier", tier).is("deleted_at", null)
       .eq("results.placement", 1).is("results.deleted_at", null)
-      .order("start_date", { ascending: false, nullsFirst: false }).order("id").range(off, off + 999);
+      .order("start_date", { ascending: false, nullsFirst: false }).order("id").range(off, off + 999), "series events");
     for (const { results, ...e } of (data ?? []) as any[]) {
       events.push(e);
       if (results?.[0]) winners.push(results[0]);

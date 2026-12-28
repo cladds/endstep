@@ -17,6 +17,7 @@ import { fmtDate } from "@/lib/format";
 import { groupDeck, manaCurve, deckColors, colorName, type CardInfo } from "@/lib/mtg";
 import { ColorPips } from "@/components/Mana";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 export const revalidate = 604800; // 7 days: these change only when a new event lands; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -31,12 +32,12 @@ const PITCH: Record<number, string> = { 1: "pitch-red", 2: "pitch-yellow", 3: "p
 // metadata and page share one read per render
 const load = cache(async (id: string) => {
   const supabase = supabasePublic();
-  const { data } = await supabase
+  const { data } = await must(supabase
     .from("results")
     .select("*, players(slug, name, country), archetypes(slug, name, game_id, cards(printings)), events(slug, name, start_date, game_id, formats(label))")
     .eq("id", id)
     .is("deleted_at", null)
-    .maybeSingle();
+    .maybeSingle(), "deck");
   return { supabase, r: data as any };
 });
 
@@ -60,7 +61,7 @@ export default async function DeckPage({ params }: { params: Params }) {
 
   const ids = [...new Set(deck.flatMap((s) => s.cards.map((c) => c.card_id)).filter(Boolean))] as string[];
   const { data: cards } = ids.length
-    ? await supabase.from("cards").select(`id, name, pitch, cost, type_text, types, printings${game === "mtg" ? ", attributes" : ""}`).eq("game_id", game).in("id", ids)
+    ? await must(supabase.from("cards").select(`id, name, pitch, cost, type_text, types, printings${game === "mtg" ? ", attributes" : ""}`).eq("game_id", game).in("id", ids), "deck cards")
     : { data: [] as any[] };
   const byId = new Map((cards ?? []).map((c: any) => [c.id, c]));
   const printing = (l: Line) => {

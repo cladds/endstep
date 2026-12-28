@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { must } from "@/lib/must";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Claim your profile", robots: { index: false } };
@@ -49,7 +50,7 @@ export default async function Claim({ params, searchParams }: { params: Params; 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=/players/${slug}/claim`);
 
-  const { data: p } = await supabase.from("players").select("id, slug, name, gem_id, claimed_by").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: p } = await must(supabase.from("players").select("id, slug, name, gem_id, claimed_by").eq("slug", slug).is("deleted_at", null).maybeSingle(), "player");
   if (!p) notFound();
   const { data: games } = await supabase.from("results").select("events!inner(game_id)").eq("player_id", p.id).is("deleted_at", null).limit(500);
   const played = new Set((games ?? []).map((g: any) => g.events.game_id));

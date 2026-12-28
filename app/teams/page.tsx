@@ -2,17 +2,18 @@ import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import {countryName } from "@/lib/country";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 export const revalidate = 900;
 export const metadata = { title: "TCG teams and testing groups", description: "Rosters for TCG teams and testing groups, and the top 8s their players made while on the team." };
 
 export default async function Teams() {
   const supabase = supabasePublic();
-  const { data: teams } = await supabase
+  const { data: teams } = await must(supabase
     .from("teams")
     .select("id, slug, name, short_name, country, logo_url, disbanded_on, team_members(left_on, deleted_at)")
     .is("deleted_at", null)
-    .order("name");
+    .order("name"), "teams");
 
   return (
     <>

@@ -7,6 +7,7 @@ import Flag from "@/components/Flag";
 import { fmtDate, fmtNum } from "@/lib/format";
 import AutoSubmitForm from "@/components/AutoSubmitForm";
 import LinkedDecks from "./LinkedDecks";
+import { must } from "@/lib/must";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -36,12 +37,12 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   const supabase = supabasePublic();
 
   const [{ data: heroes }, { data: formats }, { data: tiers }, { data: withLists }] = await Promise.all([
-    supabase.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("name"),
-    supabase.from("formats").select("id, label").eq("game_id", game).order("label"),
-    supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"),
+    must(supabase.from("archetypes").select("id, slug, name").eq("game_id", game).is("deleted_at", null).order("name"), "deck heroes"),
+    must(supabase.from("formats").select("id, label").eq("game_id", game).order("label"), "formats"),
+    must(supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"), "tiers"),
     // events that have lists, so we only offer format and tier chips that return something
-    supabase.from("events").select("format, tier, results!inner()").eq("game_id", game).is("deleted_at", null)
-      .not("results.deck", "is", null).is("results.deleted_at", null),
+    must(supabase.from("events").select("format, tier, results!inner()").eq("game_id", game).is("deleted_at", null)
+      .not("results.deck", "is", null).is("results.deleted_at", null), "deck filters"),
   ]);
   const hero = heroes?.find((h) => h.slug === sp.hero);
   const format = formats?.find((f) => f.id === sp.format)?.id;
@@ -50,9 +51,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   const top = sp.top === "1" || sp.top === "8" ? Number(sp.top) : null;
   const usedFormats = new Set((withLists ?? []).map((e: any) => e.format));
   const usedTiers = new Set((withLists ?? []).map((e: any) => e.tier));
-  // if that lookup fails (timeout), offer every chip rather than pretend there are no lists
-  const known = withLists != null;
-  let anyLists = !known || withLists.length > 0;
+  const anyLists = (withLists ?? []).length > 0;
   const filtered = !!(hero || format || tier || top || q);
 
   const href = (over: Partial<Search>) => {
@@ -63,7 +62,6 @@ export default async function Decks({ params, searchParams }: { params: Promise<
   // by event: page through events that have matching lists, lists nested in placement order
   let events: any[] = [];
   let hasOlder = false;
-  let failed = false; // a query errored (usually a statement timeout), so say that instead of "no lists"
   // by hero: every matching list, grouped by hero
   let heroGroups: { hero: any; lists: any[]; wins: number }[] = [];
   let otherHeroes: { hero: any; lists: any[]; wins: number }[] = [];
@@ -79,11 +77,10 @@ export default async function Decks({ params, searchParams }: { params: Promise<
     if (top) eq = eq.lte("results.placement", top);
     if (q) eq = eq.ilike("results.players.name", `%${q}%`);
     // no exact count: on this join it runs past the statement timeout. Fetch one extra event to know if there is an older page.
-    const { data, error } = await eq
+    const { data } = await must(eq
       .order("start_date", { ascending: false, nullsFirst: false })
       .order("placement", { referencedTable: "results", ascending: true, nullsFirst: false })
-      .range((page - 1) * EVENTS_PER_PAGE, page * EVENTS_PER_PAGE);
-    failed = !!error;
+      .range((page - 1) * EVENTS_PER_PAGE, page * EVENTS_PER_PAGE), "decks by event");
     events = (data ?? []).slice(0, EVENTS_PER_PAGE);
     hasOlder = (data ?? []).length > EVENTS_PER_PAGE;
   } else {
@@ -99,8 +96,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
       if (tier) rq = rq.eq("tier", tier);
       if (top) rq = rq.lte("results.placement", top);
       if (q) rq = rq.ilike("results.players.name", `%${q}%`);
-      const { data, error } = await rq.order("slug").range(from, from + 999);
-      if (error) { failed = true; break; }
+      const { data } = await must(rq.order("slug").range(from, from + 999), "decks by hero");
       for (const e of data ?? []) for (const r of e.results as any[]) rows.push({ ...r, events: { slug: e.slug, name: e.name, start_date: e.start_date } });
       if ((data ?? []).length < 1000) break;
     }
@@ -120,9 +116,6 @@ export default async function Decks({ params, searchParams }: { params: Promise<
     const art = new Map((arts ?? []).map((a: any) => [a.id, a.cards]));
     heroGroups = heroGroups.map((g) => ({ ...g, hero: { ...g.hero, cards: art.get(g.hero.id) } }));
   }
-
-  // lookup failed and an unfiltered view came back empty: treat it as no lists rather than offer filters for nothing
-  if (!known && !filtered && !failed && !events.length && !heroGroups.length) anyLists = false;
 
   // public vote totals for the lists on this page (event view only)
   const ids = events.flatMap((e) => e.results.map((r: any) => r.id));
@@ -174,8 +167,8 @@ export default async function Decks({ params, searchParams }: { params: Promise<
     </li>
   );
 
-  const shownFormats = (formats ?? []).filter((f) => !known || usedFormats.has(f.id) || f.id === format);
-  const shownTiers = (tiers ?? []).filter((t) => !known || usedTiers.has(t.id) || t.id === tier);
+  const shownFormats = (formats ?? []).filter((f) => usedFormats.has(f.id) || f.id === format);
+  const shownTiers = (tiers ?? []).filter((t) => usedTiers.has(t.id) || t.id === tier);
   const chip = (on: boolean) => (on ? "chip on" : "chip");
 
   return (
@@ -288,7 +281,7 @@ export default async function Decks({ params, searchParams }: { params: Promise<
 
       {(byHero ? !heroGroups.length : !events.length) && (!anyLists
         ? <p className="meta">No {c.name} decklists yet. When an event publishes lists, they show up here.</p>
-        : <p className="meta">{failed ? "Couldn't load decklists just now. Try again in a minute." : "No decklists match these filters."}</p>)}
+        : <p className="meta">No decklists match these filters.</p>)}
 
       {!byHero && (page > 1 || hasOlder) && (
         <nav className="pager">

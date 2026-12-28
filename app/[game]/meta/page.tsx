@@ -10,6 +10,7 @@ import { cachedArchetypeShare, safe, type ShareRow } from "@/lib/summary";
 import { buildTrend, minSample, pickMetric, unitFor, type DailyRow } from "@/lib/meta-series";
 import { cachedDailyRows, cachedFormatChanges, type FormatChange } from "@/lib/meta-trend";
 import { faqBest, faqCount, faqJsonLd, faqMajors, faqMethod, faqMostPlayed, listJoin, type FaqItem } from "@/lib/meta-faq";
+import { must } from "@/lib/must";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -34,8 +35,8 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const TIER_SETS: Record<string, { label: string; tiers: string[] | null }> = { major: c.major, top: c.top, all: { label: "All events", tiers: null } };
   const supabase = supabasePublic();
   const [{ data: allFormats }, { data: used }] = await Promise.all([
-    supabase.from("formats").select("id, label").eq("game_id", game),
-    supabase.from("events").select("format").eq("game_id", game).is("deleted_at", null).limit(10000),
+    must(supabase.from("formats").select("id, label").eq("game_id", game), "formats"),
+    must(supabase.from("events").select("format").eq("game_id", game).is("deleted_at", null).limit(10000), "meta formats"),
   ]);
   // only formats that have events, most played first; the first four show, the rest sit behind "More"
   const uses = new Map<string, number>();
@@ -50,9 +51,9 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
   const since = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : null;
   const prevSince = days ? new Date(Date.now() - 2 * days * 864e5).toISOString().slice(0, 10) : null;
 
-  // top 8s per archetype, precomputed per day (archetype_daily) and cached; a failed read shows an empty table
+  // top 8s per archetype, precomputed per day (archetype_daily) and cached; a failed read throws, so an empty table always means no results
   const share = (from: string | null, to: string | null) =>
-    safe(() => cachedArchetypeShare(game, { since: from, until: to, format, tiers: TIER_SETS[tierKey].tiers }), [] as ShareRow[], "meta");
+    cachedArchetypeShare(game, { since: from, until: to, format, tiers: TIER_SETS[tierKey].tiers });
   const today = new Date().toISOString().slice(0, 10);
   const year = Number(today.slice(0, 4));
   // trend rows (archetype_daily, this format and tiers) and this year's major wins (every format), for the chart and FAQ
@@ -60,7 +61,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
     share(since, null), since ? share(prevSince, since) : Promise.resolve([] as ShareRow[]),
     safe(() => cachedDailyRows(game, format, since, TIER_SETS[tierKey].tiers), [] as DailyRow[], "meta trend"),
     safe(() => cachedArchetypeShare(game, { since: `${year}-01-01`, tiers: c.major.tiers }), [] as ShareRow[], "meta majors"),
-    supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"),
+    must(supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"), "tiers"),
   ]);
   const unit = unitFor(days);
   const metric = pickMetric(daily);
@@ -76,7 +77,7 @@ export default async function Meta({ params, searchParams }: { params: Promise<{
     ...trend0.series.slice(0, 16).map((s) => s.id), ...played.slice(0, 6).map(([id]) => id), ...majorWins.slice(0, 6).map(([id]) => id),
   ])];
   const { data: heroRows } = heroIds.length
-    ? await supabase.from("archetypes").select(`id, slug, name, cards(printings)${game === "mtg" ? ", format, attributes" : ""}`).in("id", heroIds)
+    ? await must(supabase.from("archetypes").select(`id, slug, name, cards(printings)${game === "mtg" ? ", format, attributes" : ""}`).in("id", heroIds), "meta heroes")
     : { data: [] };
   const heroById = new Map(((heroRows ?? []) as unknown as NonNullable<Row["archetypes"]>[]).map((h) => [h.id, h]));
   // Magic archetypes belong to a format: a Pro Tour's draft decks don't count in its constructed meta

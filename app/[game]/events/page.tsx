@@ -6,6 +6,7 @@ import { JsonLd, crumbs } from "@/lib/seo";
 import { gameConfig } from "@/lib/games";
 import { fmtDate, fmtDay, fmtNum } from "@/lib/format";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -32,10 +33,10 @@ export default async function Events({ params, searchParams }: { params: Promise
   const page = Math.max(1, Number(sp.page) || 1);
 
   const [{ data: g }, { data: tiers }, { data: upcoming }] = await Promise.all([
-    supabase.from("games").select("id").eq("id", game).maybeSingle(),
-    supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"),
-    supabase.from("events").select("slug, name, start_date, city, country, info_url, tiers(label), formats(label)")
-      .eq("game_id", game).is("deleted_at", null).gt("start_date", today).order("start_date").limit(60),
+    must(supabase.from("games").select("id").eq("id", game).maybeSingle(), "game"),
+    must(supabase.from("tiers").select("id, label, sort").eq("game_id", game).order("sort"), "tiers"),
+    must(supabase.from("events").select("slug, name, start_date, city, country, info_url, tiers(label), formats(label)")
+      .eq("game_id", game).is("deleted_at", null).gt("start_date", today).order("start_date").limit(60), "upcoming events"),
   ]);
   if (!g) notFound();
 
@@ -44,7 +45,7 @@ export default async function Events({ params, searchParams }: { params: Promise
     .eq("game_id", game).is("deleted_at", null).lte("start_date", today);
   if (sp.tier) q = q.eq("tier", sp.tier);
   if (sp.year && /^\d{4}$/.test(sp.year)) q = q.gte("start_date", `${sp.year}-01-01`).lte("start_date", `${sp.year}-12-31`);
-  const { data, count } = await q.order("start_date", { ascending: false, nullsFirst: false }).range((page - 1) * PER, page * PER - 1);
+  const { data, count } = await must(q.order("start_date", { ascending: false, nullsFirst: false }).range((page - 1) * PER, page * PER - 1), "events");
 
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: thisYear - 2016 }, (_, i) => String(thisYear - i));

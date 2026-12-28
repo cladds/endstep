@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage, cardHref } from "@/lib/cards";
 import { fmtNum } from "@/lib/format";
+import { must } from "@/lib/must";
 
 // reads searchParams so it renders per request; next.config.ts gives it CDN cache headers
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ const topCards = unstable_cache(async (game: string, since: string) => {
   const { data: usage, error } = await supabase.rpc("top_cards", { g: game, since, fmt: null, n: 36 });
   if (error) throw new Error(`top_cards: ${error.message}`);
   const ids = (usage ?? []).map((u: any) => u.card_id);
-  const { data } = ids.length ? await supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).in("id", ids) : { data: [] };
+  const { data } = ids.length ? await must(supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).in("id", ids), "top cards") : { data: [] };
   const byId = new Map((data ?? []).map((c: any) => [c.id, c]));
   return (usage ?? []).map((u: any) => ({ ...byId.get(u.card_id), share: u.share, avg: u.avg_qty })).filter((c: any) => c.id) as any[];
 }, ["top-cards"], { revalidate: 3600 });
@@ -46,12 +47,12 @@ export default async function Cards({ params, searchParams }: { params: Promise<
   const { game } = await params;
   const sp = await searchParams;
   const supabase = supabasePublic();
-  const { data: g } = await supabase.from("games").select("id, name").eq("id", game).maybeSingle();
+  const { data: g } = await must(supabase.from("games").select("id, name").eq("id", game).maybeSingle(), "game");
   if (!g) notFound();
   const q = (sp.q ?? "").trim().slice(0, 80).replace(/[%_,()]/g, "");
   const set = (sp.set ?? "").trim().slice(0, 20);
   const page = Math.max(1, Number(sp.page) || 1);
-  const { data: sets } = await supabase.from("sets").select("id, name, released_on").eq("game_id", game).order("released_on", { ascending: false, nullsFirst: false }).limit(400);
+  const { data: sets } = await must(supabase.from("sets").select("id, name, released_on").eq("game_id", game).order("released_on", { ascending: false, nullsFirst: false }).limit(400), "sets");
   const filtering = q.length >= 2 || !!set;
 
   let list: any[] = [], total = 0, top: any[] = [];
@@ -59,11 +60,11 @@ export default async function Cards({ params, searchParams }: { params: Promise<
     let qy = supabase.from("cards").select("id, name, pitch, printings", { count: "exact" }).eq("game_id", game);
     if (q.length >= 2) qy = qy.ilike("name", `%${q}%`);
     if (set) qy = qy.filter("printings", "cs", JSON.stringify([{ set_id: set }]));
-    const { data, count } = await qy.order("name").range((page - 1) * PER, page * PER - 1);
+    const { data, count } = await must(qy.order("name").range((page - 1) * PER, page * PER - 1), "cards");
     list = data ?? []; total = count ?? 0;
   } else {
     const since = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
-    top = await topCards(game, since).catch((e) => { console.error("[cards] top cards failed:", e?.message ?? e); return []; });
+    top = await topCards(game, since);
   }
   const href = (over: Partial<Search>) => `/${game}/cards?${new URLSearchParams(Object.entries({ q, set, ...over }).filter(([, v]) => v) as [string, string][])}`;
 

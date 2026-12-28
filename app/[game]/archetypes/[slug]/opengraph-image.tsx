@@ -4,6 +4,7 @@ import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";
 import { C, Frame, OG_CACHE, OG_SIZE, art, fit, ogFonts } from "@/lib/og";
 import { archetypeShare, safe, tally } from "@/lib/summary";
+import { must } from "@/lib/must";
 
 export const runtime = "nodejs";
 // rendered once a day at most; the CDN serves it (OG_CACHE) in between
@@ -19,7 +20,7 @@ export default async function Image({ params }: { params: Promise<{ game: string
   const { game, slug } = await params;
   const c = gameConfig(game);
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-  const { data: a } = await supabase.from("archetypes").select("id, name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle();
+  const { data: a } = await must(supabase.from("archetypes").select("id, name, cards(printings)").eq("game_id", game).eq("slug", slug).maybeSingle(), "hero");
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
   // precomputed (archetype_daily): one small read instead of three counts over the game's results
   const recent = await safe(() => archetypeShare(supabase, game, { since }), [], "hero og");

@@ -8,6 +8,7 @@ import { fmtDate, fmtDay } from "@/lib/format";
 import { archetypeShare, gameStats, gamesList, latestWinners, safe, type ShareRow } from "@/lib/summary";
 import { gameConfig } from "@/lib/games";
 import HeroFace from "@/components/HeroFace";
+import { must } from "@/lib/must";
 
 export const revalidate = 3600; // 1 hour
 
@@ -22,12 +23,12 @@ const DAY = 864e5;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 // One game's tile: counts (game_stats), latest premier winner with art, and the top three archetypes of
-// its busiest format over 90 days (archetype_share). Cached per game and day; each part fails on its own.
+// its busiest format over 90 days (archetype_share). Cached per game and day; the counts must load (a game with none is dropped from the page).
 const tileData = unstable_cache(async (game: string, today: string) => {
   const db = supabasePublic();
   const since = iso(Date.parse(today) - 90 * DAY);
   const [stats, champ, share] = await Promise.all([
-    safe(() => gameStats(db, game), null, "game stats"),
+    gameStats(db, game),
     safe(() => latestWinners(db, [game], PREMIER[game] ?? ["world_championship"], { until: today, limit: 1, art: true }), [], "home champion"),
     safe(() => archetypeShare(db, game, { since }), [] as ShareRow[], "home meta"),
   ]);
@@ -36,8 +37,8 @@ const tileData = unstable_cache(async (game: string, today: string) => {
   const format = [...t8.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   const rows = share.filter((r) => r.format === format && r.archetype_id && r.top8s).sort((a, b) => b.top8s - a.top8s || b.wins - a.wins).slice(0, 3);
   const [{ data: heroes }, { data: f }] = await Promise.all([
-    rows.length ? db.from("archetypes").select("id, slug, name, cards(printings)").in("id", rows.map((r) => r.archetype_id!)) : Promise.resolve({ data: [] as any[] }),
-    format ? db.from("formats").select("label").eq("game_id", game).eq("id", format).maybeSingle() : Promise.resolve({ data: null }),
+    rows.length ? must(db.from("archetypes").select("id, slug, name, cards(printings)").in("id", rows.map((r) => r.archetype_id!)), "home heroes") : Promise.resolve({ data: [] as any[] }),
+    format ? must(db.from("formats").select("label").eq("game_id", game).eq("id", format).maybeSingle(), "home format") : Promise.resolve({ data: null }),
   ]);
   const name = new Map(((heroes ?? []) as any[]).map((h) => [h.id, h.name as string]));
   const img = new Map(((heroes ?? []) as any[]).map((h) => [h.id, cardImage(h.cards?.printings)]));
@@ -54,20 +55,20 @@ const tileData = unstable_cache(async (game: string, today: string) => {
 export default async function Home() {
   const supabase = supabasePublic();
   const today = new Date().toISOString().slice(0, 10);
-  const list = await safe(gamesList, [], "games list");
+  const list = await gamesList();
   const withData = new Set<string>();
 
   const perGame = await Promise.all(list.map(async (g) => {
     // hidden games (still being checked) aren't listed here, though their pages work by URL
     if (!g.is_active) return { ...g, events: 0, results: 0, champ: null, format: null, top: [] as { name: string; img: string | null; pct: number }[] };
-    const t = await safe(() => tileData(g.id, today), { events: 0, results: 0, champ: null, format: null, top: [] }, "home tile");
+    const t = await tileData(g.id, today);
     if (t.events > 0) withData.add(g.id);
     return { ...g, ...t };
   }));
 
   const live = list.filter((g) => withData.has(g.id)).map((g) => g.id);
   const [winners, { data: upcoming }, { data: videos }] = await Promise.all([
-    safe(() => latestWinners(supabase, live, [...new Set(Object.values(PREMIER).flat())], { until: today, limit: 10, art: true }), [], "home winners"),
+    latestWinners(supabase, live, [...new Set(Object.values(PREMIER).flat())], { until: today, limit: 10, art: true }),
     supabase.from("events").select("slug, name, start_date, game_id, country, info_url")
       .in("game_id", live).is("deleted_at", null).gt("start_date", today).order("start_date").limit(8),
     supabase.from("videos").select("id, title, thumbnail_url, game_id, published_at").eq("kind", "coverage").is("deleted_at", null)

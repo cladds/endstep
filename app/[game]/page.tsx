@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import GameHub from "@/components/GameHub";
 import { supabasePublic } from "@/lib/supabase/public";
 import { gameStats, safe } from "@/lib/summary";
+import { must } from "@/lib/must";
 
 export const revalidate = 3600; // 1 hour
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -11,7 +12,7 @@ export const generateStaticParams = async () => [];
 
 // metadata and page share one lookup per render
 const loadGame = cache(async (game: string) =>
-  (await supabasePublic().from("games").select("id, name, is_active, archetype_label").eq("id", game).maybeSingle()).data);
+  (await must(supabasePublic().from("games").select("id, name, is_active, archetype_label").eq("id", game).maybeSingle(), "game")).data);
 
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;

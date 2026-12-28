@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import WatchPlayer, { VideoLink } from "@/components/WatchPlayer";
 import { supabasePublic } from "@/lib/supabase/public";
 import { fmtDate } from "@/lib/format";
+import { must } from "@/lib/must";
 
 export const revalidate = 3600; // 1 hour
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -13,10 +14,10 @@ type Video = { id: string; title: string; published_at: string; kind: string; th
 export default async function Watch({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const supabase = supabasePublic();
-  const { data } = await supabase.from("videos")
+  const { data } = await must(supabase.from("videos")
     .select("id, title, published_at, kind, thumbnail_url, events(slug, name), video_channels(name, is_official)")
     .eq("game_id", game).is("deleted_at", null).neq("kind", "short")
-    .order("published_at", { ascending: false }).limit(60);
+    .order("published_at", { ascending: false }).limit(60), "videos");
   const videos = (data ?? []) as unknown as Video[];
   const { data: channels } = await supabase.from("video_channels").select("name, url, is_official").eq("game_id", game).eq("is_active", true).order("is_official", { ascending: false });
   const coverage = videos.filter((x) => x.kind === "coverage");

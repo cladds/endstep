@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { prizeFor } from "@/lib/prize";
 import { matchesFor, record, side, type Match } from "@/lib/h2h";
 import { gameConfig } from "@/lib/games";
+import { must } from "@/lib/must";
 
 export const FIRST_YEAR = 2019;
 export const thisYear = () => new Date().getFullYear();
@@ -15,18 +16,18 @@ const STAGES = ["final", "semifinal", "quarterfinal", "top 16", "top 32", "top 6
 const lastStage = (p: number) => (p <= 2 ? 0 : p <= 4 ? 1 : p <= 8 ? 2 : p <= 16 ? 3 : p <= 32 ? 4 : 5);
 
 export async function wrappedFor(supabase: SupabaseClient, slug: string, year: number) {
-  const { data: p } = await supabase.from("players").select("id, slug, name, country").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: p } = await must(supabase.from("players").select("id, slug, name, country").eq("slug", slug).is("deleted_at", null).maybeSingle(), "player");
   if (!p) return null;
 
   const from = `${year}-01-01`, to = `${year}-12-31`;
-  const { data: rows } = await supabase
+  const { data: rows } = await must(supabase
     .from("results")
     .select("id, placement, placement_label, prize_usd, archetypes(id, slug, name, game_id, cards(printings)), events!inner(id, slug, name, start_date, tier, game_id, city, country, deleted_at, prize_payouts, player_count, tiers(label))")
     .eq("player_id", p.id)
     .is("deleted_at", null)
     .is("events.deleted_at", null)
     .gte("events.start_date", from)
-    .lte("events.start_date", to);
+    .lte("events.start_date", to), "wrapped results");
   const results: any[] = (rows ?? []).sort((a: any, b: any) => (a.events.start_date ?? "").localeCompare(b.events.start_date ?? ""));
 
   const wins = results.filter((r) => r.placement === 1);
@@ -111,13 +112,13 @@ export type Wrapped = NonNullable<Awaited<ReturnType<typeof wrappedFor>>>;
 export async function topOfYear(supabase: SupabaseClient, year: number, n = 10) {
   const rows: any[] = [];
   for (let page = 0; page < 10; page++) {
-    const { data } = await supabase
+    const { data } = await must(supabase
       .from("results")
       .select("placement, players!inner(slug, name, country, deleted_at), events!inner(start_date, deleted_at)")
       .is("deleted_at", null).is("events.deleted_at", null).is("players.deleted_at", null)
       .lte("placement", 8)
       .gte("events.start_date", `${year}-01-01`).lte("events.start_date", `${year}-12-31`)
-      .range(page * 1000, page * 1000 + 999);
+      .range(page * 1000, page * 1000 + 999), "wrapped field");
     rows.push(...(data ?? []));
     if ((data?.length ?? 0) < 1000) break;
   }

@@ -6,6 +6,7 @@ import { JsonLd, crumbs } from "@/lib/seo";
 import { pickDaily, type Fact } from "@/lib/facts";
 import { CATEGORY_ORDER, cachedGameFacts } from "@/lib/facts-cache";
 import "./facts.css";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400; // 1 day; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: Params }) {
 
 export default async function Facts({ params }: { params: Params }) {
   const { game } = await params;
-  const { data: g } = await supabasePublic().from("games").select("id").eq("id", game).maybeSingle();
+  const { data: g } = await must(supabasePublic().from("games").select("id").eq("id", game).maybeSingle(), "game");
   if (!g) notFound();
   const c = gameConfig(game);
   // read from the facts table (refresh-facts job); an empty or missing table shows an empty page, not an error

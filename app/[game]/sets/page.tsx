@@ -2,6 +2,7 @@ import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { fmtDate } from "@/lib/format";
 import { gameConfig } from "@/lib/games";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -15,8 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ game: str
 export default async function Sets({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   const supabase = supabasePublic();
-  const { data: sets } = await supabase.from("sets").select("id, name, series, released_on, card_count, logo_url, symbol_url")
-    .eq("game_id", game).order("released_on", { ascending: false, nullsFirst: false });
+  const { data: sets } = await must(supabase.from("sets").select("id, name, series, released_on, card_count, logo_url, symbol_url")
+    .eq("game_id", game).order("released_on", { ascending: false, nullsFirst: false }), "sets");
   const years = new Map<string, any[]>();
   for (const s of sets ?? []) { const y = s.released_on?.slice(0, 4) ?? "Undated"; years.set(y, [...(years.get(y) ?? []), s]); }
   return (

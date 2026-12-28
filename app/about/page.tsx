@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { fmtNum } from "@/lib/format";
+import { must } from "@/lib/must";
 
 export const revalidate = 3600;
 export const metadata = {
@@ -11,9 +12,9 @@ export const metadata = {
 
 export default async function About() {
   const supabase = supabasePublic();
-  const count = (t: string) => supabase.from(t).select("*", { count: "exact", head: true }).is("deleted_at", null);
+  const count = (t: string) => must(supabase.from(t).select("*", { count: "exact", head: true }).is("deleted_at", null), `about ${t}`);
   const [e, r, p, d] = await Promise.all([count("events"), count("results"), count("players"),
-    supabase.from("results").select("*", { count: "exact", head: true }).is("deleted_at", null).not("deck", "is", null)]);
+    must(supabase.from("results").select("*", { count: "exact", head: true }).is("deleted_at", null).not("deck", "is", null), "about counts")]);
   const n = (x: { count: number | null }) => fmtNum(x.count ?? 0);
   return (
     <article className="prose" style={{ maxWidth: 760 }}>

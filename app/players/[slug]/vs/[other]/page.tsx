@@ -6,6 +6,7 @@ import { matchesFor, side, record } from "@/lib/h2h";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
 import { fmtDate } from "@/lib/format";
 import Flag from "@/components/Flag";
+import { must } from "@/lib/must";
 
 export const revalidate = 604800; // 7 days: these change only when a new event lands; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -15,7 +16,7 @@ type Params = Promise<{ slug: string; other: string }>;
 
 async function load(slug: string, other: string) {
   const supabase = supabasePublic();
-  const { data: ps } = await supabase.from("players").select("id, slug, name, country").in("slug", [slug, other]).is("deleted_at", null);
+  const { data: ps } = await must(supabase.from("players").select("id, slug, name, country").in("slug", [slug, other]).is("deleted_at", null), "players");
   const a = ps?.find((p) => p.slug === slug), b = ps?.find((p) => p.slug === other);
   if (!a || !b || a.id === b.id) return null;
   const matches = await matchesFor(supabase, a.id, b.id);

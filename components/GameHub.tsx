@@ -8,6 +8,7 @@ import { GAMES, gameConfig, cap } from "@/lib/games";
 import { fmtDate, fmtDay, fmtNum } from "@/lib/format";
 import { archetypeShare, latestWinners, safe, type GameStats } from "@/lib/summary";
 import { seasonYears } from "@/lib/season-data";
+import { must } from "@/lib/must";
 
 // Premier tiers per game: these feed "latest champion" on the game hub and homepage.
 export const PREMIER: Record<string, string[]> = Object.fromEntries(Object.entries(GAMES).map(([id, c]) => [id, c.major.tiers]));
@@ -21,10 +22,10 @@ export default async function GameHub({ game: GAME, name, label, summary }: { ga
   // fails on its own rather than failing the page
   const today = new Date().toISOString().slice(0, 10);
   const [events, champs, share, formatRows, windowEvents] = await Promise.all([
-    supabase.from("events")
+    must(supabase.from("events")
       .select("slug, name, tier, format, start_date, city, country, tiers(label), formats(label)")
       .eq("game_id", GAME).is("deleted_at", null).lte("start_date", new Date().toISOString().slice(0, 10))
-      .order("start_date", { ascending: false, nullsFirst: false }).limit(8),
+      .order("start_date", { ascending: false, nullsFirst: false }).limit(8), "hub events"),
     safe(() => latestWinners(supabase, [GAME], PREMIER[GAME] ?? ["world_championship"], { limit: 4, art: true }), [], "hub champions"),
     safe(() => archetypeShare(supabase, GAME, { since }), [], "hub meta"),
     supabase.from("formats").select("id, label").eq("game_id", GAME),

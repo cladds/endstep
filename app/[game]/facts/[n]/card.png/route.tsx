@@ -12,7 +12,7 @@ export const generateStaticParams = async () => [];
 // Share image for one game fact: /fab/facts/most-wins-calling/card.png (n is the fact's key).
 export async function GET(_req: Request, { params }: { params: Promise<{ game: string; n: string }> }) {
   const { game, n } = await params;
-  const facts = await cachedGameFacts(game).catch(() => []);
+  const facts = await cachedGameFacts(game);
   const f = facts.find((x) => x.key === n);
   if (!f) return new Response("Not found", { status: 404 });
   const size = f.text.length > 150 ? 46 : f.text.length > 110 ? 54 : f.text.length > 70 ? 64 : 76;

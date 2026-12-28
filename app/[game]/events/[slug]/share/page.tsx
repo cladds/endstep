@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { loadPostEvent, longPost, shortPost } from "@/lib/announce";
 import { StaffOnly, PostBox } from "./ShareKit";
+import { must } from "@/lib/must";
 
 // Ready-to-paste result posts for staff: X/Bluesky (280 characters) and Reddit/Discord, plus the
 // top 8 image. Nothing is posted from here. Same text the results-announce job builds.
@@ -15,7 +16,7 @@ type Params = Promise<{ game: string; slug: string }>;
 export default async function SharePage({ params }: { params: Params }) {
   const { game, slug } = await params;
   const db = supabasePublic();
-  const { data: e } = await db.from("events").select("id, name").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: e } = await must(db.from("events").select("id, name").eq("game_id", game).eq("slug", slug).is("deleted_at", null).maybeSingle(), "event");
   if (!e) notFound();
   const d = await loadPostEvent(db, e.id);
   const page = `/${game}/events/${slug}`;

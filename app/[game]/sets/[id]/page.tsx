@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardHref } from "@/lib/cards";
 import { fmtDate } from "@/lib/format";
+import { must } from "@/lib/must";
 
 export const revalidate = 86400;
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -11,7 +12,7 @@ type Params = Promise<{ game: string; id: string }>;
 
 async function load(game: string, id: string) {
   const supabase = supabasePublic();
-  const { data: set } = await supabase.from("sets").select("*").eq("game_id", game).eq("id", decodeURIComponent(id)).maybeSingle();
+  const { data: set } = await must(supabase.from("sets").select("*").eq("game_id", game).eq("id", decodeURIComponent(id)).maybeSingle(), "set");
   return { supabase, set };
 }
 
@@ -28,7 +29,7 @@ export default async function SetPage({ params }: { params: Params }) {
   if (!set) notFound();
   const out: any[] = [];
   for (let off = 0; ; off += 1000) {
-    const { data } = await supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).filter("printings", "cs", JSON.stringify([{ set_id: set.id }])).range(off, off + 999);
+    const { data } = await must(supabase.from("cards").select("id, name, pitch, printings").eq("game_id", game).filter("printings", "cs", JSON.stringify([{ set_id: set.id }])).range(off, off + 999), "set cards");
     out.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }

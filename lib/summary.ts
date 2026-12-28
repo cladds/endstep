@@ -1,9 +1,11 @@
 // Reads from the precomputed summaries (migration 20261223130100_precomputed_summaries), with the old
 // live queries as a fallback while that migration isn't applied, so this code can ship first.
-// Pages must never 500 on a slow query: use safe() around anything that can time out.
+// safe() is for optional side panels only. The thing a page exists to show goes through must() (lib/must.ts):
+// a failed read must never be cached as an empty page or a 404.
 import { unstable_cache } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabasePublic } from "@/lib/supabase/public";
+import { must } from "@/lib/must";
 
 type Err = { code?: string; message?: string } | null | undefined;
 

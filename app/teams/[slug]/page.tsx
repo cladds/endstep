@@ -10,6 +10,7 @@ import { fmtDate } from "@/lib/format";
 import { unitFor } from "@/lib/games";
 import Flag from "@/components/Flag";
 import HeroFace from "@/components/HeroFace";
+import { must } from "@/lib/must";
 
 export const revalidate = 604800; // 7 days: these change only when a new event lands; edits purge straight away (lib/purge.ts)
 // empty list: nothing built at deploy; each URL renders on first visit, then is cached (ISR)
@@ -20,7 +21,7 @@ type Params = Promise<{ slug: string }>;
 export async function generateMetadata({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = supabasePublic();
-  const { data } = await supabase.from("teams").select("name").eq("slug", slug).maybeSingle();
+  const { data } = await must(supabase.from("teams").select("name").eq("slug", slug).maybeSingle(), "team");
   return { title: data?.name ?? "Team" };
 }
 
@@ -29,27 +30,27 @@ const ROLE: Record<string, string> = { player: "Player", captain: "Captain", coa
 export default async function TeamPage({ params }: { params: Params }) {
   const { slug } = await params;
   const supabase = supabasePublic();
-  const { data: t } = await supabase.from("teams").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle();
+  const { data: t } = await must(supabase.from("teams").select("*").eq("slug", slug).is("deleted_at", null).maybeSingle(), "team");
   if (!t) notFound();
 
-  const { data: members } = await supabase
+  const { data: members } = await must(supabase
     .from("team_members")
     .select("id, role, joined_on, left_on, player_id, players(slug, name, country)")
     .eq("team_id", t.id)
     .is("deleted_at", null)
-    .order("joined_on", { ascending: true, nullsFirst: true });
+    .order("joined_on", { ascending: true, nullsFirst: true }), "team members");
   const current = (members ?? []).filter((m: any) => !m.left_on);
   const former = (members ?? []).filter((m: any) => m.left_on);
 
   // results members earned while on the team
   const ids = (members ?? []).map((m: any) => m.player_id);
-  const { data: rows } = ids.length ? await supabase
+  const { data: rows } = ids.length ? await must(supabase
     .from("results")
     .select("id, player_id, placement, placement_label, players(slug, name), archetypes(slug, name, game_id, cards(printings)), events!inner(slug, name, start_date, game_id, deleted_at)")
     .in("player_id", ids)
     .is("deleted_at", null)
     .is("events.deleted_at", null)
-    .lte("placement", 8) : { data: [] as any[] };
+    .lte("placement", 8), "team results") : { data: [] as any[] };
   const during = (rows ?? []).filter((r: any) => (members ?? []).some((m: any) =>
     m.player_id === r.player_id && (!m.joined_on || r.events.start_date >= m.joined_on) && (!m.left_on || r.events.start_date <= m.left_on)))
     .sort((a: any, b: any) => b.events.start_date.localeCompare(a.events.start_date));
