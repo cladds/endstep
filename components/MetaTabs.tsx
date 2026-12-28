@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 
 type Hero = { slug: string; name: string; top8: number; wins: number };

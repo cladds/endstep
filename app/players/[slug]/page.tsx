@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import DidYouKnow from "@/components/DidYouKnow";
 import { unitFor, gameConfig } from "@/lib/games";
 import { notFound } from "next/navigation";

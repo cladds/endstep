@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import CopyList from "@/components/CopyList";
 import { cardmarketList, cardmarketWants, fmtUsd, goUrl, isBasic, massEntryLines, massEntryUrls, PRICE_SOURCE, type BuySection, type DeckPrice } from "@/lib/buy";
 import { fmtDate } from "@/lib/format";

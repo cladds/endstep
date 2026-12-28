@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import NewsList from "@/components/NewsList";
 import { JsonLd, SITE } from "@/lib/seo";
 import { NEWS_GAMES } from "@/lib/news-sources";

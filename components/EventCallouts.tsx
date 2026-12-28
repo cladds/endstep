@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { Fact } from "@/lib/facts";
 
 export type Callout = { label: string; num: string; text: string; href?: string };

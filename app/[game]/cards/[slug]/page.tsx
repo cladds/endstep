@@ -2,7 +2,7 @@ import { cache } from "react";
 import PokemonText from "@/components/PokemonText";
 import { ManaCost, MtgText } from "@/components/Mana";
 import { MTG_RARITY, formatRank } from "@/lib/mtg";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage, cardHref, cardSlug, pitchWord } from "@/lib/cards";

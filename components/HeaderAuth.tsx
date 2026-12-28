@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useUser } from "@/components/useUser";
 
 // Signed-in state for the header, resolved in the browser so the layout never reads cookies.

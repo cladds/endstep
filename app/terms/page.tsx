@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 export const metadata = { title: "Terms", description: "The rules for using and editing Endstep." };
 

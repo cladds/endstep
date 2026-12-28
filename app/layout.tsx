@@ -3,7 +3,7 @@ import Analytics from "@/components/Analytics";
 import GameNav from "@/components/GameNav";
 import HeaderSearch from "@/components/HeaderSearch";
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { gamesList, safe } from "@/lib/summary";
 import HeaderAuth from "@/components/HeaderAuth";
 import Logo from "@/components/Logo";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import Flag from "@/components/Flag";
 import { countryName, region, money, yearsActive } from "@/lib/country";
 import { fmtDate } from "@/lib/format";

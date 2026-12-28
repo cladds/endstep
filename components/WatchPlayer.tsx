@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useSearchParams } from "next/navigation";
 
 export type PlayerVideo = { id: string; title: string; event: { slug: string; name: string } | null };

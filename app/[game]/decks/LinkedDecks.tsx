@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { unstable_cache } from "next/cache";
 import { gameConfig } from "@/lib/games";
 import { supabasePublic } from "@/lib/supabase/public";

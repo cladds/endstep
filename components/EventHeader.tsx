@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import HeroFace, { type FaceHero } from "@/components/HeroFace";
 import Flag from "@/components/Flag";
 import { countryName, money } from "@/lib/country";

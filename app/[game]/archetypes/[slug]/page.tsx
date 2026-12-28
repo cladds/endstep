@@ -1,7 +1,7 @@
 import { cache } from "react";
 import DidYouKnow from "@/components/DidYouKnow";
 import { JsonLd, SITE, crumbs } from "@/lib/seo";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import { gameConfig, cap } from "@/lib/games";

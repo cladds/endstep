@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { supabasePublic } from "@/lib/supabase/public";
 import {countryName } from "@/lib/country";
 import { GAMES } from "@/lib/games";

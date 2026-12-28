@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { gameConfig } from "@/lib/games";

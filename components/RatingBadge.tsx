@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { createClient } from "@supabase/supabase-js";
 import Sparkline from "@/components/Sparkline";
 import { safe } from "@/lib/summary";

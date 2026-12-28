@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import FollowButton, { type FollowKind } from "@/components/FollowButton";
 import SignInPrompt from "@/components/SignInPrompt";
 import { supabaseServer } from "@/lib/supabase/server";

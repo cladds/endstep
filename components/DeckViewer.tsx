@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ManaCost } from "@/components/Mana";
 
 export type ViewCard = { qty: number; name: string; img: string | null; pitch: number | null; cost: string | null; kind: string; tcg: string; cm: string; href: string | null; mana?: string | null };

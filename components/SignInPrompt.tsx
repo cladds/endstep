@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 // Shown in place of any interactive control when signed out. Same words and tracking everywhere.
 export default function SignInPrompt({ action, next, feature }: { action: string; next: string; feature: string }) {

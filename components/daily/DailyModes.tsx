@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect, useState } from "react";
 import { MODES, liveStreak, validSave, type Mode } from "@/lib/daily";
 import { PROMPTS, SECONDS, MAX_SCORE, validDeepStats, validRun, type DeepStats } from "@/lib/deepcut";

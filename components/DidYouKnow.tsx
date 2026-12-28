@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { factsFor } from "@/lib/facts-cache";
 import { pickDaily, type FactScope } from "@/lib/facts";
 import "@/app/[game]/facts/facts.css";

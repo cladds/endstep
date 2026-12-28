@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect } from "react";
 
 // Shown when a page throws. A digest means the server render failed, usually the database taking too long;

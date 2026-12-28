@@ -1,5 +1,5 @@
 import { JsonLd, crumbs } from "@/lib/seo";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { cardImage } from "@/lib/cards";
 import { gameConfig, cap } from "@/lib/games";

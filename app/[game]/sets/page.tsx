@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { fmtDate } from "@/lib/format";
 import { gameConfig } from "@/lib/games";

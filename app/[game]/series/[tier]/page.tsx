@@ -1,5 +1,5 @@
 import { cache } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { gameConfig, cap } from "@/lib/games";

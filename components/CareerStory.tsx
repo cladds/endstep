@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { Career } from "@/lib/career";
 import type { Part, Sentence } from "@/lib/story";
 

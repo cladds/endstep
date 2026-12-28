@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import DidYouKnow from "@/components/DidYouKnow";
 import HeroFace from "@/components/HeroFace";
 import MetaTabs, { type MetaGroup } from "@/components/MetaTabs";

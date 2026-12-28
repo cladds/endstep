@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { supabasePublic } from "@/lib/supabase/public";
 import { fmtNum } from "@/lib/format";
 import { must } from "@/lib/must";
