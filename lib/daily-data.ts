@@ -153,10 +153,12 @@ export const champData = memo(async () => {
 // ---------- answers ----------
 
 // Pinned per puzzle once worked out, so a pool refresh during the day can't move today's answer.
-export const dailyAnswerId = memo(unstable_cache(async (mode: Mode, n: number): Promise<string | null> => {
+// The lists load first, outside the pin: Next skips the cache for an unstable_cache called inside another,
+// so loading them inside would read the whole card table again for every new puzzle.
+export const dailyAnswerId = memo(async (mode: Mode, n: number): Promise<string | null> => {
   const pool = mode === "champion" ? (await champData()).pool : (await cardData()).pool;
-  return pickDaily(pool, salt(), mode, n);
-}, ["daily-answer-v2"], { revalidate: false }));
+  return unstable_cache(async () => pickDaily(pool, salt(), mode, n), ["daily-answer-v3", mode, String(n)], { revalidate: false })();
+});
 
 export async function answerId(mode: Mode, n: number, token?: string): Promise<string | null> {
   if (token && mode === "card") return pickUnlimited((await cardData()).pool, salt(), token);
@@ -189,13 +191,15 @@ async function loadUsage(): Promise<Record<string, number>> {
 const usageData = memo(unstable_cache(loadUsage, ["daily-usage-v1"], { revalidate: DAY_S }));
 
 // The day's prompts with every right answer and its weight, worked out once and pinned per puzzle.
-const deepCutCache = unstable_cache(async (n: number): Promise<Prompt[]> => {
+// The lists load outside the pin, as for dailyAnswerId.
+export const deepCutDay = memo(async (n: number): Promise<Prompt[]> => {
   const [{ cards, setNames }, { tops, heroName }, usage] = await Promise.all([cardData(), champData(), usageData()]);
-  const regions: Record<string, string> = {};
-  for (const t of tops) if (t.c) regions[t.c] = region(t.c);
-  return pickPrompts(candidates({ tops, cards, usage, sets: setNames, region: regions, heroName }), salt(), n);
-}, ["daily-deepcut-v2"], { revalidate: false });
-export const deepCutDay = memo(deepCutCache);
+  return unstable_cache(async () => {
+    const regions: Record<string, string> = {};
+    for (const t of tops) if (t.c) regions[t.c] = region(t.c);
+    return pickPrompts(candidates({ tops, cards, usage, sets: setNames, region: regions, heroName }), salt(), n);
+  }, ["daily-deepcut-v3", String(n)], { revalidate: false })();
+});
 
 export type Entity = { id: string; label: string; href: string | null };
 /** Autocomplete lists per kind. Ids: hero and player slugs, country codes, card names. */

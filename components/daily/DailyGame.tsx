@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Flag from "@/components/Flag";
 import {
-  MODES, addResult, artCrop, clock, emptyStats, fold, liveStreak, msToNext, puzzleNumber, shareText,
+  MODES, addResult, artCrop, clock, emptyStats, fold, liveStreak, msToNext, puzzleNumber, shareText, validSave, validStats,
   type Mode, type Stats, type Tile,
 } from "@/lib/daily";
 
@@ -23,6 +23,41 @@ function write(key: string, v: unknown) {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode or full */ }
 }
 
+// saved state is only trusted once it has the right shape; anything else starts fresh
+const readSave = (game: string, mode: Mode, n: number | null): Saved | null => {
+  const v = read<Saved>(saveKey(game, mode));
+  return validSave(v, mode) && v!.n === n ? v : null;
+};
+export const readStats = (game: string, mode: Mode): Stats => {
+  const v = read<Stats>(statsKey(game, mode));
+  return validStats(v, MODES[mode].max) ? v : emptyStats(MODES[mode].max);
+};
+
+const WAITS = [1500, 4000, 10000];
+/** Runs load until it works: three quiet retries, then failed is true and retry() starts again. */
+export function useLoad<T>(load: (() => Promise<T>) | null, key: string): { data: T | null; failed: boolean; retry: () => void } {
+  const [data, setData] = useState<{ key: string; v: T } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const fn = useRef(load);
+  fn.current = load;
+  const ready = load != null;
+  useEffect(() => {
+    if (!ready) return;
+    let live = true, timer: ReturnType<typeof setTimeout>;
+    setFailed(false);
+    const go = (i: number) => fn.current!().then((v) => { if (live) setData({ key, v }); }, () => {
+      if (!live) return;
+      if (i < WAITS.length) timer = setTimeout(() => go(i + 1), WAITS[i]);
+      else setFailed(true);
+    });
+    go(0);
+    return () => { live = false; clearTimeout(timer); };
+  }, [key, round, ready]);
+  return { data: data?.key === key ? data.v : null, failed, retry: () => setRound((x) => x + 1) };
+}
+export const getJson = <T,>(url: string): Promise<T> => fetch(url).then((r) => (r.ok ? r.json() as Promise<T> : Promise.reject(new Error(String(r.status)))));
+
 /** Today's puzzle number and the time to the next one, ticking each second. null until mounted. */
 export function useToday() {
   const [now, setNow] = useState<number | null>(null);
@@ -41,28 +76,22 @@ export default function DailyGame({ game, mode }: { game: string; mode: Mode }) 
   const cfg = MODES[mode];
   const today = useToday();
   const n = today?.n ?? null;
-  const [list, setList] = useState<[string, string][] | null>(null);
-  const [listErr, setListErr] = useState(false);
+  const { data: list, failed: listErr, retry: retryList } = useLoad(() => getJson<[string, string][]>(`/api/daily/${mode}/list`), mode);
   const [state, setState] = useState<Saved | null>(null);
   const [stats, setStats] = useState<Stats>(() => emptyStats(cfg.max));
   const [token, setToken] = useState<string | null>(null); // practice game (card mode)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch(`/api/daily/${mode}/list`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setList).catch(() => setListErr(true));
-  }, [mode]);
-
   // load today's saved game; a new day (or the countdown running out) starts fresh
   useEffect(() => {
     if (n == null || token) return;
     setState((cur) => {
       if (cur?.n === n) return cur;
-      const saved = read<Saved>(saveKey(game, mode));
-      return saved?.n === n ? saved : { n, rows: [], done: false, won: false, answer: null };
+      return readSave(game, mode, n) ?? { n, rows: [], done: false, won: false, answer: null };
     });
-    setStats(read<Stats>(statsKey(game, mode)) ?? emptyStats(cfg.max));
-  }, [n, game, mode, cfg.max, token]);
+    setStats(readStats(game, mode));
+  }, [n, game, mode, token]);
 
   const guessed = useMemo(() => new Set(state?.rows.map((r) => r.id)), [state]);
 
@@ -83,7 +112,7 @@ export default function DailyGame({ game, mode }: { game: string; mode: Mode }) 
       if (!token) {
         write(saveKey(game, mode), next);
         if (done) {
-          const s = addResult(read<Stats>(statsKey(game, mode)) ?? emptyStats(cfg.max), state.n, next.won, rows.length);
+          const s = addResult(readStats(game, mode), state.n, next.won, rows.length);
           write(statsKey(game, mode), s);
           setStats(s);
         }
@@ -93,7 +122,7 @@ export default function DailyGame({ game, mode }: { game: string; mode: Mode }) 
     } finally {
       setBusy(false);
     }
-  }, [state, busy, guessed, mode, token, game, cfg.max]);
+  }, [state, busy, guessed, mode, token, game]);
 
   const practice = () => {
     const t = (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^\w-]/g, "");
@@ -102,7 +131,7 @@ export default function DailyGame({ game, mode }: { game: string; mode: Mode }) 
   };
   const backToToday = () => {
     setToken(null);
-    setState(read<Saved>(saveKey(game, mode))?.n === n ? read<Saved>(saveKey(game, mode)) : { n: n ?? 0, rows: [], done: false, won: false, answer: null });
+    setState(readSave(game, mode, n) ?? { n: n ?? 0, rows: [], done: false, won: false, answer: null });
   };
 
   if (!today || !state) return <div className="dl-loading" aria-busy="true" />;
@@ -125,9 +154,11 @@ export default function DailyGame({ game, mode }: { game: string; mode: Mode }) 
 
       {!state.done && (
         list ? <Picker list={list} exclude={guessed} placeholder={PLACEHOLDER[mode]} disabled={busy} onPick={submit} />
-          : <p className="meta">{listErr ? "The list didn't load. Refresh to try again." : "Loading names..."}</p>
+          : listErr ? <p className="dl-err" role="alert">The names didn&apos;t load. <button type="button" className="dl-link" onClick={retryList}>Try again</button></p>
+          : <p className="dl-wait" role="status">Loading names</p>
       )}
-      {err && <p className="dl-err">{err}</p>}
+      {busy && <p className="dl-wait" role="status">Checking</p>}
+      {err && <p className="dl-err" role="alert">{err}</p>}
 
       {state.done && (
         <Reveal mode={mode} game={game} state={state} stats={stats} practice={Boolean(token)}
@@ -233,17 +264,23 @@ function Legend({ mode }: { mode: Mode }) {
 function ArtFrame({ n, step, answer }: { n: number; step: number; answer: Answer | null }) {
   const crop = artCrop(n, step);
   const src = `/api/daily/art/image?n=${n}`;
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
+  const { data: ready, failed, retry } = useLoad(() => new Promise<true>((ok, no) => {
     const img = new Image();
-    img.onload = () => setReady(true);
+    img.onload = () => ok(true);
+    img.onerror = () => no(new Error("art"));
     img.src = src;
-  }, [src]);
+  }), src);
   if (answer?.image) return null; // the reveal shows the whole card
   return (
     <div className="dl-art">
-      <div className={`dl-art-img${ready ? " ready" : ""}`} role="img" aria-label="Part of the card's art"
-        style={{ backgroundImage: ready ? `url(${src})` : undefined, backgroundSize: crop.size, backgroundPosition: crop.pos }} />
+      {failed ? (
+        <div className="dl-art-img failed" role="alert">
+          <p>The art didn&apos;t load. <button type="button" className="dl-link" onClick={retry}>Try again</button></p>
+        </div>
+      ) : (
+        <div className={`dl-art-img${ready ? " ready" : ""}`} role="img" aria-label={ready ? "Part of the card's art" : "Loading art"}
+          style={{ backgroundImage: ready ? `url(${src})` : undefined, backgroundSize: crop.size, backgroundPosition: crop.pos }} />
+      )}
       <div className="dl-steps" aria-hidden="true">{Array.from({ length: MODES.art.max }, (_, i) => <i key={i} className={i <= step ? "on" : undefined} />)}</div>
     </div>
   );

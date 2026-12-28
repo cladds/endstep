@@ -1663,3 +1663,14 @@ table:has(> tbody:empty) > thead, .table-wrap:has(> table > tbody:empty) { displ
   .t20-one.t20-hidden .t20-rank { width: auto; height: 60px; font-size: 40px; margin: 0; }
   .t20-how { padding: 14px 16px; }
 }
+
+/* Endstep Daily waiting and failed states */
+.dl-wait { display: flex; align-items: center; gap: 10px; min-height: 28px; margin: 0 0 12px; color: var(--slate); font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
+.dl-wait::before { content: ""; width: 14px; height: 14px; border: 3px solid var(--rule); border-top-color: var(--fg); border-radius: 50%; animation: dl-spin 0.7s linear infinite; }
+@keyframes dl-spin { to { transform: rotate(360deg); } }
+.dl-art-img.failed { opacity: 1; }
+.dl-art-img.failed::after { content: none; }
+.dl-art-img.failed p { margin: 0; }
+.dc-loading .dc-go { margin-top: 12px; }
+.dc-retry { background: none; color: var(--white); padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .dl-wait::before { animation-duration: 3s; } }

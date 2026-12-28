@@ -156,3 +156,16 @@ export function addDeep(s: DeepStats, n: number, total: number): DeepStats {
   const streak = s.last === n - 1 ? s.streak + 1 : 1;
   return { played: s.played + 1, best: Math.max(s.best, total), sum: s.sum + total, streak, last: n };
 }
+
+const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const ent = (v: unknown) => obj(v) && typeof v.id === "string" && typeof v.label === "string";
+/** A saved run read back from the browser is safe to draw, and its phase fits how many prompts are answered. */
+export function validRun(v: unknown): boolean {
+  if (!obj(v) || !num(v.n) || !Array.isArray(v.results) || v.results.length > PROMPTS) return false;
+  if (!v.results.every((r) => obj(r) && num(r.score) && ent(r.common) && (r.answer == null || ent(r.answer)) && (r.rare == null || ent(r.rare)))) return false;
+  if (v.phase === "intro") return true;
+  if (v.phase === "prompt") return num(v.started) && v.results.length < PROMPTS;
+  return (v.phase === "reveal" || v.phase === "done") && v.results.length > 0;
+}
+export const validDeepStats = (v: unknown): v is DeepStats => obj(v) && [v.played, v.best, v.sum, v.streak, v.last].every(num);

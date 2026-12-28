@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Flag from "@/components/Flag";
-import { Picker, useToday } from "@/components/daily/DailyGame";
-import { MAX_SCORE, PROMPTS, SECONDS, addDeep, deepShare, emptyDeepStats, type DeepStats, type Kind } from "@/lib/deepcut";
+import { Picker, getJson, useLoad, useToday } from "@/components/daily/DailyGame";
+import { MAX_SCORE, PROMPTS, SECONDS, addDeep, deepShare, emptyDeepStats, validDeepStats, validRun, type DeepStats, type Kind } from "@/lib/deepcut";
 
 // Deep Cut: 7 prompts, 25 seconds each, rarer right answers score more. The browser keeps the run and
 // stats (localStorage); /api/daily/deepcut/guess scores each answer from the day's cached prompts.
@@ -19,18 +19,20 @@ const KEY = (game: string) => `endstep-daily:${game}:deepcut`;
 const STATS = (game: string) => `endstep-daily-stats:${game}:deepcut`;
 const read = <T,>(k: string): T | null => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : null; } catch { return null; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+const readStats = (game: string): DeepStats => { const v = read<DeepStats>(STATS(game)); return validDeepStats(v) ? v : emptyDeepStats(); };
 const HOLDER: Record<Kind, string> = { hero: "Type a hero", player: "Type a player", card: "Type a card", country: "Type a country" };
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function DeepCut({ game }: { game: string }) {
   const today = useToday();
   const n = today?.n ?? null;
-  const [prompts, setPrompts] = useState<Prompt[] | null>(null);
-  const [lists, setLists] = useState<Lists | null>(null);
-  const [failed, setFailed] = useState(false);
+  const day = useLoad(n == null ? null : () => getJson<{ prompts: Prompt[] }>(`/api/daily/deepcut/day?n=${n}`), String(n));
+  const names = useLoad(() => getJson<Lists>("/api/daily/deepcut/list"), "list");
+  const prompts = day.data?.prompts ?? null, lists = names.data;
   const [s, setS] = useState<Saved | null>(null);
   const [stats, setStats] = useState<DeepStats>(emptyDeepStats);
   const [busy, setBusy] = useState(false);
+  const [unsent, setUnsent] = useState<string | null>(null); // an answer that didn't go through ("" = time ran out)
   const sending = useRef(false);
 
   useEffect(() => {
@@ -38,28 +40,24 @@ export default function DeepCut({ game }: { game: string }) {
     setS((cur) => {
       if (cur?.n === n) return cur;
       const saved = read<Saved>(KEY(game));
-      return saved?.n === n ? saved : { n, phase: "intro", results: [], started: null };
+      return validRun(saved) && saved!.n === n ? saved : { n, phase: "intro", results: [], started: null };
     });
-    setStats(read<DeepStats>(STATS(game)) ?? emptyDeepStats());
-    fetch(`/api/daily/deepcut/day?n=${n}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setPrompts(d.prompts)).catch(() => setFailed(true));
+    setStats(readStats(game));
   }, [n, game]);
-  useEffect(() => {
-    fetch("/api/daily/deepcut/list").then((r) => (r.ok ? r.json() : Promise.reject())).then(setLists).catch(() => setFailed(true));
-  }, []);
 
   const save = useCallback((next: Saved) => { setS(next); write(KEY(game), next); }, [game]);
   const i = s ? (s.phase === "reveal" ? s.results.length - 1 : s.results.length) : 0;
 
   const answer = useCallback(async (id: string) => {
     if (!s || s.phase !== "prompt" || sending.current) return;
-    sending.current = true; setBusy(true);
+    sending.current = true; setBusy(true); setUnsent(null);
     try {
       const res = await fetch("/api/daily/deepcut/guess", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ n: s.n, i: s.results.length, id }) });
       if (!res.ok) throw new Error();
       const r = (await res.json()) as Result;
       save({ ...s, phase: "reveal", results: [...s.results, r], started: null });
     } catch {
-      // keep the prompt up; the timer will try again at zero
+      setUnsent(id); // the prompt stays up with a button that sends the same answer again
     } finally {
       sending.current = false; setBusy(false);
     }
@@ -69,14 +67,18 @@ export default function DeepCut({ game }: { game: string }) {
     if (!s) return;
     if (s.results.length >= PROMPTS || (prompts && s.results.length >= prompts.length)) {
       const total = s.results.reduce((t, r) => t + r.score, 0);
-      const st = addDeep(read<DeepStats>(STATS(game)) ?? emptyDeepStats(), s.n, total);
+      const st = addDeep(readStats(game), s.n, total);
       write(STATS(game), st); setStats(st);
       save({ ...s, phase: "done" });
     } else save({ ...s, phase: "prompt", started: Date.now() });
   }, [s, prompts, game, save]);
 
-  if (failed) return <p className="meta">Today&apos;s Deep Cut didn&apos;t load. Refresh to try again.</p>;
-  if (!today || !s || !prompts || !lists) return <div className="dc-stage dc-loading" aria-busy="true"><span className="dc-num">Deep Cut</span></div>;
+  if (day.failed || names.failed) return (
+    <div className="dc-stage dc-loading" role="alert">
+      <div><p>Today&apos;s Deep Cut didn&apos;t load.</p><button type="button" className="dc-go" onClick={() => { if (day.failed) day.retry(); if (names.failed) names.retry(); }}>Try again</button></div>
+    </div>
+  );
+  if (!today || !s || !prompts || !lists) return <div className="dc-stage dc-loading" aria-busy="true"><span className="dc-num" role="status">Loading Deep Cut</span></div>;
 
   if (s.phase === "intro") return (
     <div className="dc-stage dc-intro">
@@ -91,7 +93,7 @@ export default function DeepCut({ game }: { game: string }) {
     </div>
   );
 
-  if (s.phase === "done") return <End game={game} s={s} prompts={prompts} stats={stats} left={today.left} />;
+  if (s.phase === "done" || !prompts[i]) return <End game={game} s={s} prompts={prompts} stats={stats} left={today.left} />;
 
   const p = prompts[i];
   const r = s.phase === "reveal" ? s.results[i] : null;
@@ -108,9 +110,11 @@ export default function DeepCut({ game }: { game: string }) {
       <h2 className="dc-prompt" key={i}>{p.text}</h2>
       {s.phase === "prompt" && s.started != null && (
         <>
-          <Timer key={`t${i}`} started={s.started} onEnd={() => answer("")} />
-          <PromptInput kind={p.kind} list={list} busy={busy} onPick={(id) => answer(id)} />
-          <p className="dc-hint">{p.answers} right answers</p>
+          <Timer key={`t${i}`} started={s.started} onEnd={() => answer(unsent ?? "")} />
+          <PromptInput kind={p.kind} list={list} busy={busy || unsent != null} onPick={(id) => answer(id)} />
+          {unsent != null ? (
+            <p className="dc-hint" role="alert">Your answer didn&apos;t go through. <button type="button" className="dc-retry" onClick={() => answer(unsent)}>Send it again</button></p>
+          ) : <p className="dc-hint" role={busy ? "status" : undefined}>{busy ? "Checking" : `${p.answers} right answers`}</p>}
         </>
       )}
       {r && <Reveal key={`r${i}`} r={r} kind={p.kind} last={i + 1 >= prompts.length} onNext={next} />}

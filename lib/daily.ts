@@ -186,5 +186,26 @@ export function addResult(s: Stats, n: number, won: boolean, guesses: number): S
 /** Streak shown on load: broken if a day was missed since the last finished puzzle. */
 export const liveStreak = (s: Stats, today: number) => (s.last >= today - 1 ? s.streak : 0);
 
+// ---------- saved games ----------
+
+const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const str = (v: unknown): v is string => typeof v === "string";
+const STATES = new Set(["hit", "near", "miss"]);
+
+/** A saved game read back from the browser is safe to draw: right shape, and a finished game has its answer. */
+export function validSave(v: unknown, mode: Mode): boolean {
+  if (!obj(v) || !num(v.n) || typeof v.done !== "boolean" || typeof v.won !== "boolean" || !Array.isArray(v.rows)) return false;
+  if (v.rows.length > MODES[mode].max) return false;
+  if (!v.rows.every((r) => obj(r) && str(r.id) && str(r.label) && Array.isArray(r.tiles) && r.tiles.every((t) => obj(t) && str(t.v) && STATES.has(t.s as string)))) return false;
+  if (!v.done) return v.rows.length < MODES[mode].max;
+  const a = v.answer;
+  if (!obj(a) || !str(a.name) || !str(a.href)) return false;
+  return mode !== "champion" || (str(a.eventHref) && str(a.heroHref));
+}
+export function validStats(v: unknown, max: number): v is Stats {
+  return obj(v) && [v.played, v.won, v.streak, v.best, v.last].every(num) && Array.isArray(v.hist) && v.hist.length === max && v.hist.every(num);
+}
+
 /** Lowercase, no accents or punctuation: what autocomplete matches on. */
 export const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();

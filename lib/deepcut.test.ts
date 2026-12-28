@@ -1,7 +1,7 @@
 // Run: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { candidates, pickPrompts, score, factText, extremes, deepShare, addDeep, emptyDeepStats, family, type DeepData, type Top } from "./deepcut.ts";
+import { candidates, pickPrompts, score, factText, extremes, deepShare, addDeep, emptyDeepStats, family, validRun, type DeepData, type Top } from "./deepcut.ts";
 
 // 12 Calling wins over 9 heroes; Dorinthea most often
 const heroes = ["dori", "dori", "dori", "dori", "bravo", "katsu", "kano", "briar", "oldhim", "lexi", "chane", "viserai"];
@@ -47,4 +47,15 @@ test("share and stats", () => {
   assert.deepEqual(s, { played: 2, best: 500, sum: 800, streak: 2, last: 2 });
   assert.equal(addDeep(s, 2, 700), s);
   assert.equal(addDeep(s, 4, 100).streak, 1);
+});
+
+test("saved runs are checked before they are drawn", () => {
+  const e = { id: "a", label: "A", href: null, fact: null };
+  const r = { valid: true, score: 40, answer: e, common: e, rare: null, count: 3 };
+  assert.equal(validRun({ n: 6, phase: "intro", results: [], started: null }), true);
+  assert.equal(validRun({ n: 6, phase: "prompt", results: [r], started: 1 }), true);
+  assert.equal(validRun({ n: 6, phase: "reveal", results: [r], started: null }), true);
+  for (const bad of [null, [], {}, { n: 6, phase: "reveal", results: [], started: null }, { n: 6, phase: "prompt", results: [], started: null },
+    { n: 6, phase: "zzz", results: [r] }, { n: 6, phase: "done", results: [{ score: 1 }] }, { n: 6, phase: "done", results: Array(8).fill(r) }])
+    assert.equal(validRun(bad), false);
 });

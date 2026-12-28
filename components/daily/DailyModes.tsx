@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { MODES, liveStreak, type Mode, type Stats } from "@/lib/daily";
-import { PROMPTS, SECONDS, MAX_SCORE, type DeepStats } from "@/lib/deepcut";
-import { saveKey, statsKey, useToday } from "@/components/daily/DailyGame";
+import { MODES, liveStreak, validSave, type Mode } from "@/lib/daily";
+import { PROMPTS, SECONDS, MAX_SCORE, validDeepStats, validRun, type DeepStats } from "@/lib/deepcut";
+import { readStats, saveKey, useToday } from "@/components/daily/DailyGame";
 
 const BLURB: Record<Mode, string> = {
   card: "Name the card. Each guess shows how close its stats are.",
@@ -29,16 +29,18 @@ export default function DailyModes({ game }: { game: string }) {
     if (n == null) return;
     const out: Partial<Record<Mode | "deepcut", Status>> = {};
     for (const m of Object.keys(MODES) as Mode[]) {
-      const s = get<{ n: number; rows: unknown[]; done: boolean; won: boolean }>(saveKey(game, m));
-      const st = get<Stats>(statsKey(game, m));
-      const streak = st ? liveStreak(st, n) : 0;
-      if (s?.n !== n || !s.rows?.length) out[m] = { text: "Not played", done: false, streak };
+      const saved = get<{ n: number; rows: unknown[]; done: boolean; won: boolean }>(saveKey(game, m));
+      const s = validSave(saved, m) ? saved : null;
+      const streak = liveStreak(readStats(game, m), n);
+      if (s?.n !== n || !s.rows.length) out[m] = { text: "Not played", done: false, streak };
       else if (!s.done) out[m] = { text: `${s.rows.length} of ${MODES[m].max} guesses`, done: false, streak };
       else out[m] = { text: s.won ? `Solved in ${s.rows.length}` : "Missed", done: true, streak };
     }
-    const d = get<{ n: number; phase: string; results: { score: number }[] }>(`endstep-daily:${game}:deepcut`);
-    const ds = get<DeepStats>(`endstep-daily-stats:${game}:deepcut`);
-    const total = d?.results?.reduce((t, r) => t + r.score, 0) ?? 0;
+    const run = get<{ n: number; phase: string; results: { score: number }[] }>(`endstep-daily:${game}:deepcut`);
+    const d = validRun(run) ? run : null;
+    const dst = get<DeepStats>(`endstep-daily-stats:${game}:deepcut`);
+    const ds = validDeepStats(dst) ? dst : null;
+    const total = d?.results.reduce((t, r) => t + r.score, 0) ?? 0;
     out.deepcut = {
       text: d?.n !== n || d.phase === "intro" ? "Not played" : d.phase === "done" ? `${total} / ${PROMPTS * MAX_SCORE}` : `${d.results.length} of ${PROMPTS} done`,
       done: d?.n === n && d.phase === "done", streak: ds && ds.last >= n - 1 ? ds.streak : 0,

@@ -1,6 +1,6 @@
 // Post-deploy cache warm. Each deploy starts with an empty page cache, so the first visitor to every
-// page waits for a full render. This waits for the new deploy, then visits the pages people land on:
-// game hubs and their main pages, then the heroes, events and players those pages link to.
+// page waits for a full render. This waits for the new deploy, then loads the daily game's lists and
+// today's puzzles, then visits the pages people land on: game hubs and their main pages, then the heroes, events and players those pages link to.
 //
 //   node scripts/warm/warm.mjs [sha]     (WARM_BASE, default https://endstep.wiki; WARM_MAX pages, default 150)
 //
@@ -35,9 +35,14 @@ if (sha) {
 }
 
 const games = ["fab", "ptcg"];
+// the daily game first: a deploy empties its lists too, and the first player would wait for them
+const puzzle = Math.floor((Date.now() - Date.parse("2026-12-23T00:00:00Z")) / 864e5) + 1; // LAUNCH in lib/daily.ts
+const daily = [...["card", "art", "champion", "deepcut"].map((m) => `/api/daily/${m}/list`),
+  `/api/daily/art/image?n=${puzzle}`, `/api/daily/deepcut/day?n=${puzzle}`,
+  ...["", "/deepcut", "/card", "/art", "/champion"].map((p) => `/fab/daily${p}`)];
 const core = ["/", "/events", "/news", ...games.flatMap((g) => ["", "/events", "/meta", "/decks", "/archetypes", "/players", "/ratings", "/matchups", "/records", "/champions", "/facts", "/cards"].map((p) => `/${g}${p}`))];
 const seen = new Set();
-const queue = [...core];
+const queue = [...daily, ...core];
 const links = (html) => [...html.matchAll(/href="(\/(?:fab|ptcg)\/(?:archetypes|events)\/[^"?#]+|\/players\/[^"?#/]+)"/g)].map((m) => m[1]);
 
 let done = 0, slow = 0, failed = 0;

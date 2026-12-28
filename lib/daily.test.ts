@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   puzzleNumber, msToNext, clock, hash, shuffle, pickDaily, pickUnlimited, parseTypeLine, numTile, setTile,
-  compareCards, compareChamps, artCrop, shareText, addResult, emptyStats, liveStreak, fold, type CardFacts, type ChampFacts,
+  compareCards, compareChamps, artCrop, shareText, addResult, emptyStats, liveStreak, fold, validSave, validStats, type CardFacts, type ChampFacts,
 } from "./daily.ts";
 
 test("puzzle number and reset at 00:00 UTC", () => {
@@ -107,4 +107,17 @@ test("stats and streaks", () => {
 test("fold", () => {
   assert.equal(fold("Command and Conquer (Red)"), "command and conquer red");
   assert.equal(fold("Ægis Ēnigma"), "gis enigma");
+});
+
+test("saved games are checked before they are drawn", () => {
+  const row = { id: "x", label: "X", tiles: [{ v: "1", s: "miss" }] };
+  const open = { n: 6, rows: [row], done: false, won: false, answer: null };
+  assert.equal(validSave(open, "card"), true);
+  assert.equal(validSave({ ...open, done: true, answer: { name: "X", href: "/x" } }, "card"), true);
+  assert.equal(validSave({ ...open, done: true, answer: { name: "X", href: "/x" } }, "champion"), false);
+  for (const bad of [null, 5, "x", [], {}, { ...open, rows: null }, { ...open, rows: [{}] }, { ...open, rows: [{ ...row, tiles: [null] }] }, { ...open, done: true }, { ...open, rows: Array(8).fill(row) }])
+    assert.equal(validSave(bad, "card"), false);
+  assert.equal(validStats(emptyStats(8), 8), true);
+  assert.equal(validStats({ ...emptyStats(8), hist: null }, 8), false);
+  assert.equal(validStats(emptyStats(6), 8), false);
 });
